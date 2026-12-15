@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../yai-brain.js?v=6"></script>
+<script>/* Gemini thinking-level fallback */(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"";if(!/generativelanguage\.googleapis\.com/.test(url)||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return F(u,o);let r=await F(u,o);if(r.status!==400)return r;let t="";try{t=await r.clone().text()}catch(e){}if(!/thinking/i.test(t))return r;let b;try{b=JSON.parse(o.body)}catch(e){return r}const g=b.generationConfig||{};for(const lv of["low",null]){if(lv)g.thinkingConfig={thinkingLevel:lv};else delete g.thinkingConfig;const r2=await F(u,Object.assign({},o,{body:JSON.stringify(b)}));if(r2.status!==400)return r2;let t2="";try{t2=await r2.clone().text()}catch(e){}if(!/thinking/i.test(t2))return r2;r=r2}return r}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maker 2.0 · Free design app for posts, posters, thumbnails and invites</title>
+<meta name="description" content="Design social posts, posters, YouTube thumbnails, invites and more. Templates, text, shapes, stickers, free photos and AI Magic Design with Yathin AI. Free, part of Yathin Looops.">
+<link rel="icon" href="maker_icon.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8b5cf6">
+<meta property="og:title" content="Maker 2.0 · Free"><meta property="og:description" content="Design anything in minutes. Templates, photos and AI Magic Design."><meta property="og:image" content="https://yathinlooops.pages.dev/maker/maker_hero.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link id="gf" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Poppins:wght@400;700;900&family=Montserrat:wght@400;800&family=Playfair+Display:wght@400;800&family=Bebas+Neue&family=Pacifico&family=Lobster&family=Oswald:wght@400;700&family=Dancing+Script:wght@700&family=Anton&family=Fredoka:wght@400;700&family=Roboto:wght@400;900&family=Permanent+Marker&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+<style>
+:root{--a1:#06b6d4;--a2:#8b5cf6;--a3:#fb7185;--bg:#f5f5f7;--card:#fff;--tx:#1d1d1f;--mut:#6e6e73;--line:#e5e5ea}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:Geist,system-ui,sans-serif;background:var(--bg);color:var(--tx);line-height:1.55;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+.nav{position:sticky;top:12px;z-index:9;margin:12px auto 0;width:fit-content;max-width:calc(100% - 24px);display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:rgba(29,29,31,.9);backdrop-filter:blur(12px);box-shadow:0 4px 12px rgba(0,0,0,.2);overflow-x:auto}
+.nav a,.nav button{color:#fff;text-decoration:none;font:500 14px Geist,sans-serif;padding:8px 14px;border-radius:999px;border:0;background:none;cursor:pointer;white-space:nowrap}
+.nav a:hover,.nav button:hover{background:rgba(255,255,255,.12)}.nav .keybtn{background:linear-gradient(90deg,var(--a1),var(--a2))}
+main{max-width:1200px;margin:0 auto;padding:20px 20px 60px}
+.hero{border-radius:32px;padding:56px 28px;text-align:center;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.6)),url(maker_hero.jpg) center/cover;min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.hero img{width:84px;height:84px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+.hero h1{font-size:64px;font-weight:800;margin:10px 0 6px;letter-spacing:-.02em;background:linear-gradient(90deg,#67e8f9,#c4b5fd,#fda4af);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0 auto;max-width:640px;font-size:20px;line-height:1.5}
+.chip{display:inline-block;margin-top:14px;background:rgba(255,255,255,.22);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:500}
+.card{background:var(--card);border-radius:24px;padding:26px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-top:22px}
+h2{margin:0 0 14px;font-size:22px}
+.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.size{border:1px solid var(--line);background:#fff;border-radius:18px;padding:14px;cursor:pointer;text-align:left;transition:transform .15s,border-color .15s}
+.size:hover{transform:translateY(-2px);border-color:#c4b5fd}
+.size i{display:block;margin:0 auto 10px;background:linear-gradient(135deg,#cffafe,#ede9fe,#ffe4e6);border-radius:8px}
+.size b{display:block;font-size:14px}.size small{color:var(--mut);font-size:12px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.tcard{border:0;padding:0;background:none;cursor:pointer;text-align:left}
+.tcard img{width:100%;aspect-ratio:1;object-fit:contain;background:#f0f0f3;border-radius:16px;display:block;transition:transform .15s}
+.tcard:hover img{transform:scale(1.03)}.tcard b{display:block;font-size:13px;margin-top:6px}.tcard small{color:var(--mut);font-size:12px}
+.dz{position:relative}.dz .x{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer;display:none}.dz:hover .x{display:block}
+.muted{color:var(--mut);font-size:14px}
+.btn{border:0;border-radius:999px;padding:11px 18px;font:700 14px Geist,sans-serif;cursor:pointer;color:#fff;background:linear-gradient(90deg,var(--a1),var(--a2));white-space:nowrap}
+.btn.ghost{background:#efeff3;color:var(--tx)}.btn:disabled{opacity:.55;cursor:wait}
+.inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:15px Geist,sans-serif;background:#fff;color:var(--tx)}
+footer{text-align:center;color:var(--mut);font-size:13px;margin-top:28px}
+/* editor */
+#ed{position:fixed;inset:0;z-index:50;background:#ebecf0;display:none;flex-direction:column}
+body.editing{overflow:hidden}body.editing #ed{display:flex}body.editing .yab.fl{bottom:auto;top:66px;left:auto;right:12px}
+.etop{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:8px;padding:0 12px;background:linear-gradient(90deg,#0e7490,#6d28d9,#be185d);color:#fff}
+.etop button,.etop select{border:0;background:rgba(255,255,255,.14);color:#fff;font:600 13px Geist,sans-serif;padding:8px 12px;border-radius:10px;cursor:pointer}
+.etop button:hover{background:rgba(255,255,255,.26)}.etop .go{background:#fff;color:#4c1d95}
+.etop img{width:30px;height:30px}.etop input{background:transparent;border:1px solid transparent;color:#fff;font:600 15px Geist,sans-serif;padding:6px 8px;border-radius:8px;width:200px}.etop input:hover,.etop input:focus{border-color:rgba(255,255,255,.5);outline:0}
+.etop .sp{flex:1}
+.ebody{flex:1;display:flex;min-height:0}
+.rail{width:74px;flex:0 0 74px;background:#18181b;display:flex;flex-direction:column;padding-top:6px;overflow-y:auto}
+.rail button{border:0;background:none;color:#a1a1aa;font:600 10.5px Geist,sans-serif;padding:10px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+.rail button span{font-size:21px}.rail button.on,.rail button:hover{color:#fff;background:#27272a}
+.panel{width:300px;flex:0 0 300px;background:#fff;overflow-y:auto;padding:16px;border-right:1px solid var(--line)}
+.panel h4{margin:16px 0 8px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}.panel h4:first-child{margin-top:0}
+.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pg button,.pg2 button{border:1px solid var(--line);background:#fafafa;border-radius:12px;cursor:pointer;aspect-ratio:1;display:grid;place-items:center;font-size:28px;padding:0;overflow:hidden}
+.pg button:hover,.pg2 button:hover{border-color:#a78bfa;background:#f5f3ff}
+.pg2 img,.pg img{width:100%;height:100%;object-fit:cover}
+.tbtn{display:block;width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer;text-align:left}
+.tbtn:hover{border-color:#a78bfa;background:#faf5ff}
+.sw{display:flex;flex-wrap:wrap;gap:6px}.sw button{width:30px;height:30px;border-radius:8px;border:1px solid rgba(0,0,0,.12);cursor:pointer;padding:0}
+.stage{flex:1;display:flex;flex-direction:column;min-width:0}
+.ctx{min-height:52px;display:flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ctx select,.ctx input[type=number]{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:13px Geist,sans-serif;background:#fff}
+.ctx button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 9px;font:600 13px Geist,sans-serif;cursor:pointer;min-width:32px}
+.ctx button:hover{background:#f5f3ff}.ctx button.on{background:#ede9fe;border-color:#a78bfa}
+.ctx input[type=color]{width:34px;height:32px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;cursor:pointer}
+.ctx .lab{font-size:12px;color:var(--mut)}.ctx .gap{width:8px}
+.wrap{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:30px;position:relative}
+.cbox{box-shadow:0 10px 40px rgba(0,0,0,.18);background:#fff;flex:none}
+.zoom{position:absolute;right:16px;bottom:14px;display:flex;gap:4px;align-items:center;background:#fff;border-radius:999px;padding:4px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-size:12px}
+.zoom button{border:0;background:#f0f0f3;border-radius:999px;width:28px;height:28px;cursor:pointer;font-weight:700}
+.menu{position:absolute;top:52px;right:12px;background:#fff;color:var(--tx);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:8px;display:none;z-index:60;width:220px}
+.menu button{display:block;width:100%;text-align:left;background:none!important;color:var(--tx)!important;padding:10px!important}.menu button:hover{background:#f5f3ff!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:99;display:none}
+textarea.inp{min-height:80px;resize:vertical}
+@media(max-width:900px){.panel{position:absolute;left:74px;top:56px;bottom:0;z-index:5;box-shadow:4px 0 20px rgba(0,0,0,.15);display:none}.panel.open{display:block}.etop input{width:110px}.hide-s{display:none}}
+@media(max-width:620px){.hero h1{font-size:44px}.hero p{font-size:17px}}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="../">← Yathin Looops</a>
+  <a href="#create">Create</a>
+  <a href="#templates">Templates</a>
+  <a href="#mine">My designs</a>
+  <button id="ya-key-btn" class="keybtn" type="button">API key</button>
+</nav>
+<main>
+  <section class="hero">
+    <img src="maker_icon.png" alt="Maker 2.0 icon">
+    <h1>Maker 2.0</h1>
+    <p>Design posts, posters, thumbnails and invites in minutes. Templates, photos, stickers and AI Magic Design.</p>
+    <span class="chip">Free · No sign-up · Created by Yathin Pedamallu</span>
+  </section>
+  <section class="card" id="create"><h2>✨ Create a design</h2><div class="sizes" id="sizes"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center"><span class="muted">Custom size</span><input id="cw" class="inp" type="number" value="1200" min="100" max="5000" style="width:100px"> <span class="muted">×</span> <input id="ch" class="inp" type="number" value="800" min="100" max="5000" style="width:100px"> <button class="btn ghost" id="cgo" type="button">Create</button></div>
+  </section>
+  <section class="card" id="magic"><h2>🪄 Magic Design</h2><p class="muted" style="margin:-6px 0 12px">Describe it and AI lays it out. Uses Yathin AI, AI+ or your Gemini key (switch at the top).</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="mq" class="inp" style="flex:1;min-width:220px" placeholder="e.g. Instagram post for a lemonade sale, Saturday 10am, bright and fun"><select id="msz" class="inp" style="width:auto"></select><button class="btn" id="mgo" type="button">Design it</button></div><div class="muted" id="mst" style="margin-top:8px"></div></section>
+  <section class="card" id="templates"><h2>🎨 Templates</h2><div class="tgrid" id="tgrid"></div></section>
+  <section class="card" id="mine"><h2>📁 My designs</h2><div class="tgrid" id="mgrid"></div><p class="muted" id="mnone">Nothing yet. Designs save on this device as you work.</p></section>
+  <footer>Maker 2.0 · Part of Yathin Looops · Created by Yathin Pedamallu</footer>
+</main>
+
+<div id="ed">
+  <div class="etop">
+    <button id="home" type="button" title="Home">← Home</button>
+    <img src="maker_icon.png" alt="" class="hide-s">
+    <input id="dname" value="Untitled design" aria-label="Design name">
+    <button id="undo" type="button" title="Undo (Ctrl+Z)">↶</button><button id="redo" type="button" title="Redo (Ctrl+Y)">↷</button>
+    <span class="sp"></span>
+    <span class="muted hide-s" id="dsize" style="color:#e9d5ff;font-size:12px"></span>
+    <button id="resize" type="button" class="hide-s">Resize</button>
+    <button id="dlb" type="button" class="go">⬇ Download</button>
+    <div class="menu" id="dlm"><button data-f="png">PNG (best quality)</button><button data-f="jpg">JPG (smaller file)</button><button data-f="png2">PNG, 2× size</button><button data-f="print">Print or save as PDF</button></div>
+  </div>
+  <div class="ebody">
+    <div class="rail" id="rail">
+      <button data-p="tpl" class="on"><span>🎨</span>Templates</button>
+      <button data-p="el"><span>🔷</span>Elements</button>
+      <button data-p="tx"><span>🔤</span>Text</button>
+      <button data-p="ph"><span>🖼️</span>Photos</button>
+      <button data-p="up"><span>⬆️</span>Uploads</button>
+      <button data-p="bg"><span>🌈</span>Background</button>
+      <button data-p="ai"><span>🪄</span>AI</button>
+      <button data-p="ly"><span>📚</span>Layers</button>
+    </div>
+    <div class="panel open" id="panel"></div>
+    <div class="stage">
+      <div class="ctx" id="ctx"></div>
+      <div class="wrap" id="wrap"><div class="cbox" id="cbox"><canvas id="c"></canvas></div>
+        <div class="zoom"><button id="zo" type="button">−</button><span id="zl">100%</span><button id="zi" type="button">+</button><button id="zf" type="button" title="Fit" style="width:auto;padding:0 10px">Fit</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div class="toast" id="toast"></div>
+<script src="../ya-key.js"></script>
+<script src="maker.js"></script>
+<script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-maker/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("mk_seen")){localStorage.setItem("mk_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
+</body>
+</html>

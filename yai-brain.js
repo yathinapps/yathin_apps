@@ -14,7 +14,7 @@
   fill();
   function user() { try { var u = L.getItem("yai-user"); return u && u !== "guest" ? u : "" } catch (e) { return "" } }
   function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
-  function plus() { try { var c = JSON.parse(L.getItem("yai-plus-st") || "null"); return !!(c && c.u === L.getItem("yai-user") && c.s && c.s.plus) } catch (e) { return false } }
+  function plus() { try { if (L.getItem("yai-plus") === "1") return true; var c = JSON.parse(L.getItem("yai-plus-st") || "null"); return !!(c && c.u === L.getItem("yai-user") && c.s && c.s.plus) } catch (e) { return false } }
 
   var of = window.fetch.bind(window);
   window.fetch = function (u, o) {
@@ -40,7 +40,7 @@
   function bill(body) { return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "billing", auth: sess() }, body)) }).then(function (r) { return r.json() }) }
   function unlimited() {   // one-time "No limits" unlock (Stripe's own page); needs a Google sign-in on Yathin AI
     if (!sess()) { goPlus(); return }
-    bill({ op: "unlimited", ret: location.pathname.replace(/[^\/]*$/, "") }).then(function (j) { if (j.url) location.href = j.url; else if (j.error === "already_unlimited") alert("You already have No limits."); else if (j.error === "under_18") alert("You need to be 18 or older. Ask a parent or guardian."); else goPlus() }).catch(goPlus);
+    bill({ op: "unlimited", ret: location.pathname.replace(/[^\/]*$/, ""), aiPlus: plus() || L.getItem("yai-plus") === "1" }).then(function (j) { if (j.url) location.href = j.url; else if (j.error === "already_unlimited") alert("You already have No limits."); else if (j.error === "under_18") alert("You need to be 18 or older. Ask a parent or guardian."); else goPlus() }).catch(goPlus);
   }
   (function () {   // back from Stripe: re-check with the server and say so
     var q = /[?&]unlimited=(done|cancel)/.exec(location.search); if (!q) return;

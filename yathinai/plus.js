@@ -113,23 +113,24 @@
     unlBox(box);
   }
   function unlBox(box) {          // one-time "No limits" unlock for every Yathin Looops app
-    const old = box.querySelector(".yai-unl"); if (old) old.remove();
-    const w = document.createElement("div"); w.className = "yai-unl"; w.style.cssText = "margin-top:12px;padding-top:10px;border-top:1px solid rgba(127,127,127,.25)";
-    if (ST && ST.unlimited) { w.innerHTML = '<div style="font-weight:700">♾️ No limits ✓</div><div style="font-size:11.5px;opacity:.7;margin-top:2px">No Yathin AI limits in every Yathin Looops app.</div>'; box.appendChild(w); return }
-    const pr = ST && ST.plus ? "$5.99" : "$15.99";
-    w.innerHTML = '<div style="font-weight:700">♾️ No limits</div><div style="font-size:11.5px;opacity:.7;margin:2px 0 0">Pay once, use Yathin AI with no limits in every Yathin Looops app.' + (ST && ST.plus ? " AI+ price." : " $5.99 if you have AI+.") + '</div>';
+    const card = box.closest(".plus") || box, host = card.parentNode; document.querySelectorAll("#prof .yai-unl").forEach(x => x.remove());
+    const w = document.createElement("div"); w.className = "yai-unl"; w.style.cssText = "margin-top:12px;padding:12px 14px;border-radius:16px;border:1px solid rgba(168,85,247,.35);background:linear-gradient(135deg,rgba(168,85,247,.08),rgba(236,72,153,.08));font-size:13px";
+    const isPlus = !!(ST && ST.plus) || localStorage.getItem("yai-plus") === "1";
+    if (ST && ST.unlimited) { w.innerHTML = '<div style="font-weight:700">♾️ No limits ✓</div><div style="font-size:11.5px;opacity:.7;margin-top:2px">No Yathin AI limits in every Yathin Looops app.</div>'; host.insertBefore(w, card.nextSibling); return }
+    const pr = isPlus ? "$5.99" : "$15.99";
+    w.innerHTML = '<div style="font-weight:700">♾️ No limits</div><div style="font-size:11.5px;opacity:.7;margin:2px 0 0">Pay once, use Yathin AI with no limits in every Yathin Looops app.' + (isPlus ? " Your AI+ price." : " $5.99 if you have AI+.") + '</div>';
     const x = document.createElement("button"); x.type = "button"; x.textContent = "Remove limits · " + pr + " once"; x.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:8px;border-radius:999px;cursor:pointer;font:600 12.5px Geist,sans-serif;border:0;background:linear-gradient(90deg,#a855f7,#ec4899);color:#fff";
     x.onclick = async () => {
       if (!sess()) { if (window.YAI2) window.YAI2.openLogin("Sign in with Google to remove limits."); return }
       if (!(await adultOk())) return;
       x.disabled = true; x.textContent = "Opening Stripe…";
-      const { j } = await call({ op: "unlimited", ret: location.pathname }).catch(() => ({ j: {} }));
+      const { j } = await call({ op: "unlimited", ret: location.pathname, aiPlus: isPlus }).catch(() => ({ j: {} }));
       if (j.url) { location.href = j.url; return }
       x.disabled = false; x.textContent = "Remove limits · " + pr + " once";
       if (j.error === "already_unlimited") { refresh(true); return }
       alert(j.error === "login_required" ? "Sign in with Google first." : "Couldn't open checkout right now. Please try again in a minute.");
     };
-    w.appendChild(x); box.appendChild(w);
+    w.appendChild(x); host.insertBefore(w, card.nextSibling);
   }
   function render() {
     renderProf();

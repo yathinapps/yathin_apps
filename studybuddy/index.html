@@ -54,6 +54,9 @@ textarea.inp{min-height:70px;resize:vertical}
 .q label.ok{border-color:#22c55e;background:#f0fdf4}.q label.bad{border-color:#ef4444;background:#fef2f2}
 .player{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(940px,calc(100% - 24px));background:rgba(24,24,27,.95);backdrop-filter:blur(14px);color:#fff;border-radius:24px;padding:12px 16px;z-index:20;display:none;box-shadow:0 14px 40px rgba(0,0,0,.35)}
 .prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.player .pclose{position:absolute;top:-12px;right:-8px;height:32px;min-width:32px;padding:0;background:#fff;color:#111;box-shadow:0 4px 12px rgba(0,0,0,.3);font-size:14px}.player .pclose:hover{background:#fee2e2}
+.cue{font-style:italic;color:#9333ea;font-weight:600}body.dark .cue{color:#d8b4fe}
+body.noplay .player{display:none!important}body:not(.noplay) #listen{display:none}
 .player button{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:999px;height:40px;min-width:40px;padding:0 12px;font:700 15px Geist,sans-serif;cursor:pointer}
 .player .pp{background:linear-gradient(90deg,var(--a2),#ec4899);min-width:52px;height:52px;font-size:20px}
 .player select{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:10px;padding:8px;font:13px Geist,sans-serif;max-width:190px}
@@ -109,7 +112,7 @@ body.dark{--bg:#111114;--card:#1c1c21;--tx:#f4f4f5;--mut:#a1a1aa;--line:#2e2e35}
     <div class="meta" id="dmeta"></div>
     <div class="txt" id="dtext"></div>
     <div id="dextra"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button class="btn ghost" id="copy" type="button">Copy text</button><button class="btn ghost" id="dl" type="button">⬇ Download text</button><button class="btn ghost" id="more" type="button">➕ Keep going</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button class="btn ghost" id="listen" type="button">🔊 Read out loud</button><button class="btn ghost" id="copy" type="button">Copy text</button><button class="btn ghost" id="dl" type="button">⬇ Download text</button><button class="btn ghost" id="more" type="button">➕ Keep going</button></div>
   </section>
 
   <section class="card" id="library"><h2 style="margin:0 0 14px;font-size:22px">📁 My library</h2><div class="lib" id="lib"></div><p class="est" id="libnone">Nothing saved yet. Everything you make saves on this device.</p></section>
@@ -117,6 +120,7 @@ body.dark{--bg:#111114;--card:#1c1c21;--tx:#f4f4f5;--mut:#a1a1aa;--line:#2e2e35}
 </main>
 
 <div class="player" id="player">
+  <button id="pclose" class="pclose" type="button" title="Close (don't read out loud)" aria-label="Close player">✕</button>
   <div class="prow">
     <button id="back" type="button" title="Back one sentence">⏮</button>
     <button class="pp" id="pp" type="button" title="Play or pause">▶</button>
@@ -126,6 +130,7 @@ body.dark{--bg:#111114;--card:#1c1c21;--tx:#f4f4f5;--mut:#a1a1aa;--line:#2e2e35}
   </div>
   <div class="prow" style="margin-top:8px">
     <div class="spd">🐢 <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1"> 🐇 <b id="rateV">1.0×</b></div>
+    <select id="char" aria-label="Storyteller"><option value="read">📖 Read aloud</option><option value="bed">🌙 Bedtime</option><option value="grandma">👵 Grandma</option><option value="kid">🧒 Kid buddy</option><option value="bear">🐻 Big bear</option><option value="fairy">🧚 Fairy</option><option value="silly">🤪 Silly</option></select>
     <select id="voice" aria-label="Voice"></select>
     <button id="stop" type="button" title="Stop">■</button>
   </div>
@@ -165,7 +170,7 @@ async function make(extra){var q=$("q").value.trim();if(!q&&!extra){$("err").tex
    $("status").textContent=(extra?"Writing more":"Writing")+"… ✍️"+(target>1100||i>0?" ("+Math.round(have/WPM)+" of "+Math.round(target/WPM)+" min written)":"")+" Long ones take a minute.";
    var prev=base.secs.length?("\nSo far it has covered (do NOT repeat; continue smoothly): "+base.secs.map(function(s){return s.h+": "+s.p.slice(-1)[0].slice(0,160)}).join(" | ")):"";
    var last=!extra&&need<=1100;
-   var p=(base.mode==="learn"?"You are a great teacher writing a spoken lesson to be read out loud. Topic: "+base.q+". Audience: "+base.lvl+". Style: "+base.sty+".":"You are a wonderful children's and family storyteller writing a story to be read out loud. Idea: "+base.q+". Audience: "+base.lvl+". Genre: "+base.sty+". Kid-safe, kind, with a satisfying ending.")+
+   var p=(base.mode==="learn"?"You are a great teacher writing a spoken lesson to be read out loud. Topic: "+base.q+". Audience: "+base.lvl+". Style: "+base.sty+".":"You are a wonderful children's and family storyteller writing a story to be read out loud. Idea: "+base.q+". Audience: "+base.lvl+". Genre: "+base.sty+". Kid-safe, kind, with a satisfying ending. Make it sound like a warm, playful bedtime story told to a kid, not a textbook: lots of fun dialogue with questions (?) and excited lines (!), silly sound words (like wamp wamp, splish splash, whoooosh, tee-hee), and every few sentences a sound cue in parentheses that the reader will act out, chosen ONLY from: (giggles), (laughs), (gasp), (yawn), (snore), (sigh), (whoosh), (boom), (ding), (knock knock), (splash), (pop). Example: They were laughing like wamp wamp! (giggles)")+
     " Write in "+base.lang+". IMPORTANT: write AT LEAST "+per+" words (long, detailed paragraphs, 5-8 sentences each) for this part"+(i>0||!last?(i===0?" (this is the beginning; more parts come after, so do not end yet)":last?" (this is the final part: wrap it up with an ending)":" (a middle part: keep going, do not end yet)"):"")+(extra?" (a new continuation part that goes deeper or adds a new chapter)":"")+". Easy to listen to: short sentences, no lists, no markdown, no emojis."+prev+
     " Reply ONLY with JSON: {"+(base.title?"":"\"title\":\"short catchy title\",")+"\"sections\":[{\"h\":\""+(base.mode==="learn"?"section heading":"chapter title")+"\",\"p\":[\"paragraph\",\"paragraph\"]}]"+(base.mode==="learn"&&(last||(extra&&false))?",\"keywords\":[{\"w\":\"word\",\"d\":\"simple meaning\"}],\"quiz\":[{\"q\":\"question\",\"o\":[\"a\",\"b\",\"c\",\"d\"],\"a\":0}]":"")+"}"+(base.mode==="learn"&&last?". 4-6 keywords, 4 quiz questions with the correct option index in a.":"");
    var d=pj(await gem(p,true,Math.min(8000,Math.round(per*2.2)+600)));if(!d||!d.sections)d=pj(await gem(p,true,Math.min(8000,Math.round(per*2.2)+600)));if(!d||!d.sections)throw new Error("The AI's answer wasn't readable. Try again.");
@@ -181,7 +186,7 @@ $("go").onclick=function(){make(false)};$("more").onclick=function(){if(CUR)make
 var SENT=[];
 function splitS(p){return (p.match(/[^.!?。！？]+[.!?。！？]+["”’)]*|[^.!?。！？]+$/g)||[p]).map(function(s){return s.trim()}).filter(Boolean)}
 function render(){if(!CUR)return;$("doc").style.display="block";SENT=[];var h="";
- CUR.secs.forEach(function(s){if(s.h){SENT.push(s.h+".");h+='<h3><span class="s" data-i="'+(SENT.length-1)+'">'+esc(s.h)+'</span></h3>'}s.p.forEach(function(p){h+="<p>"+splitS(p).map(function(x){SENT.push(x);return'<span class="s" data-i="'+(SENT.length-1)+'">'+esc(x)+'</span>'}).join(" ")+"</p>"})});
+ CUR.secs.forEach(function(s){if(s.h){SENT.push(s.h+".");h+='<h3><span class="s" data-i="'+(SENT.length-1)+'">'+esc(s.h)+'</span></h3>'}s.p.forEach(function(p){h+="<p>"+splitS(p).map(function(x){SENT.push(x);return'<span class="s" data-i="'+(SENT.length-1)+'">'+esc(x).replace(/\(([^()]{2,24})\)/g,'<span class="cue">($1)</span>')+'</span>'}).join(" ")+"</p>"})});
  $("dtitle").textContent=CUR.title||"";$("dtext").innerHTML=h;var w=SENT.reduce(function(a,s){return a+wc(s)},0);CUR.words=w;
  $("dmeta").innerHTML="<span>"+(CUR.mode==="learn"?"📚 Lesson":"📖 Story")+"</span><span>"+esc(CUR.lvl)+"</span><span>"+w.toLocaleString()+" words</span><span>🎧 "+mins(w/WPM*60)+" at 1×</span><span>⏱ "+mins(w/(WPM*(+$("rate").value||1))*60)+" at your speed</span>";
  var x="";if(CUR.kw&&CUR.kw.length)x+='<h3 style="margin:26px 0 10px">🔑 Key words</h3><div class="kw">'+CUR.kw.map(function(k){return"<div><b>"+esc(k.w)+"</b>"+esc(k.d)+"</div>"}).join("")+"</div>";
@@ -195,16 +200,39 @@ var synth=window.speechSynthesis,VO=[],IDX=0,PLAY=false,uttN=0;
 function loadV(){if(!synth)return;VO=synth.getVoices();var want=(CUR&&CUR.lang)||$("lang").value,code={English:"en",Spanish:"es",Hindi:"hi",Telugu:"te",French:"fr",German:"de",Chinese:"zh",Arabic:"ar"}[want]||"en";var list=VO.filter(function(v){return v.lang.toLowerCase().indexOf(code)===0});if(!list.length)list=VO;var saved=localStorage.getItem("sb-voice");
  $("voice").innerHTML=list.map(function(v){return'<option value="'+esc(v.name)+'"'+(v.name===saved?" selected":"")+">"+esc(v.name.replace(/Microsoft |Google /,""))+" ("+v.lang+")</option>"}).join("");
  if(!saved){var best=list.find(function(v){return /natural|neural|online|google|samantha|aria|jenny/i.test(v.name)});if(best)$("voice").value=best.name}}
-if(synth){loadV();synth.onvoiceschanged=loadV}
-$("voice").onchange=function(){localStorage.setItem("sb-voice",$("voice").value);if(PLAY)speakFrom(IDX)};
+if(synth){loadV();synth.onvoiceschanged=function(){loadV();pickFor(chr().g)}}
+(function(){var c=localStorage.getItem("sb-char");if(c)$("char").value=c;if(!$("char").value)$("char").value="read"})();
+$("char").onchange=function(){localStorage.setItem("sb-char",$("char").value);localStorage.removeItem("sb-voice-own");pickFor(chr().g);if(PLAY)speakFrom(IDX)};
+$("pclose").onclick=function(){stop();document.body.classList.add("noplay")};
+$("listen").onclick=function(){document.body.classList.remove("noplay");speakFrom(IDX>=SENT.length?0:IDX)};
+$("voice").onchange=function(){localStorage.setItem("sb-voice",$("voice").value);localStorage.setItem("sb-voice-own","1");if(PLAY)speakFrom(IDX)};
 function voice(){return VO.find(function(v){return v.name===$("voice").value})}
 function mark(i){document.querySelectorAll(".s.now").forEach(function(x){x.classList.remove("now")});var e=document.querySelector('.s[data-i="'+i+'"]');if(e){e.classList.add("now");var r=e.getBoundingClientRect();if(r.top<80||r.bottom>innerHeight-150)e.scrollIntoView({block:"center",behavior:"smooth"})}}
 function remain(from){var r=+$("rate").value||1,w=0;for(var i=from;i<SENT.length;i++)w+=wc(SENT[i]);return w/(WPM*r)*60}
 function updTime(i){var tot=remain(0),left=remain(Math.max(0,i));if(i<0)left=tot;$("tm").textContent=fmt(tot-left)+" / "+fmt(tot);$("barI").style.width=(tot?((tot-left)/tot*100):0)+"%";$("tm").title=fmt(left)+" left"}
 function speakFrom(i){if(!synth){alert("This browser can't read out loud. Try Chrome, Edge or Safari.");return}synth.cancel();IDX=Math.max(0,Math.min(SENT.length-1,i));PLAY=true;$("pp").textContent="⏸";say(++uttN)}
-function say(n){if(n!==uttN||!PLAY)return;if(IDX>=SENT.length){PLAY=false;$("pp").textContent="▶";mark(-1);updTime(SENT.length);return}
- var u=new SpeechSynthesisUtterance(SENT[IDX]);var v=voice();if(v){u.voice=v;u.lang=v.lang}u.rate=+$("rate").value||1;mark(IDX);updTime(IDX);
- u.onend=function(){if(n!==uttN||!PLAY)return;IDX++;say(n)};u.onerror=function(e){if(e.error==="interrupted"||e.error==="canceled")return;IDX++;say(n)};synth.speak(u)}
+/* storytellers + expression */
+var CH={read:{r:1,p:1,v:1},bed:{r:.82,p:1.05,v:.75,g:"f",gap:350},grandma:{r:.86,p:1.3,v:.95,g:"f"},kid:{r:1.08,p:1.6,v:1,g:"f"},bear:{r:.85,p:.5,v:1,g:"m"},fairy:{r:1.05,p:1.95,v:.95,g:"f"},silly:{r:1.12,p:1.45,v:1,g:"m",x:1.6}};
+var FEM=/female|aria|jenny|ava|emma|michelle|sonia|libby|samantha|zira|susan|karen|moira|tessa|victoria|allison|ana|natasha|clara|heera|swara|denise|elsa|katja|xiaoxiao/i,MAL=/\bmale|guy|david|mark|daniel|alex|fred|ryan|christopher|eric|andrew|brian|roger|steffan|thomas|ravi|prabhat|henri|conrad|yunxi/i;
+function chr(){return CH[$("char").value]||CH.read}
+function pickFor(g){if(!g||localStorage.getItem("sb-voice-own"))return;var opts=[].slice.call($("voice").options).map(function(o){return o.value}),re=g==="f"?FEM:MAL,nat=/natural|neural|online|google/i;var b=opts.find(function(n){return re.test(n)&&nat.test(n)})||opts.find(function(n){return re.test(n)});if(b)$("voice").value=b}
+var FX={giggles:["hee hee hee hee!",1.9,1.35],giggle:["hee hee hee hee!",1.9,1.35],giggling:["hee hee hee hee!",1.9,1.35],laughs:["ha ha ha ha!",1.35,1.2],laugh:["ha ha ha ha!",1.35,1.2],laughing:["ha ha ha ha!",1.35,1.2],gasp:["huh!",1.6,1.2],gasps:["huh!",1.6,1.2],yawn:["aaaah, hmmm.",0.8,0.6],yawns:["aaaah, hmmm.",0.8,0.6],snore:["zzzz... shhhh... zzzz.",0.7,0.7],snores:["zzzz... shhhh... zzzz.",0.7,0.7],sigh:["haaah.",0.9,0.7],sighs:["haaah.",0.9,0.7]};
+var AC=null;function tone(kind){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();var t=AC.currentTime,g=AC.createGain();g.connect(AC.destination);var o,dur=.5;
+ if(kind==="whoosh"||kind==="splash"||kind==="boom"){var n=AC.createBufferSource(),len=AC.sampleRate*(kind==="boom"?1:.7),buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);for(var i=0;i<len;i++)d[i]=Math.random()*2-1;n.buffer=buf;var f=AC.createBiquadFilter();f.type=kind==="boom"?"lowpass":"bandpass";f.frequency.setValueAtTime(kind==="boom"?300:400,t);if(kind!=="boom")f.frequency.exponentialRampToValueAtTime(kind==="splash"?3000:2500,t+.35);n.connect(f);f.connect(g);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(kind==="boom"?1:.5,t+.04);g.gain.exponentialRampToValueAtTime(.001,t+(kind==="boom"?.9:.6));n.start(t);dur=kind==="boom"?.9:.65;if(kind==="boom"){o=AC.createOscillator();o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(35,t+.6);o.connect(g);o.start(t);o.stop(t+.8)}}
+ else if(kind==="knock"){[0,.22].forEach(function(dt){var q=AC.createOscillator(),qg=AC.createGain();q.frequency.value=160;q.connect(qg);qg.connect(AC.destination);qg.gain.setValueAtTime(.8,t+dt);qg.gain.exponentialRampToValueAtTime(.001,t+dt+.12);q.start(t+dt);q.stop(t+dt+.15)});dur=.45}
+ else{o=AC.createOscillator();o.type="sine";o.frequency.setValueAtTime(kind==="pop"?600:1320,t);if(kind==="pop")o.frequency.exponentialRampToValueAtTime(150,t+.08);o.connect(g);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+(kind==="pop"?.12:.9));o.start(t);o.stop(t+1);dur=kind==="pop"?.2:.8}
+ return dur}catch(e){return 0}}
+function chunks(text){var out=[],re=/\(([^()]{2,24})\)/g,m,last=0;while((m=re.exec(text))){if(m.index>last)out.push({t:text.slice(last,m.index)});var k=m[1].toLowerCase().trim().replace(/^knock knock$/,"knock");out.push(FX[k]?{fx:FX[k]}:/^(whoosh|boom|ding|knock|splash|pop)$/.test(k)?{snd:k}:{t:""});last=re.lastIndex}if(last<text.length)out.push({t:text.slice(last)});return out.filter(function(c){return c.fx||c.snd||/[\p{L}\p{N}]/u.test(c.t||"")})}
+var SAYT=0;function say(n){if(n!==uttN||!PLAY)return;if(IDX>=SENT.length){PLAY=false;$("pp").textContent="▶";mark(-1);updTime(SENT.length);return}
+ var tok=++SAYT;mark(IDX);updTime(IDX);var C=chr(),base=+$("rate").value||1,list=chunks(SENT[IDX]),k=0,ex=C.x||1,full=SENT[IDX].trim();
+ var q=/\?["”’)]*$/.test(full),bang=/!["”’)]*$/.test(full),dots=/(\.\.\.|…)["”’)]*$/.test(full);
+ function next(){if(n!==uttN||!PLAY||tok!==SAYT)return;if(k>=list.length){IDX++;setTimeout(function(){say(n)},C.gap||(bang||q?120:60));return}var c=list[k++];
+  if(c.snd){var d=tone(c.snd);setTimeout(next,d*1000+80);return}
+  var u=new SpeechSynthesisUtterance(c.fx?c.fx[0]:c.t);var v=voice();if(v){u.voice=v;u.lang=v.lang}
+  var p=C.p,r=C.r*base,vol=C.v;if(c.fx){p=Math.min(2,C.p*c.fx[1]);r=r*c.fx[2]}else{var last=k===list.length||!list.slice(k).some(function(z){return z.t});if(last&&q)p+=.25*ex;if(last&&bang){p+=.18*ex;r*=1+.08*ex;vol=1}if(last&&dots)r*=.85;if(/["“”]/.test(c.t))p+=.08}
+  u.pitch=Math.max(0,Math.min(2,p));u.rate=Math.max(.3,Math.min(3,r));u.volume=Math.min(1,vol);
+  u.onend=next;u.onerror=function(e){if(e.error==="interrupted"||e.error==="canceled")return;next()};synth.speak(u)}
+ next()}
 function stop(){PLAY=false;uttN++;if(synth)synth.cancel();$("pp").textContent="▶";mark(-1)}
 $("pp").onclick=function(){if(!SENT.length)return;if(PLAY){PLAY=false;uttN++;synth.cancel();$("pp").textContent="▶"}else speakFrom(IDX>=SENT.length?0:IDX)};
 $("stop").onclick=function(){stop();IDX=0;updTime(-1)};

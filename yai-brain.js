@@ -21,8 +21,21 @@
     var url = typeof u === "string" ? u : (u && u.url) || "", m = /generativelanguage\.googleapis\.com\/v1beta\/models\/([^:?\/]+):generateContent/.exec(url);
     if (!m || eng() !== "yathin" || !o || typeof o.body !== "string") return of(u, o);
     var req; try { req = JSON.parse(o.body) } catch (e) { return of(u, o) }
-    return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: o.signal, body: JSON.stringify({ v: 2, mode: "gem", model: m[1], req: req, auth: sess(), plus: plus() }) });
+    return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: o.signal, body: JSON.stringify({ v: 2, mode: "gem", model: m[1], req: req, auth: sess(), plus: plus() }) }).then(function (r) { if (r.status === 429) r.clone().json().then(limitNote).catch(function () { }); return r });
   };
+
+  // the Worker enforces Yathin AI's usage limits in every app; say so plainly when one is reached
+  function limitNote(j) {
+    if (!j || !/limit/.test(j.error || "") || document.getElementById("yai-lim")) return;
+    var t = j.resetAt ? new Date(j.resetAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+    var img = j.error === "img_limit", d = document.createElement("div"); d.id = "yai-lim";
+    d.style.cssText = "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:99999;max-width:min(460px,calc(100% - 24px));background:#111;color:#fff;border-radius:18px;padding:14px 16px;font:14px/1.5 Geist,Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3)";
+    d.innerHTML = "<b>" + (img ? "Picture limit reached" : "Yathin AI limit reached") + "</b><br>" + (t ? "It resets " + t + ". " : "") + (plus() ? "" : "Get AI+ for more, or ") + "switch to your own Gemini key." +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' + (plus() ? "" : '<button data-a="p" style="all:unset;cursor:pointer;background:#f5c518;color:#111;font-weight:700;padding:7px 12px;border-radius:999px">✨ AI+</button>') +
+      '<button data-a="g" style="all:unset;cursor:pointer;background:#fff;color:#111;font-weight:600;padding:7px 12px;border-radius:999px">Use my Gemini key</button><button data-a="x" style="all:unset;cursor:pointer;padding:7px 10px;opacity:.7">Close</button></div>';
+    d.onclick = function (e) { var a = e.target.getAttribute && e.target.getAttribute("data-a"); if (!a) return; d.remove(); if (a === "p") goPlus(); if (a === "g") window.yaiBrain.set("gemini") };
+    document.body.appendChild(d);
+  }
 
   function goPlus() { var live = /(^|\.)yathinlooops\.pages\.dev$/.test(location.hostname), u = (live ? base : "https://yathinlooops.pages.dev/") + "yathinai/?plus=1"; if (live) location.href = u; else window.open(u, "_blank") }
   window.yaiBrain = { engine: eng, set: function (v, quiet) { var was = eng(); L.setItem(EK, v === "yathin" ? "yathin" : "gemini"); fill(); draw(); if (!quiet && was !== eng() && !realKey()) location.reload() }, goPlus: goPlus };

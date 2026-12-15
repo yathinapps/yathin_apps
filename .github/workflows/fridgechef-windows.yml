@@ -16,7 +16,7 @@ on:
         default: "Yathin-Apps"
   push:
     branches: [main]
-    paths: ["fridgechef/**", "fridgechef-windows/**", ".github/workflows/fridgechef-windows.yml"]
+    paths: ["yai-brain.js", "fridgechef/**", "fridgechef-windows/**", ".github/workflows/fridgechef-windows.yml"]
 permissions:
   contents: write
 jobs:
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: mkdir -p build_web/web && cp fridgechef/* build_web/web/
       - name: Build exe
-        run: python -m PyInstaller --onefile --noconsole --name FridgeChef --icon fridgechef-windows/FridgeChef.ico --add-data "build_web/web;web" fridgechef-windows/fridge_chef.pyw
+        run: python -m PyInstaller --onefile --noconsole --name FridgeChef --icon fridgechef-windows/FridgeChef.ico --add-data "build_web/web;web" --add-data "yai-brain.js;." fridgechef-windows/fridge_chef.pyw
       - name: Publish release
         if: matrix.arch == 'x64'
         shell: bash

@@ -36,7 +36,7 @@ jobs:
         run: |
           python -m pip install -U pyinstaller pywebview pillow
           mkdir -p build_web/web && cp ${{ matrix.app }}/* build_web/web/ 2>/dev/null || true
-          python -m PyInstaller --onefile --noconsole --name ${{ matrix.exe }} --icon ${{ matrix.ico }} --add-data "build_web/web;web" ${{ matrix.script }}
+          python -m PyInstaller --onefile --noconsole --name ${{ matrix.exe }} --icon ${{ matrix.ico }} --add-data "build_web/web;web" --add-data "yai-brain.js;." ${{ matrix.script }}
           python store/make_msix.py "${{ matrix.app }}" "${{ matrix.exe }}" "${{ matrix.icon }}" "${{ matrix.title }}" "${{ matrix.desc }}" "${{ matrix.cam }}" "${{ matrix.arch }}" "${{ github.run_number }}"
       - uses: actions/upload-artifact@v4
         if: contains(inputs.apps || 'finko,plantdoc,classview', matrix.app)

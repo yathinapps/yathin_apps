@@ -24,7 +24,7 @@
     return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: o.signal, body: JSON.stringify({ v: 2, mode: "gem", model: m[1], req: req, auth: sess(), plus: plus() }) });
   };
 
-  function goPlus() { location.href = base + "yathinai/?plus=1" }
+  function goPlus() { var live = /(^|\.)yathinlooops\.pages\.dev$/.test(location.hostname), u = (live ? base : "https://yathinlooops.pages.dev/") + "yathinai/?plus=1"; if (live) location.href = u; else window.open(u, "_blank") }
   window.yaiBrain = { engine: eng, set: function (v) { var was = eng(); L.setItem(EK, v === "yathin" ? "yathin" : "gemini"); fill(); draw(); if (was !== eng() && !realKey()) location.reload() }, goPlus: goPlus };
 
   var css = document.createElement("style");

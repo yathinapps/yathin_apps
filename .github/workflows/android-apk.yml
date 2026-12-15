@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["android/**", "fridgechef/**", "plantdoc/**", "brickbuilder/**", "snapkit/index.html", ".github/workflows/android-apk.yml"]
+    paths: ["yai-brain.js", "android/**", "fridgechef/**", "plantdoc/**", "brickbuilder/**", "snapkit/index.html", ".github/workflows/android-apk.yml"]
 permissions:
   contents: write
 concurrency: android-apk
@@ -59,6 +59,7 @@ jobs:
           rm -rf $A/assets && mkdir -p $A/assets/web/${{ matrix.app }}
           cp -r ${{ matrix.app }}/* $A/assets/web/${{ matrix.app }}/
           cp ya-key.js $A/assets/web/ 2>/dev/null || true
+          cp yai-brain.js $A/assets/web/ 2>/dev/null || true
           rm -rf $A/assets/web/${{ matrix.app }}/chrome-extension; rm -f $A/assets/web/${{ matrix.app }}/sw.js $A/assets/web/${{ matrix.app }}/*.zip $A/assets/web/${{ matrix.app }}/*.exe
           python3 -m pip install -q pillow
           python3 - <<'PY'

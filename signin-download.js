@@ -4,7 +4,7 @@
   var APP = me.getAttribute("data-app"), URL = me.getAttribute("data-url"), AND = me.getAttribute("data-android") || "", ICON = me.getAttribute("data-icon") || "";
   var NOSI = me.hasAttribute("data-no-signin");
   var KEY = "ya_user", NEED = me.getAttribute("data-needs-key"), gotKey = false;
-  var TOP = NEED ? '<p class="ya-need">Gemini API key needed</p>' : "";
+  var TOP = NEED ? '<p class="ya-need">Gemini API key or Yathin AI needed</p>' : "", YAI = false;
   function get() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return window.__yaUser || null; } }
   function set(u) { try { localStorage.setItem(KEY, JSON.stringify(u)); } catch (e) { window.__yaUser = u; } }
   var css = document.createElement("style");
@@ -44,13 +44,16 @@
   }
   function keyStep() {
     var saved = ""; try { saved = localStorage.getItem(NEED) || localStorage.getItem("ya-gemini-key") || ""; } catch (e) {}
+    if (saved === "yathin-ai-brain-no-key-needed") saved = "";
     ov.innerHTML = '<div class="ya-box">' + TOP + (ICON ? '<img src="' + ICON + '" alt="">' : "") +
       "<h2>Add your Gemini API key</h2><p>" + APP + " needs a free Gemini API key to work. Get one at <a class=\"ya-l\" href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener\">aistudio.google.com/apikey</a>, then paste it here.</p>" +
       '<form id="ya-k"><input id="ya-kv" type="password" placeholder="Paste your Gemini API key" autocomplete="off" required>' +
       '<p class="ya-err" id="ya-err"></p><button class="ya-btn" type="submit">Continue to download</button></form>' +
+      '<button class="ya-btn" type="button" id="ya-yai" style="margin-top:8px;background:linear-gradient(90deg,#a855f7,#ec4899,#38bdf8)">No key? Use Yathin AI instead</button>' +
       '<button class="ya-x" type="button" id="ya-c">Cancel</button></div>';
     ov.querySelector("#ya-kv").value = saved;
     ov.querySelector("#ya-c").onclick = close;
+    ov.querySelector("#ya-yai").onclick = function () { try { localStorage.setItem("ya-engine", "yathin"); } catch (e2) {} YAI = true; ready(); };
     ov.querySelector("#ya-k").onsubmit = function (e) {
       e.preventDefault();
       var k = ov.querySelector("#ya-kv").value.trim();
@@ -62,7 +65,7 @@
   function ready() {
     var u = get();
     ov.innerHTML = '<div class="ya-box">' + (ICON ? '<img src="' + ICON + '" alt="">' : "") +
-      (NOSI || !u ? "<h2>Get " + APP + "</h2>" : "<h2>Hi " + String(u.name).replace(/[<>&"]/g, "") + "!</h2>") + "<p>" + APP + " for Windows 10 and 11." + (NEED ? " The first time you open it, paste the same key into its Gemini API key box." : "") + " Windows may say it's from an unknown publisher: click More info, then Run anyway.</p>" +
+      (NOSI || !u ? "<h2>Get " + APP + "</h2>" : "<h2>Hi " + String(u.name).replace(/[<>&"]/g, "") + "!</h2>") + "<p>" + APP + " for Windows 10 and 11." + (NEED ? (YAI ? " When you open it, tap Yathin AI in the AI switch: no key needed." : " The first time you open it, paste the same key into its Gemini API key box, or tap Yathin AI in the AI switch.") : "") + " Windows may say it's from an unknown publisher: click More info, then Run anyway.</p>" +
       '<a class="ya-btn" id="ya-go" href="' + URL + '">Download for Windows</a>' +
       (AND ? '<a class="ya-btn" href="' + AND + '" style="margin-top:8px">Download for Android (.apk)</a><p style="font-size:12px;opacity:.7">Android: allow "install unknown apps" when asked.</p>' : "") +
       '<button class="ya-x" type="button" id="ya-out"' + (NOSI ? " hidden" : "") + '>Not you? Sign out</button><br><button class="ya-x" type="button" id="ya-c">Close</button></div>';

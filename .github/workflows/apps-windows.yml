@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["plantdoc/**", "classview/**", "plantdoc-windows/**", "classview-windows/**", ".github/workflows/apps-windows.yml"]
+    paths: ["yai-brain.js", "plantdoc/**", "classview/**", "plantdoc-windows/**", "classview-windows/**", ".github/workflows/apps-windows.yml"]
 permissions:
   contents: write
 jobs:
@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: mkdir -p build_web/web && cp ${{ matrix.app }}/* build_web/web/
       - name: Build exe
-        run: python -m PyInstaller --onefile --noconsole --name ${{ matrix.exe }} --icon ${{ matrix.app }}-windows/${{ matrix.exe }}.ico --add-data "build_web/web;web" ${{ matrix.app }}-windows/${{ matrix.app }}.pyw
+        run: python -m PyInstaller --onefile --noconsole --name ${{ matrix.exe }} --icon ${{ matrix.app }}-windows/${{ matrix.exe }}.ico --add-data "build_web/web;web" --add-data "yai-brain.js;." ${{ matrix.app }}-windows/${{ matrix.app }}.pyw
       - name: Publish release
         shell: bash
         env:

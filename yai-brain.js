@@ -26,16 +26,28 @@
 
   // the Worker enforces Yathin AI's usage limits in every app; say so plainly when one is reached
   function limitNote(j) {
-    if (!j || !/limit/.test(j.error || "") || document.getElementById("yai-lim")) return;
+    if (!j || !(j.limit || /limit/.test(typeof j.error === "string" ? j.error : "")) || document.getElementById("yai-lim")) return;
     var t = j.resetAt ? new Date(j.resetAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
     var img = j.error === "img_limit", d = document.createElement("div"); d.id = "yai-lim";
     d.style.cssText = "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:99999;max-width:min(460px,calc(100% - 24px));background:#111;color:#fff;border-radius:18px;padding:14px 16px;font:14px/1.5 Geist,Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3)";
-    d.innerHTML = "<b>" + (img ? "Picture limit reached" : "Yathin AI limit reached") + "</b><br>" + (t ? "It resets " + t + ". " : "") + (plus() ? "" : "Get AI+ for more, or ") + "switch to your own Gemini key." +
-      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' + (plus() ? "" : '<button data-a="p" style="all:unset;cursor:pointer;background:#f5c518;color:#111;font-weight:700;padding:7px 12px;border-radius:999px">✨ AI+</button>') +
+    d.innerHTML = "<b>" + (img ? "Picture limit reached" : "Yathin AI limit reached") + "</b><br>" + (t ? "It resets " + t + ". " : "") + "Remove limits with a one-time " + (plus() ? "$5.99" : "$15.99") + " unlock, " + (plus() ? "" : "get AI+, ") + "or switch to your own Gemini key." +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' + '<button data-a="u" style="all:unset;cursor:pointer;background:linear-gradient(90deg,#a855f7,#ec4899);color:#fff;font-weight:700;padding:7px 12px;border-radius:999px">♾️ No limits · ' + (plus() ? "$5.99" : "$15.99") + '</button>' + (plus() ? "" : '<button data-a="p" style="all:unset;cursor:pointer;background:#f5c518;color:#111;font-weight:700;padding:7px 12px;border-radius:999px">✨ AI+</button>') +
       '<button data-a="g" style="all:unset;cursor:pointer;background:#fff;color:#111;font-weight:600;padding:7px 12px;border-radius:999px">Use my Gemini key</button><button data-a="x" style="all:unset;cursor:pointer;padding:7px 10px;opacity:.7">Close</button></div>';
-    d.onclick = function (e) { var a = e.target.getAttribute && e.target.getAttribute("data-a"); if (!a) return; d.remove(); if (a === "p") goPlus(); if (a === "g") window.yaiBrain.set("gemini") };
+    d.onclick = function (e) { var a = e.target.getAttribute && e.target.getAttribute("data-a"); if (!a) return; d.remove(); if (a === "p") goPlus(); if (a === "u") unlimited(); if (a === "g") window.yaiBrain.set("gemini") };
     document.body.appendChild(d);
   }
+
+  function bill(body) { return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "billing", auth: sess() }, body)) }).then(function (r) { return r.json() }) }
+  function unlimited() {   // one-time "No limits" unlock (Stripe's own page); needs a Google sign-in on Yathin AI
+    if (!sess()) { goPlus(); return }
+    bill({ op: "unlimited", ret: location.pathname.replace(/[^\/]*$/, "") }).then(function (j) { if (j.url) location.href = j.url; else if (j.error === "already_unlimited") alert("You already have No limits."); else if (j.error === "under_18") alert("You need to be 18 or older. Ask a parent or guardian."); else goPlus() }).catch(goPlus);
+  }
+  (function () {   // back from Stripe: re-check with the server and say so
+    var q = /[?&]unlimited=(done|cancel)/.exec(location.search); if (!q) return;
+    try { history.replaceState(null, "", location.pathname + location.hash) } catch (e) { }
+    if (q[1] !== "done" || !sess()) return;
+    bill({ op: "status", fresh: true }).then(function (s) { try { L.setItem("yai-plus-st", JSON.stringify({ u: L.getItem("yai-user"), at: Date.now(), s: s })) } catch (e) { } if (s.unlimited) setTimeout(function () { alert("No limits unlocked! Yathin AI has no limits for you now, in every Yathin Looops app.") }, 300) }).catch(function () { });
+  })();
 
   function goPlus() { var live = /(^|\.)yathinlooops\.pages\.dev$/.test(location.hostname), u = (live ? base : "https://yathinlooops.pages.dev/") + "yathinai/?plus=1"; if (live) location.href = u; else window.open(u, "_blank") }
   window.yaiBrain = { engine: eng, set: function (v, quiet) { var was = eng(); L.setItem(EK, v === "yathin" ? "yathin" : "gemini"); fill(); draw(); if (!quiet && was !== eng() && !realKey()) location.reload() }, goPlus: goPlus };

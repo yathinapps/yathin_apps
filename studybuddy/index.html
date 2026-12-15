@@ -99,6 +99,8 @@ body.dark{--bg:#111114;--card:#1c1c21;--tx:#f4f4f5;--mut:#a1a1aa;--line:#2e2e35}
       <div><label class="l" for="sty" id="stylab">Style</label><select class="inp" id="sty"></select></div>
       <div><label class="l" for="lang">Language</label><select class="inp" id="lang"><option>English</option><option>Spanish</option><option>Hindi</option><option>Telugu</option><option>French</option><option>German</option><option>Chinese</option><option>Arabic</option></select></div>
     </div>
+    <label class="l">🎙️ Storyteller voice <span style="font-weight:400;opacity:.7">(tap one to hear it)</span></label>
+    <div class="pills" id="chars"><button data-c="read" class="on" type="button">📖 Read aloud</button><button data-c="bed" type="button">🌙 Bedtime</button><button data-c="grandma" type="button">👵 Grandma</button><button data-c="kid" type="button">🧒 Kid buddy</button><button data-c="bear" type="button">🐻 Big bear</button><button data-c="fairy" type="button">🧚 Fairy</button><button data-c="silly" type="button">🤪 Silly</button></div>
     <label class="l">How long? (listening time at normal speed)</label>
     <div class="pills" id="len"><button data-min="1" type="button">1 min</button><button data-min="3" type="button">3 min</button><button data-min="5" class="on" type="button">5 min</button><button data-min="10" type="button">10 min</button><button data-min="15" type="button">15 min</button><button data-min="20" type="button">20 min</button></div>
     <div class="est" id="est"></div>
@@ -202,7 +204,11 @@ function loadV(){if(!synth)return;VO=synth.getVoices();var want=(CUR&&CUR.lang)|
  if(!saved){var best=list.find(function(v){return /natural|neural|online|google|samantha|aria|jenny/i.test(v.name)});if(best)$("voice").value=best.name}}
 if(synth){loadV();synth.onvoiceschanged=function(){loadV();pickFor(chr().g)}}
 (function(){var c=localStorage.getItem("sb-char");if(c)$("char").value=c;if(!$("char").value)$("char").value="read"})();
-$("char").onchange=function(){localStorage.setItem("sb-char",$("char").value);localStorage.removeItem("sb-voice-own");pickFor(chr().g);if(PLAY)speakFrom(IDX)};
+var HELLO={read:"Hi! I will read it out loud for you.",bed:"Shhh. Get cozy. It is story time.",grandma:"Come sit with me, sweetie. I have a story for you.",kid:"Hey! This is gonna be so fun!",bear:"Hello there, little one. I am Big Bear.",fairy:"Hello! I'm a tiny fairy. Sparkle sparkle!",silly:"Wa-hoo! Get ready for a super silly story! (giggles)"};
+function charPills(){document.querySelectorAll("#chars button").forEach(function(b){b.classList.toggle("on",b.dataset.c===$("char").value)})}
+document.querySelectorAll("#chars button").forEach(function(b){b.onclick=function(){$("char").value=b.dataset.c;$("char").onchange();charPills();if(!synth)return;if(PLAY){stop()}synth.cancel();var C=chr(),list=chunks(HELLO[b.dataset.c]),k=0;(function nx(){if(k>=list.length)return;var c=list[k++],u=new SpeechSynthesisUtterance(c.fx?c.fx[0]:c.t),v=voice();if(v){u.voice=v;u.lang=v.lang}u.pitch=Math.min(2,c.fx?C.p*c.fx[1]:C.p);u.rate=(c.fx?C.r*c.fx[2]:C.r);u.volume=C.v;u.onend=nx;synth.speak(u)})()}});
+setTimeout(charPills,0);
+$("char").onchange=function(){charPills();localStorage.setItem("sb-char",$("char").value);localStorage.removeItem("sb-voice-own");pickFor(chr().g);if(PLAY)speakFrom(IDX)};
 $("pclose").onclick=function(){stop();document.body.classList.add("noplay")};
 $("listen").onclick=function(){document.body.classList.remove("noplay");speakFrom(IDX>=SENT.length?0:IDX)};
 $("voice").onchange=function(){localStorage.setItem("sb-voice",$("voice").value);localStorage.setItem("sb-voice-own","1");if(PLAY)speakFrom(IDX)};

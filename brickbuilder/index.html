@@ -202,7 +202,7 @@
           <aside class="callout" aria-label="Get started">
             <p class="callout__head">Get started</p>
             <p class="callout__lead"><strong>Count your bricks, see what to build.</strong> 22 builds, small to big, each with step-by-step pictures.</p>
-            <div class="links"><a class="x-go" href="#builder">Start building</a><a class="x-go x-dl" href="https://github.com/praveenp-works/yathin_apps/releases/download/brickbuilder-android/BrickBuilder.apk" download>Download for Android</a></div>
+            <div class="links"><a class="x-go" href="#builder">Start building</a><a class="x-go x-dl" href="https://github.com/yathinapps/yathin_apps/releases/download/brickbuilder-android/BrickBuilder.apk" download>Download for Android</a></div>
             <p class="fineprint">No API key needed. Ask Gemini is optional. Android: open the .apk and allow "install unknown apps".</p>
           </aside>
         </section>
@@ -882,7 +882,7 @@ If a photo shows a pile of loose bricks, count them by size into "counts" (count
         document.addEventListener("DOMContentLoaded", () => {
           document.querySelector(".nav .seg")?.insertAdjacentHTML("afterbegin", '<a href="https://yathinlooops.pages.dev/">← Yathin Looops</a>');
           const theme = document.querySelector(".nav .theme-btn");
-          const kb = '<a class="x-navkey x-dl" href="https://github.com/praveenp-works/yathin_apps/releases/download/brickbuilder-android/BrickBuilder.apk" download>' + (/Android/i.test(navigator.userAgent) ? 'Download app' : 'Android user?') + '</a><button class="x-navkey" type="button" id="navKey">API key</button>';
+          const kb = '<a class="x-navkey x-dl" href="https://github.com/yathinapps/yathin_apps/releases/download/brickbuilder-android/BrickBuilder.apk" download>' + (/Android/i.test(navigator.userAgent) ? 'Download app' : 'Android user?') + '</a><button class="x-navkey" type="button" id="navKey">API key</button>';
           if (theme) theme.insertAdjacentHTML("beforebegin", kb); else document.querySelector(".nav")?.insertAdjacentHTML("beforeend", kb);
           const nk = $("navKey");
           if (nk) nk.onclick = () => openKey(retry);

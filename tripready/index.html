@@ -100,8 +100,9 @@ li:before{content:"";position:absolute;left:6px;top:16px;width:8px;height:8px;bo
 .opts{gap:18px;margin-top:14px}
 .chat .msg{line-height:1.6}
 .nav{position:sticky}
+.toprow{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:stretch}.toprow .card{min-width:0}.toprow h3{font-size:18px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}.top h2{font-size:28px}.grid .full{grid-column:1/-1}.stack{display:flex;flex-direction:column;gap:20px;min-width:0}.stack .card{flex:0 0 auto}
 @media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}
-@media(max-width:620px){.card{padding:20px}.grid{gap:14px}.hero h1{font-size:40px}.grid{grid-template-columns:1fr}.grid .wide{grid-column:auto}.facts{grid-template-columns:1fr}}
+@media(max-width:620px){.toprow{grid-template-columns:1fr}.card{padding:20px}.grid{gap:14px}.hero h1{font-size:40px}.grid{grid-template-columns:1fr}.grid .wide{grid-column:auto}.facts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -192,21 +193,20 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
 function mapUrl(q){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q)}
 function cls(s){s=(s||"").toLowerCase();return /ban/.test(s)?"no":/allow/.test(s)&&!/not/.test(s)?"ok":"warn"}
 function li(a){return (a||[]).map(function(x){return"<li>"+esc(x)+"</li>"}).join("")}
-function render(p,w,d,start,days){var html='<div class="card"><div class="top"><div style="flex:1"><h2>'+esc(p.label)+'</h2><div class="where">'+esc(d.summary||"")+'</div></div>';
+function render(p,w,d,start,days){var html='<div class="toprow"><div class="card"><div class="top"><div style="flex:1"><h2>'+esc(p.label)+'</h2><div class="where">'+esc(d.summary||"")+'</div></div>';
  if(w&&w.current)html+='<div style="text-align:right"><div style="font-size:40px;font-weight:800">'+(WX[w.current.weather_code]||["🌡️"])[0]+" "+fmtT(w.current.temperature_2m)+'</div><div class="muted">now · <a href="#" id="unit">°C/°F</a></div></div>';
  html+='</div>';
  if(w&&w.daily){html+='<div class="wx">';var n=0;for(var i=0;i<w.daily.time.length&&n<Math.max(days,5);i++){if(w.daily.time[i]<start)continue;n++;var dt=new Date(w.daily.time[i]+"T12:00");html+='<div>'+dt.toLocaleDateString(undefined,{weekday:"short",day:"numeric"})+'<b>'+(WX[w.daily.weather_code[i]]||["🌡️"])[0]+'</b>'+fmtT(w.daily.temperature_2m_max[i])+' / '+fmtT(w.daily.temperature_2m_min[i])+'<br>💧'+w.daily.precipitation_probability_max[i]+'%</div>'}html+='</div>';if(!n)html+='<p class="muted">Live forecast covers the next 16 days. Tips use the usual weather for your dates.</p>'}
- html+='</div><div class="grid">';
+ var f=d.facts||{};var fh='<div class="card"><h3>ℹ️ Good to know</h3><div class="facts">'+[["Currency",f.currency],["Plugs",f.plug],["Language",f.language],["Emergency",f.emergency],["Tipping",f.tipping],["Visa (US)",f.visa]].map(function(x){return'<div><b>'+x[0]+'</b>'+esc(x[1]||"-")+'</div>'}).join("")+'</div></div>';html+='</div>'+(d.facts?fh:'')+'</div><div class="grid">';
  html+='<div class="card"><h3>🎒 What to carry</h3><ul>'+li(d.carry)+'</ul></div>';
  html+='<div class="card"><h3>👕 What to wear</h3><ul>'+li(d.wear)+'</ul></div>';
  var dr=d.drone||{};html+='<div class="card"><h3>🚁 Drones</h3><span class="badge '+cls(dr.status)+'">'+esc(dr.status||"Check locally")+'</span><p style="margin:10px 0 0">'+esc(dr.details||"")+'</p></div>';
  html+='<div class="card wide"><h3>📸 Sightseeing</h3>'+(d.sights||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl(s.name+", "+p.label)+'">'+esc(s.name)+'</a> <span class="muted">· '+esc(s.time||"")+'</span><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
  var bc=d.beach||{};html+='<div class="card"><h3>🏖️ Beach</h3><span class="badge '+(bc.available?"ok":"warn")+'">'+(bc.available?"Yes, beaches here":"No beach here")+'</span><p style="margin:10px 0 6px">'+esc(bc.details||"")+'</p>'+(bc.spots||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl(s.name+", "+p.label)+'">'+esc(s.name)+'</a><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
  var ci=start,co=addDays(start,Math.max(1,days));html+='<div class="card wide"><h3>🏨 Where to stay</h3><div class="muted" style="margin-bottom:6px">Search all of '+esc(p.name)+' ('+ci+' to '+co+', 2 adults):</div><div class="pills">'+stayLinks(p.label,ci,co)+'</div>'+askLinks("Find me the best hotels in "+p.label+" from "+ci+" to "+co+" for 2 adults. Give names, areas, price per night, and links to Google Maps and Booking.com.")+(d.stay||[]).map(function(s){var q=s.area+", "+p.label;return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl("hotels in "+q)+'">📍 '+esc(s.area)+'</a> <span class="badge warn" style="font-size:12px;padding:2px 8px">'+esc(s.type)+'</span><div>'+esc(s.price)+'</div><div class="muted">'+esc(s.why)+'</div>'+((s.hotels||[]).length?'<div class="muted" style="margin-top:4px">Hotels: '+s.hotels.map(function(h){return'<a target="_blank" rel="noopener" href="'+mapUrl(h+", "+p.label)+'">'+esc(h)+'</a> (<a target="_blank" rel="noopener" href="https://www.booking.com/searchresults.html?ss='+encodeURIComponent(h+", "+p.name)+'&checkin='+ci+'&checkout='+co+'&group_adults=2">Booking</a>)'}).join(" · ")+'</div>':"")+'<div class="pills">'+stayLinks(q,ci,co,1)+'</div></div>'}).join("")+'</div>';
- var f=d.facts||{};html+='<div class="card"><h3>ℹ️ Good to know</h3><div class="facts">'+[["Currency",f.currency],["Plugs",f.plug],["Language",f.language],["Emergency",f.emergency],["Tipping",f.tipping],["Visa (US)",f.visa]].map(function(x){return'<div><b>'+x[0]+'</b>'+esc(x[1]||"-")+'</div>'}).join("")+'</div></div>';
- html+='<div class="card"><h3>🍜 Must-try food</h3><ul>'+li(d.food)+'</ul></div>';
- html+='<div class="card wide"><h3>🛡️ Stay safe</h3><ul>'+li(d.safety)+'</ul></div>';
- html+='</div>';$("dash").innerHTML=html;$("dash").style.display="block";$("dash").querySelectorAll(".grid>.card").forEach(function(c){var t=c.cloneNode(true);t.querySelector("h3").remove();if(!t.textContent.replace(/[-\s]/g,"")||(!d.beach&&/Beach/.test(c.querySelector("h3").textContent))||(!d.facts&&/Good to know/.test(c.querySelector("h3").textContent)))c.remove()});
+   html+='<div class="stack"><div class="card"><h3>🍜 Must-try food</h3><ul>'+li(d.food)+'</ul></div>';
+ html+='<div class="card"><h3>🛡️ Stay safe</h3><ul>'+li(d.safety)+'</ul></div>'+'</div>';
+ html+='</div>';$("dash").innerHTML=html;$("dash").style.display="block";$("dash").querySelectorAll(".grid>.card,.stack>.card").forEach(function(c){var t=c.cloneNode(true);t.querySelector("h3").remove();if(!t.textContent.replace(/[-\s]/g,"")||(!d.beach&&/Beach/.test(c.querySelector("h3").textContent))||(!d.facts&&/Good to know/.test(c.querySelector("h3").textContent)))c.remove()});
  var u=$("unit");if(u)u.onclick=function(e){e.preventDefault();localStorage.setItem("tr-unit",localStorage.getItem("tr-unit")==="F"?"C":"F");render(p,w,d,start,days)};
  $("dash").scrollIntoView({behavior:"smooth"})}
 async function guide(p){showErr("");if(needKey())return showErr("Pick Yathin AI or add a Gemini key at the top first.");

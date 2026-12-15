@@ -66,8 +66,42 @@ ul{padding-left:20px;margin:4px 0}li{margin:3px 0}
 .sugg{display:flex;gap:6px;flex-wrap:wrap}
 .sugg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:13px Geist,sans-serif;cursor:pointer}
 footer{text-align:center;color:var(--mut);font-size:13px;margin-top:28px}
+
+/* spacing pass */
+body{line-height:1.6;letter-spacing:.005em;-webkit-font-smoothing:antialiased}
+.hero p{line-height:1.5}
+.card{padding:26px 26px 24px;border-radius:24px}
+.grid{gap:20px;margin-top:20px}
+#dash{margin-top:26px}
+.grid h3{font-size:18px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+ul{padding-left:0;list-style:none;margin:0}
+li{margin:0;padding:8px 0 8px 26px;position:relative;line-height:1.5;border-bottom:1px dashed #eef0f2}
+li:last-child{border-bottom:0}
+li:before{content:"";position:absolute;left:6px;top:16px;width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a3))}
+.item{padding:16px 0;line-height:1.5}
+.item>div{margin-top:4px}
+.item .muted{line-height:1.55}
+.item a{font-size:16px}
+.muted{line-height:1.55}
+.top{gap:24px;align-items:flex-start}
+.top h2{font-size:32px;line-height:1.2;margin-bottom:8px}
+.top .where{font-size:16px;line-height:1.6;max-width:760px}
+.wx{gap:10px;margin-top:20px}
+.wx div{min-width:92px;padding:12px 8px;line-height:1.5}
+.wx b{margin:4px 0}
+.badge{line-height:1.4}
+.grid p{line-height:1.65}
+.facts{gap:12px}
+.facts div{padding:12px 14px;line-height:1.45}
+.facts b{margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;font-size:11px}
+.pills{gap:8px;margin-top:12px}
+.pill{padding:7px 12px}
+.search{padding:22px}
+.opts{gap:18px;margin-top:14px}
+.chat .msg{line-height:1.6}
+.nav{position:sticky}
 @media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}
-@media(max-width:620px){.hero h1{font-size:40px}.grid{grid-template-columns:1fr}.grid .wide{grid-column:auto}.facts{grid-template-columns:1fr}}
+@media(max-width:620px){.card{padding:20px}.grid{gap:14px}.hero h1{font-size:40px}.grid{grid-template-columns:1fr}.grid .wide{grid-column:auto}.facts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -145,10 +179,13 @@ async function reverse(lat,lon){try{var r=await fetch("https://nominatim.openstr
 async function weather(p){if(p.lat==null)return null;try{var r=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+p.lat+"&longitude="+p.lon+"&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=auto&forecast_days=16");return await r.json()}catch(e){return null}}
 function fmtT(c){var f=localStorage.getItem("tr-unit")==="F";return Math.round(f?c*9/5+32:c)+"°"}
 function wxSummary(w,start,days){if(!w||!w.daily)return "unknown";var d=w.daily,out=[];for(var i=0;i<d.time.length;i++){if(d.time[i]<start)continue;if(out.length>=days)break;out.push(d.time[i]+": "+(WX[d.weather_code[i]]||["",""])[1]+", "+Math.round(d.temperature_2m_min[i])+"-"+Math.round(d.temperature_2m_max[i])+"C, rain "+d.precipitation_probability_max[i]+"%, UV "+d.uv_index_max[i])}return out.length?out.join("; "):"no forecast for those dates (use typical climate)"}
-function prompt_(p,wx,start,days){return "You are Trip Ready, an expert world travel guide. Traveler is arriving at: "+p.label+(p.lat!=null?" (lat "+p.lat.toFixed(3)+", lon "+p.lon.toFixed(3)+")":"")+" on "+start+" for "+days+" day(s). Weather forecast: "+wx+". Give practical, current, specific advice for THIS exact place. Reply ONLY with JSON: {\"summary\":\"2 sentences, what this place is like for a visitor now\",\"carry\":[\"6-9 things to pack, specific to weather and place\"],\"wear\":[\"4-6 clothing tips incl. any dress code e.g. temples\"],\"drone\":{\"status\":\"Allowed|Permit needed|Restricted|Banned\",\"details\":\"rules for tourists, who to register with, no-fly zones nearby, 2-3 sentences\"},\"beach\":{\"available\":true,\"details\":\"1 sentence, or nearest beach and distance if none\",\"spots\":[{\"name\":\"\",\"why\":\"\"}]},\"sights\":[{\"name\":\"\",\"why\":\"short\",\"time\":\"how long to spend\"}],\"stay\":[{\"area\":\"neighborhood\",\"type\":\"budget|mid-range|luxury\",\"price\":\"typical nightly range in local currency and USD\",\"why\":\"short\",\"hotels\":[\"2 real, well-known hotel names in that area\"]}],\"food\":[\"3 must-try local dishes\"],\"facts\":{\"currency\":\"\",\"plug\":\"plug type and voltage\",\"language\":\"\",\"emergency\":\"emergency number\",\"tipping\":\"\",\"visa\":\"one line, for US travelers\"},\"safety\":[\"2-4 safety or scam tips\"]}. 6-8 sights, 3-4 stay options (one each type), up to 3 beach spots. Simple words."}
+function prompt_(p,wx,start,days,part){var head="You are Trip Ready, an expert world travel guide. Traveler is arriving at: "+p.label+(p.lat!=null?" (lat "+p.lat.toFixed(3)+", lon "+p.lon.toFixed(3)+")":"")+" on "+start+" for "+days+" day(s). Weather forecast: "+wx+". Give practical, current, specific advice for THIS exact place. Simple words, short items. Reply ONLY with compact JSON, nothing else: ";
+ if(part===1)return head+"{\"summary\":\"2 sentences, what this place is like for a visitor now\",\"carry\":[\"6-8 things to pack, specific to weather and place\"],\"wear\":[\"4-6 clothing tips incl. any dress code\"],\"drone\":{\"status\":\"Allowed|Permit needed|Restricted|Banned\",\"details\":\"rules for tourists, who to register with, no-fly zones, max 2 sentences\"},\"beach\":{\"available\":true,\"details\":\"1 sentence, or nearest beach and distance if none\",\"spots\":[{\"name\":\"\",\"why\":\"short\"}]},\"facts\":{\"currency\":\"\",\"plug\":\"plug type and voltage\",\"language\":\"\",\"emergency\":\"number\",\"tipping\":\"short\",\"visa\":\"one short line, for US travelers\"}}. Up to 3 beach spots.";
+ return head+"{\"sights\":[{\"name\":\"\",\"why\":\"short\",\"time\":\"how long\"}],\"stay\":[{\"area\":\"neighborhood\",\"type\":\"budget|mid-range|luxury\",\"price\":\"nightly range in local currency and USD\",\"why\":\"short\",\"hotels\":[\"2 real well-known hotel names in that area\"]}],\"food\":[\"3 must-try local dishes\"],\"safety\":[\"2-4 safety or scam tips\"]}. 6-8 sights, 3-4 stay options (budget, mid-range, luxury).";}
+async function part(p,wx,start,days,n){var last;for(var a=0;a<2;a++){try{var d=pj(await gem([{role:"user",parts:[{text:prompt_(p,wx,start,days,n)}]}],true));if(d&&(n===1?(d.carry&&d.carry.length):(d.sights&&d.sights.length)))return d;last=d}catch(e){if(e.fatal||a)throw e}}return last||{}}
 function pj(t){t=String(t||"").replace(/```(json)?/g,"");var i=t.indexOf("{");if(i<0)return null;var dep=0,ins=false,esc_=false;for(var k=i;k<t.length;k++){var c=t[k];if(ins){if(esc_)esc_=false;else if(c==="\\")esc_=true;else if(c==='"')ins=false;continue}if(c==='"')ins=true;else if(c==="{")dep++;else if(c==="}"){dep--;if(!dep){var x=t.slice(i,k+1);try{return JSON.parse(x)}catch(e){try{return JSON.parse(x.replace(/,\s*([}\]])/g,"$1"))}catch(e2){return null}}}}}
  try{return JSON.parse(t.slice(i).replace(/,\s*$/,"")+"}")}catch(e){return null}}
-function stayLinks(q,ci,co){var e=encodeURIComponent(q);return [["Google Maps",mapUrl("hotels in "+q)],["Booking.com","https://www.booking.com/searchresults.html?ss="+e+"&checkin="+ci+"&checkout="+co+"&group_adults=2"],["Expedia","https://www.expedia.com/Hotel-Search?destination="+e+"&startDate="+ci+"&endDate="+co+"&adults=2"],["Hotels.com","https://www.hotels.com/Hotel-Search?destination="+e+"&startDate="+ci+"&endDate="+co+"&adults=2"],["Agoda","https://www.agoda.com/search?textToSearch="+e+"&checkIn="+ci+"&checkOut="+co+"&adults=2&rooms=1"],["Airbnb","https://www.airbnb.com/s/"+e+"/homes?checkin="+ci+"&checkout="+co+"&adults=2"],["Google Hotels","https://www.google.com/travel/search?q="+encodeURIComponent("hotels in "+q)]].map(function(x){return'<a class="pill" target="_blank" rel="noopener" href="'+x[1]+'">'+x[0]+'</a>'}).join("")}
+function stayLinks(q,ci,co,few){var e=encodeURIComponent(q);return [["Google Maps",mapUrl("hotels in "+q)],["Booking.com","https://www.booking.com/searchresults.html?ss="+e+"&checkin="+ci+"&checkout="+co+"&group_adults=2"],["Expedia","https://www.expedia.com/Hotel-Search?destination="+e+"&startDate="+ci+"&endDate="+co+"&adults=2"],["Hotels.com","https://www.hotels.com/Hotel-Search?destination="+e+"&startDate="+ci+"&endDate="+co+"&adults=2"],["Agoda","https://www.agoda.com/search?textToSearch="+e+"&checkIn="+ci+"&checkOut="+co+"&adults=2&rooms=1"],["Airbnb","https://www.airbnb.com/s/"+e+"/homes?checkin="+ci+"&checkout="+co+"&adults=2"],["Google Hotels","https://www.google.com/travel/search?q="+encodeURIComponent("hotels in "+q)]].filter(function(x){return !few||/Maps|Booking|Airbnb/.test(x[0])}).map(function(x){return'<a class="pill" target="_blank" rel="noopener" href="'+x[1]+'">'+x[0]+'</a>'}).join("")}
 function addDays(d,n){var t=new Date(d+"T12:00");t.setDate(t.getDate()+n);return t.toISOString().slice(0,10)}
 function askLinks(q){var y="https://yathinlooops.pages.dev/yathinai/?q="+encodeURIComponent(q);return '<div class="pills"><a class="pill ai" target="_blank" rel="noopener" href="'+y+'">✨ Ask Yathin AI / AI+</a><a class="pill ai g" target="_blank" rel="noopener" data-copy="'+esc(q)+'" href="https://gemini.google.com/app">Ask Gemini (question copied)</a></div>'}
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[data-copy]");if(a)try{navigator.clipboard.writeText(a.getAttribute("data-copy"))}catch(x){}});
@@ -163,20 +200,20 @@ function render(p,w,d,start,days){var html='<div class="card"><div class="top"><
  html+='<div class="card"><h3>🎒 What to carry</h3><ul>'+li(d.carry)+'</ul></div>';
  html+='<div class="card"><h3>👕 What to wear</h3><ul>'+li(d.wear)+'</ul></div>';
  var dr=d.drone||{};html+='<div class="card"><h3>🚁 Drones</h3><span class="badge '+cls(dr.status)+'">'+esc(dr.status||"Check locally")+'</span><p style="margin:10px 0 0">'+esc(dr.details||"")+'</p></div>';
- var bc=d.beach||{};html+='<div class="card"><h3>🏖️ Beach</h3><span class="badge '+(bc.available?"ok":"warn")+'">'+(bc.available?"Yes, beaches here":"No beach here")+'</span><p style="margin:10px 0 6px">'+esc(bc.details||"")+'</p>'+(bc.spots||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl(s.name+", "+p.label)+'">'+esc(s.name)+'</a><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
  html+='<div class="card wide"><h3>📸 Sightseeing</h3>'+(d.sights||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl(s.name+", "+p.label)+'">'+esc(s.name)+'</a> <span class="muted">· '+esc(s.time||"")+'</span><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
- var ci=start,co=addDays(start,Math.max(1,days));html+='<div class="card wide"><h3>🏨 Where to stay</h3><div class="muted" style="margin-bottom:6px">Search all of '+esc(p.name)+' ('+ci+' to '+co+', 2 adults):</div><div class="pills">'+stayLinks(p.label,ci,co)+'</div>'+askLinks("Find me the best hotels in "+p.label+" from "+ci+" to "+co+" for 2 adults. Give names, areas, price per night, and links to Google Maps and Booking.com.")+(d.stay||[]).map(function(s){var q=s.area+", "+p.label;return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl("hotels in "+q)+'">📍 '+esc(s.area)+'</a> <span class="badge warn" style="font-size:12px;padding:2px 8px">'+esc(s.type)+'</span><div>'+esc(s.price)+'</div><div class="muted">'+esc(s.why)+'</div>'+((s.hotels||[]).length?'<div class="muted" style="margin-top:4px">Hotels: '+s.hotels.map(function(h){return'<a target="_blank" rel="noopener" href="'+mapUrl(h+", "+p.label)+'">'+esc(h)+'</a> (<a target="_blank" rel="noopener" href="https://www.booking.com/searchresults.html?ss='+encodeURIComponent(h+", "+p.name)+'&checkin='+ci+'&checkout='+co+'&group_adults=2">Booking</a>)'}).join(" · ")+'</div>':"")+'<div class="pills">'+stayLinks(q,ci,co)+'</div></div>'}).join("")+'</div>';
+ var bc=d.beach||{};html+='<div class="card"><h3>🏖️ Beach</h3><span class="badge '+(bc.available?"ok":"warn")+'">'+(bc.available?"Yes, beaches here":"No beach here")+'</span><p style="margin:10px 0 6px">'+esc(bc.details||"")+'</p>'+(bc.spots||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl(s.name+", "+p.label)+'">'+esc(s.name)+'</a><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
+ var ci=start,co=addDays(start,Math.max(1,days));html+='<div class="card wide"><h3>🏨 Where to stay</h3><div class="muted" style="margin-bottom:6px">Search all of '+esc(p.name)+' ('+ci+' to '+co+', 2 adults):</div><div class="pills">'+stayLinks(p.label,ci,co)+'</div>'+askLinks("Find me the best hotels in "+p.label+" from "+ci+" to "+co+" for 2 adults. Give names, areas, price per night, and links to Google Maps and Booking.com.")+(d.stay||[]).map(function(s){var q=s.area+", "+p.label;return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl("hotels in "+q)+'">📍 '+esc(s.area)+'</a> <span class="badge warn" style="font-size:12px;padding:2px 8px">'+esc(s.type)+'</span><div>'+esc(s.price)+'</div><div class="muted">'+esc(s.why)+'</div>'+((s.hotels||[]).length?'<div class="muted" style="margin-top:4px">Hotels: '+s.hotels.map(function(h){return'<a target="_blank" rel="noopener" href="'+mapUrl(h+", "+p.label)+'">'+esc(h)+'</a> (<a target="_blank" rel="noopener" href="https://www.booking.com/searchresults.html?ss='+encodeURIComponent(h+", "+p.name)+'&checkin='+ci+'&checkout='+co+'&group_adults=2">Booking</a>)'}).join(" · ")+'</div>':"")+'<div class="pills">'+stayLinks(q,ci,co,1)+'</div></div>'}).join("")+'</div>';
  var f=d.facts||{};html+='<div class="card"><h3>ℹ️ Good to know</h3><div class="facts">'+[["Currency",f.currency],["Plugs",f.plug],["Language",f.language],["Emergency",f.emergency],["Tipping",f.tipping],["Visa (US)",f.visa]].map(function(x){return'<div><b>'+x[0]+'</b>'+esc(x[1]||"-")+'</div>'}).join("")+'</div></div>';
  html+='<div class="card"><h3>🍜 Must-try food</h3><ul>'+li(d.food)+'</ul></div>';
- html+='<div class="card"><h3>🛡️ Stay safe</h3><ul>'+li(d.safety)+'</ul></div>';
- html+='</div>';$("dash").innerHTML=html;$("dash").style.display="block";
+ html+='<div class="card wide"><h3>🛡️ Stay safe</h3><ul>'+li(d.safety)+'</ul></div>';
+ html+='</div>';$("dash").innerHTML=html;$("dash").style.display="block";$("dash").querySelectorAll(".grid>.card").forEach(function(c){var t=c.cloneNode(true);t.querySelector("h3").remove();if(!t.textContent.replace(/[-\s]/g,"")||(!d.beach&&/Beach/.test(c.querySelector("h3").textContent))||(!d.facts&&/Good to know/.test(c.querySelector("h3").textContent)))c.remove()});
  var u=$("unit");if(u)u.onclick=function(e){e.preventDefault();localStorage.setItem("tr-unit",localStorage.getItem("tr-unit")==="F"?"C":"F");render(p,w,d,start,days)};
  $("dash").scrollIntoView({behavior:"smooth"})}
 async function guide(p){showErr("");if(needKey())return showErr("Pick Yathin AI or add a Gemini key at the top first.");
  var start=$("when").value||new Date().toISOString().slice(0,10),days=+$("days").value||3;
  $("go").disabled=$("here").disabled=true;
  try{if(p.lat==null){status("Finding "+p.name+"…");p=await geocode(p.name)}PLACE=p;status("Checking the weather in "+p.label+"…");var w=await weather(p);
-  status("Building your guide for "+p.label+"… ✈️");var t=await gem([{role:"user",parts:[{text:prompt_(p,wxSummary(w,start,days),start,days)}]}],true);var d=pj(t);if(!d)throw new Error("The AI's answer was not readable. Press the button again.");render(p,w,d,start,days);status("");try{localStorage.setItem("tr-last",JSON.stringify({p:p,d:d,start:start,days:days}))}catch(e){}}
+  status("Building your guide for "+p.label+"… ✈️");var wx=wxSummary(w,start,days);var rr=await Promise.all([part(p,wx,start,days,1),part(p,wx,start,days,2)]);var d=Object.assign({},rr[0],rr[1]);if(!d.carry&&!d.sights)throw new Error("The AI's answer was not readable. Press the button again.");render(p,w,d,start,days);status("");try{localStorage.setItem("tr-last",JSON.stringify({p:p,d:d,start:start,days:days}))}catch(e){}}
  catch(e){status("");showErr("Couldn't build the guide: "+e.message)}finally{$("go").disabled=$("here").disabled=false}}
 $("go").onclick=function(){var v=$("place").value.trim();if(!v)return showErr("Type a place first, or tap I'm here.");guide({name:v})};
 $("place").addEventListener("keydown",function(e){if(e.key==="Enter")$("go").click()});

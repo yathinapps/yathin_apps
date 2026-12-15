@@ -71,13 +71,49 @@
     if (w || !document.body) return; document.head.appendChild(css);
     w = document.createElement("div"); w.className = "yab"; w.setAttribute("role", "group"); w.setAttribute("aria-label", "AI brain");
     w.innerHTML = '<b>AI</b><button type="button" class="g">Gemini key</button><button type="button" class="y">Yathin AI</button><button type="button" class="pl">✨ AI+</button>';
-    w.querySelector(".g").onclick = function () { window.yaiBrain.set("gemini") };
+    w.querySelector(".g").onclick = function () { if (!realKey()) choose(true); else window.yaiBrain.set("gemini") };
     w.querySelector(".y").onclick = function () { window.yaiBrain.set("yathin") };
     w.querySelector(".pl").onclick = goPlus;
+    var ch = document.createElement("button"); ch.type = "button"; ch.className = "ch"; ch.textContent = "Change"; ch.title = "Pick Yathin AI or Gemini"; ch.onclick = function () { choose(false) }; w.appendChild(ch);
     var kb = document.getElementById("ya-key-btn");
     if (kb && kb.parentNode) { w.style.marginLeft = "8px"; kb.parentNode.insertBefore(w, kb.nextSibling) } else { w.className += " fl"; document.body.appendChild(w) }
     draw();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   addEventListener("storage", function (e) { if (e.key === EK || e.key === "yai-plus-st") draw() });
+
+  /* first visit: ask which AI to use (Yathin AI or Gemini with your own key). Change anytime with "Change". */
+  var AK = "ya-engine-asked";
+  function choose(keyStep) {
+    if (document.getElementById("yac")) return; document.head.appendChild(css);
+    var m = document.createElement("div"); m.id = "yac";
+    m.innerHTML = '<div class="yac-b" role="dialog" aria-modal="true" aria-label="Pick your AI"><h3>Which AI should this app use?</h3><p class="yac-s">You can change it whenever you want with the <b>AI</b> switch on the page.</p>' +
+      '<button type="button" class="yac-o yac-y"><span>✨</span><b>Yathin AI</b><small>Free, no API key needed. Just start.</small></button>' +
+      '<button type="button" class="yac-o yac-g"><span>🔑</span><b>Gemini</b><small>Needs your own Gemini API key (free from Google).</small></button>' +
+      '<div class="yac-k" hidden><label for="yac-in">Paste your Gemini API key</label><input id="yac-in" type="password" autocomplete="off" placeholder="AIza... or AQ..."><div class="yac-r"><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Get a free key</a><button type="button" class="yac-save">Use Gemini</button></div><p class="yac-e" hidden>That key looks too short.</p></div></div>';
+    document.body.appendChild(m);
+    function done() { try { L.setItem(AK, "1") } catch (e) { } m.remove() }
+    function showKey() { m.querySelector(".yac-k").hidden = false; m.querySelector(".yac-g").classList.add("on"); setTimeout(function () { m.querySelector("#yac-in").focus() }, 30) }
+    m.querySelector(".yac-y").onclick = function () { done(); window.yaiBrain.set("yathin") };
+    m.querySelector(".yac-g").onclick = function () { if (realKey()) { done(); window.yaiBrain.set("gemini") } else showKey() };
+    m.querySelector(".yac-save").onclick = function () {
+      var k = m.querySelector("#yac-in").value.trim(); if (k.length < 20) { m.querySelector(".yac-e").hidden = false; return }
+      try { KEYS.forEach(function (x) { L.setItem(x, k) }) } catch (e) { } done(); var was = eng(); window.yaiBrain.set("gemini", true); location.reload();
+    };
+    m.querySelector("#yac-in").onkeydown = function (e) { if (e.key === "Enter") m.querySelector(".yac-save").click() };
+    m.onclick = function (e) { if (e.target === m && L.getItem(AK)) m.remove() };
+    if (keyStep) showKey();
+  }
+  window.yaiBrain.choose = choose;
+  css.textContent += "#yac{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font:15px/1.4 Geist,Inter,system-ui,sans-serif}" +
+    ".yac-b{background:#fff;color:#111;border-radius:22px;padding:22px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)}.yac-b h3{margin:0 0 4px;font-size:21px}.yac-s{margin:0 0 14px;color:#555;font-size:14px}" +
+    ".yac-o{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:10px;width:100%;padding:14px;border:2px solid #e5e5ea;border-radius:16px;margin-bottom:10px}" +
+    ".yac-o:hover,.yac-o.on{border-color:#111}.yac-o span{grid-row:1/3;font-size:28px;align-self:center}.yac-o b{font-size:16px}.yac-o small{color:#666;font-size:13px}" +
+    ".yac-y b{background:linear-gradient(90deg,#a855f7,#ec4899,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}" +
+    ".yac-k label{display:block;font-weight:600;font-size:13px;margin:4px 0 6px}.yac-k input{box-sizing:border-box;width:100%;padding:11px 12px;border:1px solid #d4d4d8;border-radius:12px;font:inherit}" +
+    ".yac-r{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.yac-r a{color:#2563eb;font-size:13px}.yac-save{all:unset;cursor:pointer;background:#111;color:#fff;font-weight:600;padding:9px 16px;border-radius:999px}.yac-e{color:#dc2626;font-size:13px;margin:8px 0 0}" +
+    ".yab .ch{color:#555;text-decoration:underline;padding:6px 8px}" +
+    "@media (prefers-color-scheme:dark){.yac-b{background:#18181b;color:#eee}.yac-s,.yac-o small{color:#aaa}.yac-o{border-color:#3f3f46}.yac-o:hover,.yac-o.on{border-color:#eee}.yac-k input{background:#27272a;color:#eee;border-color:#3f3f46}.yac-save{background:#eee;color:#111}.yab .ch{color:#aaa}}";
+  function ask() { try { if (L.getItem(AK) || window.top !== window.self) return } catch (e) { return } choose(false) }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ask); else ask();
 })();

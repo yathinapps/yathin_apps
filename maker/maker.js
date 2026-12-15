@@ -63,6 +63,8 @@
       { t: "text", x: .15, y: .32, w: .7, s: .04, text: "Classic lemonade ........ $1\nPink lemonade ........... $1.50\nMango lemonade ......... $2\nCookie .................... $1", font: "Poppins", color: "#431407" },
       { t: "emoji", x: .4, y: .7, s: .2, text: "🍋" }] }
   ];
+  TPL.forEach(function (t) { t.orig = 1 });
+  if (window.MK_MORE) try { TPL = TPL.concat(window.MK_MORE(SIZES)) } catch (e) { }
 
   /* ---------------- canvas ---------------- */
   var cv = new fabric.Canvas("c", { preserveObjectStacking: true, backgroundColor: "#ffffff", selectionColor: "rgba(139,92,246,.12)", selectionBorderColor: "#8b5cf6" });
@@ -251,13 +253,19 @@
       buildSpec(t, W, H, sc).then(function () { sc.renderAll(); var u = ""; try { u = sc.toDataURL({ format: "jpeg", quality: .8 }) } catch (e) { } sc.dispose(); ok(u) });
     });
   }
-  var TH = [];
-  async function tplRender() {
-    $("tgrid").innerHTML = TPL.map(function (t, i) { return '<button class="tcard" data-t="' + i + '" type="button"><img id="tt' + i + '" alt=""><b>' + esc(t.n) + '</b><small>' + SIZES[t.s][0] + '</small></button>' }).join("");
+  var TH = [], TQ = [], TB = false, TF = -1;
+  function thumbQ(i) { if (TH[i] || TQ.indexOf(i) >= 0) return; TQ.push(i); if (!TB) thumbRun() }
+  async function thumbRun() { TB = true; try { await document.fonts.ready } catch (e) { } while (TQ.length) { var i = TQ.shift(); if (!TH[i]) TH[i] = await tplThumb(TPL[i]); document.querySelectorAll('img[data-ti="' + i + '"]').forEach(function (im) { im.src = TH[i] }) } TB = false }
+  var tIO = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { tIO.unobserve(e.target); thumbQ(+e.target.dataset.ti) } }) }, { rootMargin: "300px" }) : null;
+  function lazy(root) { root.querySelectorAll("img[data-ti]").forEach(function (im) { var i = +im.dataset.ti; if (TH[i]) im.src = TH[i]; else if (tIO) tIO.observe(im); else thumbQ(i) }) }
+  function tplRender() {
+    if (!$("tchips")) { var ch = document.createElement("div"); ch.id = "tchips"; ch.className = "tchips"; $("tgrid").parentNode.insertBefore(ch, $("tgrid")) }
+    var cnt = SIZES.map(function (s, k) { return TPL.filter(function (t) { return t.s === k }).length });
+    $("tchips").innerHTML = '<button type="button" data-f="-1" class="' + (TF < 0 ? "on" : "") + '">All (' + TPL.length + ')</button>' + SIZES.map(function (s, k) { return cnt[k] ? '<button type="button" data-f="' + k + '" class="' + (TF === k ? "on" : "") + '">' + esc(s[0]) + ' (' + cnt[k] + ')</button>' : "" }).join("");
+    $("tchips").querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { TF = +b.dataset.f; tplRender() } });
+    $("tgrid").innerHTML = TPL.map(function (t, i) { return TF >= 0 && t.s !== TF ? "" : '<button class="tcard" data-t="' + i + '" type="button"><img data-ti="' + i + '" alt="" loading="lazy"><b>' + esc(t.n) + '</b><small>' + SIZES[t.s][0] + '</small></button>' }).join("");
     $("tgrid").querySelectorAll("[data-t]").forEach(function (b) { b.onclick = function () { var t = TPL[+b.dataset.t], s = SIZES[t.s]; newDesign(t.n, s[1], s[2], t) } });
-    try { await document.fonts.ready } catch (e) { }
-    for (var i = 0; i < TPL.length; i++) { TH[i] = await tplThumb(TPL[i]); var im = $("tt" + i); if (im) im.src = TH[i] }
-    if (curP === "tpl" && document.body.classList.contains("editing")) panel("tpl");
+    lazy($("tgrid"));
   }
 
   /* ---------------- zoom ---------------- */
@@ -292,7 +300,7 @@
   var PH = { q: "", items: [] };
   function panel(p) {
     curP = p; document.querySelectorAll("#rail button").forEach(function (b) { b.classList.toggle("on", b.dataset.p === p) }); var P = $("panel"); P.classList.add("open"); var h = "";
-    if (p === "tpl") h = '<h4>Templates</h4><p class="muted" style="margin:0 0 10px">Fits this page size.</p><div class="pg2">' + TPL.map(function (t, i) { return '<button data-tp="' + i + '" title="' + esc(t.n) + '">' + (TH[i] ? '<img src="' + TH[i] + '" alt="" style="object-fit:contain;background:#f0f0f3">' : '🎨') + '</button>' }).join("") + '</div>';
+    if (p === "tpl") { var rk = D ? D.w / D.h : 1, ord = TPL.map(function (t, i) { var z = SIZES[t.s]; return [Math.abs(Math.log(z[1] / z[2] / rk)), i] }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1] }); h = '<h4>Templates</h4><p class="muted" style="margin:0 0 10px">Best fits for this page size first.</p><div class="pg2">' + ord.map(function (o) { var i = o[1], t = TPL[i]; return '<button data-tp="' + i + '" title="' + esc(t.n) + '"><img data-ti="' + i + '" alt="" style="object-fit:contain;background:#f0f0f3"></button>' }).join("") + '</div>' }
     if (p === "el") h = '<h4>Shapes</h4><div class="pg">' + SHAPES.map(function (s, i) { return '<button data-sh="' + i + '">' + s[0] + '</button>' }).join("") + '</div><h4>Stickers</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + EMO.map(function (e) { return '<button data-em="' + e + '" style="font-size:24px">' + e + '</button>' }).join("") + '</div>';
     if (p === "tx") h = '<h4>Text</h4>' + TXS.map(function (t, i) { return '<button class="tbtn" data-tx="' + i + '" style="font:' + (t[1].weight || 400) + ' ' + Math.round(t[1].s * 260) + 'px ' + t[1].font + '">' + t[0] + '</button>' }).join("") + '<h4>Text styles</h4><div class="pg2">' + COMBOS.map(function (c, i) { return '<button data-cb="' + i + '" style="font-size:20px;font-family:\'' + c[1].font + '\';color:' + (c[1].color || "#8b5cf6") + ';aspect-ratio:auto;padding:14px 4px;' + (c[1].fx === "neon" ? "background:#111;text-shadow:0 0 10px " + c[1].color : c[1].fx === "highlight" ? "background:#fef9c3" : "") + '">' + c[0] + '</button>' }).join("") + '</div><p class="muted" style="margin-top:12px">Pick a text box, then use Effects in the top bar for shadow, outline, neon and more.</p>';
     if (p === "ph") h = '<h4>Free photos</h4><div style="display:flex;gap:6px"><input class="inp" id="phq" placeholder="Search photos" value="' + esc(PH.q) + '"><button class="btn" id="phgo" type="button" style="padding:8px 12px">Go</button></div><p class="muted" style="margin:6px 0 10px;font-size:12px">From Openverse and Picsum. Check each photo\'s license before selling things with it.</p><div class="pg2" id="phg"></div>';
@@ -303,7 +311,7 @@
       '<h4>✍️ Magic Write</h4><input class="inp" id="aiwq" placeholder="e.g. a catchy headline for a bake sale"><button class="btn" id="aiw" type="button" style="width:100%;margin-top:8px">Write it</button>' +
       '<p class="muted" id="ais" style="margin-top:10px"></p><p class="muted" style="font-size:12px">Uses Yathin AI, AI+ or your Gemini key (switch at the top). Yathin AI images need a Yathin AI sign-in.</p>';
     if (p === "ly") h = '<h4>Layers</h4><p class="muted" style="margin:0 0 8px">Top of the list is in front. Drag to reorder.</p><div id="lyl"></div>';
-    P.innerHTML = h; wire(p);
+    P.innerHTML = h; wire(p); if (p === "tpl") lazy(P);
   }
   function wire(p) {
     var P = $("panel"), q = function (s) { return P.querySelectorAll(s) };

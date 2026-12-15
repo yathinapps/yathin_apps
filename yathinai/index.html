@@ -9,6 +9,9 @@ window.yaiLoad=function(u){var o=L.getItem("yai-owner"),d=L.getItem("yai-data:"+
 var u=L.getItem("yai-user");if(u&&u!=="guest"&&!L.getItem("yai-owner"))L.setItem("yai-owner",u);if((!u||u==="guest")&&L.getItem("yai-owner")&&L.getItem("yai-owner")!=="guest")yaiStash()})();
 (function(){var L=localStorage,u=L.getItem("yai-user");if(!u||u==="guest"){L.removeItem("yai-owner");["yai-user","yai-intro","yai-projects","yai-panels","yai-name","yai-theme","yai-bg"].forEach(function(k){L.removeItem(k)});L.removeItem("yai-kid")}else if(L.getItem("yai-pin")){var m=JSON.parse(L.getItem("yai-pinfor")||"{}");if(!m[u])m[u]=L.getItem("yai-pin");L.setItem("yai-pinfor",JSON.stringify(m));L.removeItem("yai-pin")}})();
 </script>
+<script>/* opened from another Yathin Looops app's "AI+" button: skip the intro, log in if needed, then grown-up mode and the AI+ part of the profile */
+(function(){try{if(!/[?&]plus=1\b/.test(location.search))return;var L=localStorage;L.setItem("yai-intro","1");sessionStorage.setItem("yai-goplus","1");history.replaceState(null,"",location.pathname+location.hash)}catch(e){}})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yathin AI · Free AI that runs in your browser</title>
@@ -758,6 +761,18 @@ async function genPanel(what,btn){if(!what||busy)return;busy=true;btn.textConten
  mode=was;busy=false;drawHome()}
 
 drawName();drawLim();setMode("chat");
+/* ---- AI+ button in other apps: wait for login, go grown-up without the age question, open the profile on AI+ ---- */
+(function(){if(sessionStorage.getItem("yai-goplus")!=="1")return;let n=0;
+ const show=()=>{const pf=document.getElementById("prof"),c=pf&&pf.querySelector(".plus");if(!pf)return;pf.classList.add("on");
+  setTimeout(()=>{const c2=pf.querySelector(".plus")||c;if(!c2)return;c2.scrollIntoView({behavior:"smooth",block:"center"});c2.style.transition="box-shadow .4s";c2.style.boxShadow="0 0 0 3px #f5c518,0 0 24px rgba(245,197,24,.8)";setTimeout(()=>c2.style.boxShadow="",2600)},250)};
+ const t=setInterval(()=>{if(++n>2400){clearInterval(t);sessionStorage.removeItem("yai-goplus");return}
+  const u=localStorage.getItem("yai-user"),lg=document.getElementById("login"),on=lg.classList.contains("on"),vis=id=>document.getElementById(id).style.display!=="none";
+  if(!u||u==="guest"){if(u==="guest")document.getElementById("signOut").click();else if(!on)openLogin();const le=document.getElementById("lErr");if(le&&!le.textContent)le.textContent="Log in to get Yathin AI+.";return}
+  if(on&&vis("parBox"))return;                       // a parent is confirming: let them finish
+  if(on&&vis("ageBox")){doneAge(false);return}        // no age saved yet: AI+ is for grown-ups, so skip the question
+  if(on||localStorage.getItem("yai-kid")===null)return;
+  clearInterval(t);sessionStorage.removeItem("yai-goplus");
+  if(mode==="learn"||mode==="games")setMode("chat");setTimeout(show,400)},250)})();
 </script>
 <script>addEventListener("load",function(){setTimeout(function(){(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-yathinai/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("yai_seen")){localStorage.setItem("yai_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();},1500)});</script>
 <script src="kidzone.js?v=5"></script>

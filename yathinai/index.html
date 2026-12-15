@@ -442,8 +442,11 @@ function topic(q){let s=q.replace(/\s+/g," ").trim().replace(/[?.!]+$/,"");for(l
  return (s.charAt(0).toUpperCase()+s.slice(1))||q.slice(0,30)}
 window.topic=topic;async function aiTitle(p,q){try{if(!cloudOn())return;const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"chat",json:true,messages:[{role:"system",content:"Give a short topic title (2 to 5 words, no quotes, no period) for this request, like 'Lemonade stand website' or 'Why the sky is blue'. Output only the title."},{role:"user",content:q.slice(0,500)}]})});if(!r.ok)return;const x=await r.text(),m=x.match(/^data: (.*)$/m);let t=JSON.parse(m[1]).choices[0].delta.content||"";t=t.replace(/["'*#]/g,"").replace(/[.!]+$/,"").trim();if(t&&t.length<=40&&t.split(" ").length<=7&&!p.renamed){p.title=t;saveP();drawSide()}}catch(e){}}
 async function sumAI(t){if(!cloudOn())return"";const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"chat",json:true,messages:[{role:"system",content:"Summarize the user's text in one plain line under 15 words. Output only the summary."},{role:"user",content:t.slice(0,4000)}]})});if(!r.ok)return"";const x=await r.text();const m=x.match(/^data: (.*)$/m);try{return JSON.parse(m[1]).choices[0].delta.content}catch(e){return""}}
+/* the signed-in person's name, so Yathin AI can call them by it (every brain: smart, on-device, Ollama, photos) */
+function yaiName(){let nm=(localStorage.getItem("yai-name")||"").trim();const u=localStorage.getItem("yai-user");if(!u||u==="guest")return"";if(!nm&&u.includes("@")){nm=u.split("@")[0].split(/[._\-+0-9]/).filter(Boolean)[0]||"";nm=nm.charAt(0).toUpperCase()+nm.slice(1)}return nm.slice(0,40)}
+function addName(msgs){const nm=yaiName();if(!nm||!Array.isArray(msgs)||msgs.json)return msgs;const note="\n\nThe user's name is "+nm+". Use it naturally now and then (like when greeting them), not in every message. If they ask what their name is, tell them.";if(msgs[0]&&msgs[0].role==="system"){if(msgs[0].content.includes(note))return msgs;return Object.assign([{role:"system",content:msgs[0].content+note},...msgs.slice(1)],{json:msgs.json})}return Object.assign([{role:"system",content:note.trim()},...msgs],{json:msgs.json})}
 async function cloudReq(msgs){
- {const nm=(localStorage.getItem("yai-name")||"").trim(),u=localStorage.getItem("yai-user");if(nm&&u&&u!=="guest"&&!msgs.json){const note="\n\nThe user's name is "+nm.slice(0,40)+". Use it naturally now and then (like when greeting them), not in every message.";if(msgs[0]&&msgs[0].role==="system"){if(!msgs[0].content.includes(note))msgs=Object.assign([{role:"system",content:msgs[0].content+note},...msgs.slice(1)],{json:msgs.json})}else msgs=Object.assign([{role:"system",content:note.trim()},...msgs],{json:msgs.json})}}
+ msgs=addName(msgs);
  try{const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({messages:msgs,mode:mode,json:!!msgs.json,plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})});if(r.ok)return r;if(r.status===429){const j=await r.clone().json().catch(()=>({}));if(j.monthly&&j.resetAt){const u=UM();u.hit=j.resetAt-MW;saveUM(u)}}}catch(e){}
  const pf=()=>fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({model:"openai",messages:msgs,stream:true,referrer:"yathinai"})});let pr=await pf().catch(()=>null);if(!pr||!pr.ok){await new Promise(r=>setTimeout(r,2500));pr=await pf()}return pr}
 async function* cloud(msgs){
@@ -459,13 +462,13 @@ async function* stream(msgs){
   try{for await(const t of cloud(msgs)){got=true;yield t}return}
   catch(e){if(got)return;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
  if($("#useOl").checked){
-  const r=await fetch("http://localhost:11434/api/chat",{method:"POST",body:JSON.stringify({model:$("#olModel").value.trim()||"llama3.2",messages:msgs,stream:true})}).catch(()=>null);
+  const r=await fetch("http://localhost:11434/api/chat",{method:"POST",body:JSON.stringify({model:$("#olModel").value.trim()||"llama3.2",messages:addName(msgs),stream:true})}).catch(()=>null);
   if(!r||!r.ok){if(localStorage.getItem("yai-cloud")!=="0"){let got=false;try{for await(const t of cloud(msgs)){got=true;yield t}return}catch(e){if(got)return;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
    throw new Error(r?"Ollama said no. Is the model pulled?":"Ollama isn't running on this computer. Start Ollama, or turn off \"Use my Ollama\" in your profile.")}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf("\n"))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(l.trim()){const j=JSON.parse(l);if(j.message)yield j.message.content}}}
   return}
- const it=await engine.chat.completions.create({messages:msgs,stream:true,temperature:mode==="model"?0.4:0.7,max_tokens:mode==="code"?4000:1500});
+ const it=await engine.chat.completions.create({messages:addName(msgs),stream:true,temperature:mode==="model"?0.4:0.7,max_tokens:mode==="code"?4000:1500});
  for await(const c of it)yield c.choices[0]?.delta?.content||"";
 }
 async function send(){
@@ -479,7 +482,7 @@ async function send(){
   if(isKid()&&KIDBAD.test(q)){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
   if(isKid()&&KIDBAD.test(q)){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
   if(pic){const M=[{role:"system",content:(SYS.chat||"")+(isKid()?KID:"")},...cur.msgs.slice(-7).map(m=>({role:m.role,content:m.content}))];
-   const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"vision",image:pic.big,messages:M,kid:isKid(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})}).catch(()=>null);
+   const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"vision",image:pic.big,messages:addName(M),kid:isKid(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})}).catch(()=>null);
    if(!r||!r.ok)throw new Error(r&&r.status===429?"You've hit today's limit. Try again later.":"Yathin AI is very busy right now. Please try again in a few minutes.");
    const x=await r.text(),mm=x.match(/^data: (.*)$/m);let o="";try{o=JSON.parse(mm[1]).choices[0].delta.content||""}catch(e){}
    if(!o)throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.");
@@ -631,7 +634,7 @@ document.getElementById("lGo").onclick=async()=>{const e=document.getElementById
   if(pw!==p2.value){er.textContent="The two passwords don't match.";return}
   await YFix.setPw(e,pw);lMode="";document.getElementById("lP2w").style.display="none";go.textContent="Login";p2.value="";er.textContent=""}
  localStorage.setItem("yai-user",e);syncPlus();if(yaiLoad(e))yaiReload();
- if(!localStorage.getItem("yai-name")){const n=e.split("@")[0].replace(/[^a-z]/gi," ").trim();localStorage.setItem("yai-name",n.charAt(0).toUpperCase()+n.slice(1))}
+ if(!localStorage.getItem("yai-name")){const n=(e.split("@")[0].replace(/[^a-z]/gi," ").trim().split(/\s+/)[0]||"").toLowerCase();localStorage.setItem("yai-name",n.charAt(0).toUpperCase()+n.slice(1))}
  drawName();{const m=JSON.parse(localStorage.getItem("yai-agefor")||"{}");if(e in m){doneAge(m[e]===1);return}}askAge()};
 document.getElementById("lPass2").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("lGo").click()});
 document.getElementById("lPass").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("lGo").click()});

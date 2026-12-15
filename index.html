@@ -37,9 +37,10 @@
       .hero > .callout .callout__head, .hero > .callout .fineprint { color: #515154; }
       .hero > .callout .callout__lead { font: var(--weight-bold) 18px / 1.35 var(--sans); }
       .hero > .callout .links { gap: 8px; }
+      .hero > .callout .links { gap: 6px; } .hero > .callout .x-cta { padding: 6px 12px !important; font-size: 13px !important; min-height: 0 !important; }
       .x-cta { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: var(--r-pill); border: 1px solid rgb(29 29 31 / 0.3); background: rgb(255 255 255 / 0.55); color: #1d1d1f; font: var(--weight-medium) 14px var(--sans); text-decoration: none; }
       .x-cta:hover { background: #fff; }
-      @media (min-width: 761px) { .hero > .callout { top: auto; bottom: clamp(16px, 2.4vw, 24px); width: min(360px, calc(100% - 32px)); } }
+      @media (min-width: 761px) { .hero > .callout { top: auto; bottom: clamp(16px, 2.4vw, 24px); width: min(360px, calc(100% - 32px)); max-height: calc(100% - 2 * clamp(16px, 2.4vw, 24px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } }
       @media (max-width: 760px) { .x-pill { justify-self: stretch; } .hero { border-radius: 28px; } }
       .cards > .x-app { background: var(--x-card); border: 1px solid var(--stroke-secondary); border-radius: 24px; }
       .x-app { display: flex; flex-direction: column; gap: 12px; }

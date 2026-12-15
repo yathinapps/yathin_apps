@@ -62,6 +62,10 @@ textarea{resize:vertical;min-height:90px;line-height:1.5}
 .empty b{display:block;font-size:20px;color:var(--tx);margin-bottom:6px}
 .err{color:#d70015;margin-top:10px;display:none}
 .shop-top{max-width:900px;margin:0 auto}
+.locgate{text-align:center;padding:18px 8px 8px}.locgate .lg-ic{font-size:40px}.locgate b{display:block;font-size:20px;margin:6px 0 4px}.locgate p{margin:0 0 14px}.lg-or{margin:14px 0 8px;font-size:13px;opacity:.6}.locgate .err{margin-top:10px}
+.locbar{font-size:14px;margin:0 0 12px;opacity:.85}.locbar button{border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;font-weight:600;margin-left:4px}
+body.noloc #shopbox,body.noloc #shop .grid2{display:none}body:not(.noloc) #locgate{display:none}
+.btn.ghost{background:transparent;color:inherit;border:1.5px solid currentColor}
 .stores{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:16px}
 .tile{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:inherit;background:#fff;transition:transform .15s,border-color .15s}
 .tile:hover{transform:translateY(-2px);border-color:#c4b5fd}
@@ -132,9 +136,13 @@ footer{text-align:center;color:var(--mut);font-size:13px;margin-top:28px}
   <section class="pane" id="shop">
     <div class="card shop-top">
       <h3>🛍️ Shop every store at once</h3>
+      <div id="locgate" class="locgate"><div class="lg-ic">📍</div><b>Where are you shopping?</b><p class="muted">We use it to show stores and prices near you. It stays on this device.</p><button class="btn" id="locuse" type="button">📍 Use my location</button><div class="lg-or">or type it</div><div class="row" style="margin-top:0;justify-content:center"><input id="locin" class="inp" style="flex:1;max-width:280px" placeholder="City or ZIP code, e.g. Plano, TX"><button class="btn ghost" id="locset" type="button">Shop here</button></div><div class="err" id="locerr"></div></div>
+      <div id="shopbox">
+      <div class="locbar">📍 Shopping near <b id="locname"></b> <button id="locchg" type="button">Change</button></div>
       <div class="row" style="margin-top:0"><input id="sq" class="inp" style="flex:1;min-width:220px" placeholder="What are you looking for? e.g. wireless earbuds under $50"><button class="btn" id="sgo" type="button">Search</button></div>
       <div class="sugg" id="sideas"><button>Wireless earbuds</button><button>Running shoes</button><button>LEGO sets</button><button>Gaming mouse</button><button>Desk lamp</button></div>
       <div id="stores"></div>
+      </div>
     </div>
     <div class="grid2">
       <div class="card"><h3>🤖 Ask AI what to buy</h3><p class="muted" style="margin:0 0 10px">Get picks with price ranges, then check them on Google Shopping.</p><div class="row" style="margin-top:0"><button class="btn" id="aigo" type="button">✨ Suggest picks</button></div><div id="picks" style="margin-top:10px"></div><div class="err" id="serr"></div></div>
@@ -196,8 +204,19 @@ var STORES=[["Google Shopping","All stores","google.com","https://www.google.com
 var WEBS=[["Google","Whole web","google.com","https://www.google.com/search?q="],["Bing","Whole web","bing.com","https://www.bing.com/search?q="],["DuckDuckGo","Private search","duckduckgo.com","https://duckduckgo.com/?q="],["YouTube","Video reviews","youtube.com","https://www.youtube.com/results?search_query="],["Reddit","Real opinions","reddit.com","https://www.google.com/search?q=site%3Areddit.com+"],["Wikipedia","Learn about it","wikipedia.org","https://en.wikipedia.org/w/index.php?search="]];
 function fav(d,n){return'<i class="ic"><img src="https://www.google.com/s2/favicons?domain='+d+'&sz=64" alt="" loading="lazy" onerror="this.parentNode.textContent=\''+n.charAt(0)+'\'"></i>'}
 function tiles(list,q,extra){return list.map(function(s){return'<a class="tile" target="_blank" rel="noopener" href="'+s[3]+encodeURIComponent(q+(extra||"")).replace(/%20/g,"+")+'">'+fav(s[2],s[0])+'<span><b>'+esc(s[0])+'</b><small>'+esc(s[1])+'</small></span></a>'}).join("")}
+var LOC="";try{LOC=localStorage.getItem("snc-loc")||""}catch(e){}
+function setLoc(n){LOC=n;try{localStorage.setItem("snc-loc",n)}catch(e){}$("locname").textContent=n;document.body.classList.remove("noloc");shop($("sq").value)}
+function locUI(){if(LOC){$("locname").textContent=LOC;document.body.classList.remove("noloc")}else document.body.classList.add("noloc")}
+function lerr(t){$("locerr").textContent=t;$("locerr").style.display=t?"block":"none"}
+$("locuse").onclick=function(){lerr("");if(!navigator.geolocation)return lerr("This browser can't share location. Type your city or ZIP instead.");$("locuse").disabled=true;$("locuse").textContent="Finding you…";
+ navigator.geolocation.getCurrentPosition(async function(p){var n="";try{var r=await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+p.coords.latitude+"&longitude="+p.coords.longitude+"&localityLanguage=en");var j=await r.json();var st=(j.principalSubdivisionCode||"").split("-")[1]||j.principalSubdivision||"";n=[j.city||j.locality,j.countryCode==="US"?st:j.countryName].filter(Boolean).join(", ")}catch(e){}
+  $("locuse").disabled=false;$("locuse").textContent="📍 Use my location";if(!n)return lerr("Got your location but couldn't find the city name. Type it instead.");setLoc(n)},
+ function(){$("locuse").disabled=false;$("locuse").textContent="📍 Use my location";lerr("Location wasn't allowed. Type your city or ZIP instead.");$("locin").focus()},{timeout:12000,maximumAge:6e5})};
+$("locset").onclick=function(){var v=$("locin").value.trim();if(v.length<2)return lerr("Type a city or ZIP code.");lerr("");setLoc(v)};
+$("locin").addEventListener("keydown",function(e){if(e.key==="Enter")$("locset").click()});
+$("locchg").onclick=function(){$("locin").value=LOC;document.body.classList.add("noloc");$("locin").focus()};
 function shop(q){q=(q||$("sq").value).trim();$("sq").value=q;try{localStorage.setItem("snc-q",q)}catch(e){}
- $("stores").innerHTML=q?'<p class="muted" style="margin:16px 0 0">Tap a store to see results for <b>'+esc(q)+'</b>:</p><div class="stores">'+tiles(STORES,q)+'</div>':'<div class="stores">'+tiles(STORES,"")+'</div>';
+ $("stores").innerHTML=q?'<p class="muted" style="margin:16px 0 0">Tap a store to see results for <b>'+esc(q)+'</b>:</p><div class="stores">'+tiles(STORES,q)+tiles([["Stores near you","Open on the map","maps.google.com","https://www.google.com/maps/search/"]],q+" near "+LOC)+'</div>':'<div class="stores">'+tiles(STORES,"")+'</div>';
  $("webs").innerHTML=tiles(WEBS,q||"best deals",q?" review":"");$("picks").innerHTML="";$("serr").style.display="none"}
 $("sgo").onclick=function(){shop()};$("sq").addEventListener("keydown",function(e){if(e.key==="Enter")shop()});
 document.querySelectorAll("#sideas button").forEach(function(b){b.onclick=function(){shop(b.textContent)}});
@@ -205,11 +224,11 @@ function gs(n){return"https://www.google.com/search?tbm=shop&q="+encodeURICompon
 function pj(t){t=String(t||"").replace(/```(json)?/g,"");var a=t.indexOf("{"),b=t.lastIndexOf("}");try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
 $("aigo").onclick=async function(){var q=$("sq").value.trim();if(!q){$("sq").focus();$("serr").textContent="Type what you're looking for first.";$("serr").style.display="block";return}if(needKey())return;
  $("serr").style.display="none";$("aigo").disabled=true;$("picks").innerHTML='<p class="muted">Finding good picks for '+esc(q)+'… 🛍️</p>';
- try{var d=pj(await gem([{role:"user",parts:[{text:"You are a smart, honest shopping helper in the US. The shopper wants: "+q+". Suggest 5 real, well-known products that fit (respect any budget they gave). Reply ONLY with JSON: {\"tip\":\"one short buying tip\",\"picks\":[{\"name\":\"exact product name\",\"price\":\"typical US price range like $40-60\",\"why\":\"short reason\"}]}"}]}],true,1500));
+ try{var d=pj(await gem([{role:"user",parts:[{text:"You are a smart, honest shopping helper. The shopper is in "+(LOC||"the US")+" (use that country's stores and currency). The shopper wants: "+q+". Suggest 5 real, well-known products that fit (respect any budget they gave). Reply ONLY with JSON: {\"tip\":\"one short buying tip\",\"picks\":[{\"name\":\"exact product name\",\"price\":\"typical US price range like $40-60\",\"why\":\"short reason\"}]}"}]}],true,1500));
   if(!d||!d.picks||!d.picks.length)throw new Error("No picks came back. Try again.");
   $("picks").innerHTML=(d.tip?'<p style="margin:0 0 6px">💡 '+esc(d.tip)+'</p>':'')+d.picks.map(function(p){var n=encodeURIComponent(p.name).replace(/%20/g,"+");return'<div class="pick"><a target="_blank" rel="noopener" href="'+gs(p.name)+'">'+esc(p.name)+'</a>'+(p.price?'<span class="price">'+esc(p.price)+'</span>':'')+'<div class="muted">'+esc(p.why||"")+'</div><div class="minis"><a target="_blank" rel="noopener" href="'+gs(p.name)+'">Google Shopping</a><a target="_blank" rel="noopener" href="https://www.amazon.com/s?k='+n+'">Amazon</a><a target="_blank" rel="noopener" href="https://www.walmart.com/search?q='+n+'">Walmart</a><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+n+'+review">Reviews</a></div></div>'}).join("")+'<p class="muted" style="margin:10px 0 0">Prices are AI guesses. Check the store for the real price.</p>'}
  catch(e){$("picks").innerHTML="";$("serr").textContent="Couldn't get picks: "+e.message;$("serr").style.display="block"}finally{$("aigo").disabled=false}};
-shop(localStorage.getItem("snc-q")||"");
+locUI();shop(localStorage.getItem("snc-q")||"");
 </script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-shopncode/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("snc_seen")){localStorage.setItem("snc_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
 </body>

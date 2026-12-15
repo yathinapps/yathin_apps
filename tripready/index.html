@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../yai-brain.js?v=3"></script>
+<script>/* Gemini thinking-level fallback */(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"";if(!/generativelanguage\.googleapis\.com/.test(url)||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return F(u,o);let r=await F(u,o);if(r.status!==400)return r;let t="";try{t=await r.clone().text()}catch(e){}if(!/thinking/i.test(t))return r;let b;try{b=JSON.parse(o.body)}catch(e){return r}const g=b.generationConfig||{};for(const lv of["low",null]){if(lv)g.thinkingConfig={thinkingLevel:lv};else delete g.thinkingConfig;const r2=await F(u,Object.assign({},o,{body:JSON.stringify(b)}));if(r2.status!==400)return r2;let t2="";try{t2=await r2.clone().text()}catch(e){}if(!/thinking/i.test(t2))return r2;r=r2}return r}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip Ready · Free travel guide for any place in the world</title>
+<meta name="description" content="Type any place or tap I'm here. Trip Ready shows live weather, what to pack and wear, drone rules, beaches, sights and where to stay on one screen. Free, part of Yathin Looops.">
+<link rel="icon" href="tripready_icon.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14b8a6">
+<meta property="og:title" content="Trip Ready · Free"><meta property="og:description" content="Everything you need for any place in the world, on one screen."><meta property="og:image" content="https://yathinlooops.pages.dev/tripready/tripready_hero.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--a1:#14b8a6;--a2:#0ea5e9;--a3:#f97316;--bg:#f5f5f7;--card:#fff;--tx:#1d1d1f;--mut:#6e6e73;--line:#e5e5ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:Geist,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+.nav{position:sticky;top:12px;z-index:9;margin:12px auto 0;width:fit-content;max-width:calc(100% - 24px);display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:rgba(29,29,31,.9);backdrop-filter:blur(12px);box-shadow:0 4px 12px rgba(0,0,0,.14);flex-wrap:wrap;justify-content:center}
+.nav a,.nav button{color:#fff;text-decoration:none;font:500 14px Geist,sans-serif;padding:8px 14px;border-radius:999px;border:0;background:none;cursor:pointer;white-space:nowrap}
+.nav a:hover,.nav button:hover{background:rgba(255,255,255,.12)}
+.nav .keybtn{background:linear-gradient(90deg,var(--a1),var(--a3))}
+main{max-width:1180px;margin:0 auto;padding:20px 20px 60px}
+.hero{border-radius:32px;padding:56px 28px;text-align:center;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55)),url(tripready_hero.jpg) center/cover;min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-shadow:0 2px 14px rgba(0,0,0,.35)}
+.hero img{width:84px;height:84px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+.hero h1{font-size:64px;font-weight:800;margin:10px 0 6px;letter-spacing:-.02em;background:linear-gradient(90deg,#5eead4,#fff,#fdba74);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.hero p{margin:0 auto;max-width:660px;font-size:20px;opacity:.95}
+.chip{display:inline-block;margin-top:14px;background:rgba(255,255,255,.22);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:500}
+.card{background:var(--card);border-radius:22px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.search{margin-top:-34px;position:relative;z-index:2;max-width:860px;margin-left:auto;margin-right:auto;backdrop-filter:blur(10px);background:rgba(255,255,255,.92)}
+.srow{display:flex;gap:8px;flex-wrap:wrap}
+.inp{flex:1;min-width:200px;border:1px solid var(--line);border-radius:14px;padding:14px;font:16px Geist,sans-serif;background:#fff}
+.btn{border:0;border-radius:999px;padding:14px 20px;font:700 15px Geist,sans-serif;cursor:pointer;color:#fff;background:linear-gradient(90deg,var(--a1),var(--a2))}
+.btn.here{background:linear-gradient(90deg,var(--a3),#ef4444)}
+.btn.ghost{background:#eee;color:var(--tx)}
+.btn:disabled{opacity:.55;cursor:wait}
+.opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:var(--mut)}
+.opts input[type=date]{border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:14px Geist,sans-serif}
+.err{color:#d70015;margin-top:10px;display:none}
+.status{margin-top:10px;color:var(--mut);display:none}
+#dash{display:none;margin-top:18px}
+.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.top h2{margin:0;font-size:30px}
+.top .where{color:var(--mut)}
+.wx{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.wx div{min-width:78px;text-align:center;background:#f0fdfa;border-radius:14px;padding:8px 6px;font-size:13px}
+.wx b{display:block;font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.grid .wide{grid-column:span 2}
+.grid h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center;gap:8px}
+ul{padding-left:20px;margin:4px 0}li{margin:3px 0}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:14px}
+.ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.no{background:#fee2e2;color:#991b1b}
+.item{padding:10px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0}
+.item a{color:#0e7490;font-weight:600;text-decoration:none}
+.muted{color:var(--mut);font-size:14px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.facts div{background:#fafafa;border-radius:12px;padding:8px 10px;font-size:14px}
+.facts b{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.chat{margin-top:18px}
+#log{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.msg{max-width:85%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.45;white-space:pre-wrap}
+.me{align-self:flex-end;background:linear-gradient(90deg,var(--a1),var(--a2));color:#fff;border-bottom-right-radius:4px}
+.ai{align-self:flex-start;background:#f0f0f3;border-bottom-left-radius:4px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap}
+.sugg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:13px Geist,sans-serif;cursor:pointer}
+footer{text-align:center;color:var(--mut);font-size:13px;margin-top:28px}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.hero h1{font-size:40px}.grid{grid-template-columns:1fr}.grid .wide{grid-column:auto}.facts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="../">← Yathin Looops</a>
+  <a href="#guide">Guide</a>
+  <a href="#chat">Ask where to go</a>
+  <button id="ya-key-btn" class="keybtn" type="button">API key</button>
+</nav>
+<main>
+  <section class="hero">
+    <img src="tripready_icon.png" alt="Trip Ready icon">
+    <h1>Trip Ready</h1>
+    <p>Any place in the world, on one screen: weather, what to pack and wear, drone rules, beaches, sights and where to stay.</p>
+    <span class="chip">Free · Works anywhere · Created by Yathin Pedamallu</span>
+  </section>
+
+  <section class="card search" id="guide">
+    <div class="srow">
+      <input id="place" class="inp" placeholder="Where are you going? e.g. Bali, Paris, Goa, Yosemite" autocomplete="off">
+      <button id="go" class="btn" type="button">Get my guide ✈️</button>
+      <button id="here" class="btn here" type="button">📍 I'm here</button>
+    </div>
+    <div class="opts">
+      <label>Arriving <input type="date" id="when"></label>
+      <label>Days <select id="days" class="inp" style="flex:none;min-width:0;padding:6px 8px"><option>1</option><option>2</option><option selected>3</option><option>5</option><option>7</option><option>10</option><option>14</option></select></label>
+      <label><input type="checkbox" id="auto"> Check my location when I open the app</label>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section id="dash"></section>
+
+  <section class="card chat" id="chat">
+    <h3 style="margin:0">💬 Ask where to go</h3>
+    <p class="muted" style="margin:6px 0 0">Chat with Yathin AI, Yathin AI+ or your Gemini key (switch at the top). Ask for ideas, compare places, plan days.</p>
+    <div id="log"></div>
+    <div class="sugg" id="sugg">
+      <button>Best beach trips in March?</button>
+      <button>Cheap places to go with kids</button>
+      <button>Where can I fly a drone legally?</button>
+      <button>Plan 3 days here</button>
+    </div>
+    <div class="srow" style="margin-top:10px">
+      <input id="q" class="inp" placeholder="Ask anything about travel…" autocomplete="off">
+      <button id="send" class="btn" type="button">Send</button>
+    </div>
+  </section>
+
+  <footer>Trip Ready · Part of Yathin Looops · Created by Yathin Pedamallu<br><span class="muted">AI tips can be wrong or out of date. Check drone rules, visas and safety with official sources before you go.</span></footer>
+</main>
+<script src="../ya-key.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+var PLACE=null;var CHAT=[];
+function getKey(){try{return (window.yaKey&&yaKey.get())||localStorage.getItem("ya-gemini-key")||""}catch(e){return""}}
+function needKey(){if(getKey().length>=20)return false;if(window.yaiBrain){if(confirm("No Gemini key yet. Use Yathin AI instead? It's free and needs no key.\n\nPress Cancel to paste a Gemini key.")){yaiBrain.set("yathin",true);try{if(!localStorage.getItem("ya-gemini-key"))localStorage.setItem("ya-gemini-key","yathin-ai-brain-no-key-needed")}catch(e){}return false}}var b=$("ya-key-btn");if(b)b.click();return getKey().length<20}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function showErr(m){$("err").textContent=m;$("err").style.display=m?"block":"none"}
+function status(m){$("status").textContent=m;$("status").style.display=m?"block":"none"}
+var MODELS=["gemini-flash-latest","gemini-flash-lite-latest","gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite"];
+async function gem(contents,json){var key=getKey();var body={contents:contents,generationConfig:{maxOutputTokens:json?4096:1500,thinkingConfig:{thinkingLevel:"minimal"}}};if(json)body.generationConfig.responseMimeType="application/json";var last="";
+ for(var i=0;i<MODELS.length;i++){try{var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},45000);
+  var r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+MODELS[i]+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl.signal});clearTimeout(tm);
+  var j=await r.json().catch(function(){return{}});if(r.ok){var c=((j.candidates||[])[0]||{}).content;var t=c&&c.parts?c.parts.map(function(p){return p.text||""}).join(""):"";if(t)return t;last="Empty answer";continue}
+  last=(j.error&&j.error.message)||j.error||("Error "+r.status);if(r.status===403||(r.status===400&&/key/i.test(last)))throw Object.assign(new Error(last),{fatal:1})}catch(e){if(e.fatal)throw e;last=e.name==="AbortError"?"Timed out":(e.message||"Network error")}}
+ throw new Error(last||"The AI is busy. Try again in a minute.")}
+var WX={0:["☀️","Clear"],1:["🌤️","Mostly clear"],2:["⛅","Partly cloudy"],3:["☁️","Cloudy"],45:["🌫️","Fog"],48:["🌫️","Fog"],51:["🌦️","Drizzle"],53:["🌦️","Drizzle"],55:["🌦️","Drizzle"],61:["🌧️","Rain"],63:["🌧️","Rain"],65:["🌧️","Heavy rain"],66:["🌧️","Freezing rain"],67:["🌧️","Freezing rain"],71:["🌨️","Snow"],73:["🌨️","Snow"],75:["❄️","Heavy snow"],77:["🌨️","Snow"],80:["🌦️","Showers"],81:["🌧️","Showers"],82:["⛈️","Heavy showers"],85:["🌨️","Snow showers"],86:["❄️","Snow showers"],95:["⛈️","Thunderstorm"],96:["⛈️","Thunderstorm"],99:["⛈️","Thunderstorm"]};
+async function geocode(name){var r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name="+encodeURIComponent(name));var j=await r.json();var g=(j.results||[])[0];if(!g)return {name:name,label:name};return {name:g.name,label:[g.name,g.admin1,g.country].filter(Boolean).join(", "),lat:g.latitude,lon:g.longitude,tz:g.timezone,country:g.country}}
+async function reverse(lat,lon){var r=await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&latitude="+lat+"&longitude="+lon);var j=await r.json();var n=j.city||j.locality||j.principalSubdivision||"Here";return {name:n,label:[n,j.principalSubdivision!==n?j.principalSubdivision:"",j.countryName].filter(Boolean).join(", "),lat:lat,lon:lon,country:j.countryName}}
+async function weather(p){if(p.lat==null)return null;try{var r=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+p.lat+"&longitude="+p.lon+"&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=auto&forecast_days=16");return await r.json()}catch(e){return null}}
+function fmtT(c){var f=localStorage.getItem("tr-unit")==="F";return Math.round(f?c*9/5+32:c)+"°"}
+function wxSummary(w,start,days){if(!w||!w.daily)return "unknown";var d=w.daily,out=[];for(var i=0;i<d.time.length;i++){if(d.time[i]<start)continue;if(out.length>=days)break;out.push(d.time[i]+": "+(WX[d.weather_code[i]]||["",""])[1]+", "+Math.round(d.temperature_2m_min[i])+"-"+Math.round(d.temperature_2m_max[i])+"C, rain "+d.precipitation_probability_max[i]+"%, UV "+d.uv_index_max[i])}return out.length?out.join("; "):"no forecast for those dates (use typical climate)"}
+function prompt_(p,wx,start,days){return "You are Trip Ready, an expert world travel guide. Traveler is arriving at: "+p.label+(p.lat!=null?" (lat "+p.lat.toFixed(3)+", lon "+p.lon.toFixed(3)+")":"")+" on "+start+" for "+days+" day(s). Weather forecast: "+wx+". Give practical, current, specific advice for THIS exact place. Reply ONLY with JSON: {\"summary\":\"2 sentences, what this place is like for a visitor now\",\"carry\":[\"6-9 things to pack, specific to weather and place\"],\"wear\":[\"4-6 clothing tips incl. any dress code e.g. temples\"],\"drone\":{\"status\":\"Allowed|Permit needed|Restricted|Banned\",\"details\":\"rules for tourists, who to register with, no-fly zones nearby, 2-3 sentences\"},\"beach\":{\"available\":true,\"details\":\"1 sentence, or nearest beach and distance if none\",\"spots\":[{\"name\":\"\",\"why\":\"\"}]},\"sights\":[{\"name\":\"\",\"why\":\"short\",\"time\":\"how long to spend\"}],\"stay\":[{\"area\":\"neighborhood\",\"type\":\"budget|mid-range|luxury\",\"price\":\"typical nightly range in local currency and USD\",\"why\":\"short\"}],\"food\":[\"3 must-try local dishes\"],\"facts\":{\"currency\":\"\",\"plug\":\"plug type and voltage\",\"language\":\"\",\"emergency\":\"emergency number\",\"tipping\":\"\",\"visa\":\"one line, for US travelers\"},\"safety\":[\"2-4 safety or scam tips\"]}. 6-8 sights, 3-4 stay options (one each type), up to 3 beach spots. Simple words."}
+function mapUrl(q){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q)}
+function cls(s){s=(s||"").toLowerCase();return /ban/.test(s)?"no":/allow/.test(s)&&!/not/.test(s)?"ok":"warn"}
+function li(a){return (a||[]).map(function(x){return"<li>"+esc(x)+"</li>"}).join("")}
+function render(p,w,d,start,days){var html='<div class="card"><div class="top"><div style="flex:1"><h2>'+esc(p.label)+'</h2><div class="where">'+esc(d.summary||"")+'</div></div>';
+ if(w&&w.current)html+='<div style="text-align:right"><div style="font-size:40px;font-weight:800">'+(WX[w.current.weather_code]||["🌡️"])[0]+" "+fmtT(w.current.temperature_2m)+'</div><div class="muted">now · <a href="#" id="unit">°C/°F</a></div></div>';
+ html+='</div>';
+ if(w&&w.daily){html+='<div class="wx">';var n=0;for(var i=0;i<w.daily.time.length&&n<Math.max(days,5);i++){if(w.daily.time[i]<start)continue;n++;var dt=new Date(w.daily.time[i]+"T12:00");html+='<div>'+dt.toLocaleDateString(undefined,{weekday:"short",day:"numeric"})+'<b>'+(WX[w.daily.weather_code[i]]||["🌡️"])[0]+'</b>'+fmtT(w.daily.temperature_2m_max[i])+' / '+fmtT(w.daily.temperature_2m_min[i])+'<br>💧'+w.daily.precipitation_probability_max[i]+'%</div>'}html+='</div>';if(!n)html+='<p class="muted">Live forecast covers the next 16 days. Tips use the usual weather for your dates.</p>'}
+ html+='</div><div class="grid">';
+ html+='<div class="card"><h3>🎒 What to carry</h3><ul>'+li(d.carry)+'</ul></div>';
+ html+='<div class="card"><h3>👕 What to wear</h3><ul>'+li(d.wear)+'</ul></div>';
+ var dr=d.drone||{};html+='<div class="card"><h3>🚁 Drones</h3><span class="badge '+cls(dr.status)+'">'+esc(dr.status||"Check locally")+'</span><p style="margin:10px 0 0">'+esc(dr.details||"")+'</p></div>';
+ var bc=d.beach||{};html+='<div class="card"><h3>🏖️ Beach</h3><span class="badge '+(bc.available?"ok":"warn")+'">'+(bc.available?"Yes, beaches here":"No beach here")+'</span><p style="margin:10px 0 6px">'+esc(bc.details||"")+'</p>'+(bc.spots||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl(s.name+", "+p.label)+'">'+esc(s.name)+'</a><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
+ html+='<div class="card wide"><h3>📸 Sightseeing</h3>'+(d.sights||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl(s.name+", "+p.label)+'">'+esc(s.name)+'</a> <span class="muted">· '+esc(s.time||"")+'</span><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
+ html+='<div class="card wide"><h3>🏨 Where to stay</h3>'+(d.stay||[]).map(function(s){return'<div class="item"><a target="_blank" rel="noopener" href="'+mapUrl("hotels in "+s.area+", "+p.label)+'">'+esc(s.area)+'</a> <span class="badge warn" style="font-size:12px;padding:2px 8px">'+esc(s.type)+'</span><div>'+esc(s.price)+'</div><div class="muted">'+esc(s.why)+'</div></div>'}).join("")+'</div>';
+ var f=d.facts||{};html+='<div class="card"><h3>ℹ️ Good to know</h3><div class="facts">'+[["Currency",f.currency],["Plugs",f.plug],["Language",f.language],["Emergency",f.emergency],["Tipping",f.tipping],["Visa (US)",f.visa]].map(function(x){return'<div><b>'+x[0]+'</b>'+esc(x[1]||"-")+'</div>'}).join("")+'</div></div>';
+ html+='<div class="card"><h3>🍜 Must-try food</h3><ul>'+li(d.food)+'</ul></div>';
+ html+='<div class="card"><h3>🛡️ Stay safe</h3><ul>'+li(d.safety)+'</ul></div>';
+ html+='</div>';$("dash").innerHTML=html;$("dash").style.display="block";
+ var u=$("unit");if(u)u.onclick=function(e){e.preventDefault();localStorage.setItem("tr-unit",localStorage.getItem("tr-unit")==="F"?"C":"F");render(p,w,d,start,days)};
+ $("dash").scrollIntoView({behavior:"smooth"})}
+async function guide(p){showErr("");if(needKey())return showErr("Pick Yathin AI or add a Gemini key at the top first.");
+ var start=$("when").value||new Date().toISOString().slice(0,10),days=+$("days").value||3;
+ $("go").disabled=$("here").disabled=true;
+ try{if(p.lat==null){status("Finding "+p.name+"…");p=await geocode(p.name)}PLACE=p;status("Checking the weather in "+p.label+"…");var w=await weather(p);
+  status("Building your guide for "+p.label+"… ✈️");var t=await gem([{role:"user",parts:[{text:prompt_(p,wxSummary(w,start,days),start,days)}]}],true);var m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error("The AI's answer was not readable. Try again.");
+  var d=JSON.parse(m[0]);render(p,w,d,start,days);status("");try{localStorage.setItem("tr-last",JSON.stringify({p:p,d:d,start:start,days:days}))}catch(e){}}
+ catch(e){status("");showErr("Couldn't build the guide: "+e.message)}finally{$("go").disabled=$("here").disabled=false}}
+$("go").onclick=function(){var v=$("place").value.trim();if(!v)return showErr("Type a place first, or tap I'm here.");guide({name:v})};
+$("place").addEventListener("keydown",function(e){if(e.key==="Enter")$("go").click()});
+function locate(){showErr("");if(!navigator.geolocation)return showErr("This device can't share its location. Type the place instead.");status("Finding where you are… 📍");
+ navigator.geolocation.getCurrentPosition(async function(pos){try{var p=await reverse(pos.coords.latitude,pos.coords.longitude);$("place").value=p.label;guide(p)}catch(e){status("");showErr("Couldn't name this place. Type it instead.")}},function(){status("");showErr("Location is blocked. Allow it in your browser, or type the place.")},{enableHighAccuracy:false,timeout:15000,maximumAge:600000})}
+$("here").onclick=locate;
+$("auto").checked=localStorage.getItem("tr-auto")==="1";$("auto").onchange=function(){localStorage.setItem("tr-auto",this.checked?"1":"0");if(this.checked)locate()};
+$("when").value=new Date().toISOString().slice(0,10);
+(function(){if(localStorage.getItem("tr-auto")==="1"){locate();return}try{var l=JSON.parse(localStorage.getItem("tr-last")||"null");if(l&&l.p){PLACE=l.p;$("place").value=l.p.label;weather(l.p).then(function(w){render(l.p,w,l.d,new Date().toISOString().slice(0,10)>l.start?new Date().toISOString().slice(0,10):l.start,l.days);window.scrollTo(0,0)})}}catch(e){}})();
+/* chat */
+function addMsg(who,t){var d=document.createElement("div");d.className="msg "+who;d.textContent=t;$("log").appendChild(d);$("log").scrollTop=1e9;return d}
+async function send(q){q=(q||$("q").value).trim();if(!q)return;$("q").value="";if(needKey()){addMsg("ai","Pick Yathin AI or add a Gemini key at the top first.");return}
+ addMsg("me",q);CHAT.push({role:"user",parts:[{text:q}]});var w=addMsg("ai","Thinking… ✈️");$("send").disabled=true;
+ var sys="You are Trip Ready's friendly travel expert. Help the user decide where to go and plan trips anywhere in the world. Be specific, practical and brief (under 150 words), plain text, no markdown symbols."+(PLACE?" The user is looking at "+PLACE.label+".":"");
+ try{var t=await gem([{role:"user",parts:[{text:sys}]},{role:"model",parts:[{text:"Got it."}]}].concat(CHAT.slice(-12)),false);t=t.replace(/\*\*|##+ ?/g,"").trim();w.textContent=t;CHAT.push({role:"model",parts:[{text:t}]})}
+ catch(e){w.textContent="Couldn't answer: "+e.message;CHAT.pop()}finally{$("send").disabled=false}}
+$("send").onclick=function(){send()};$("q").addEventListener("keydown",function(e){if(e.key==="Enter")send()});
+document.querySelectorAll("#sugg button").forEach(function(b){b.onclick=function(){send(b.textContent)}});
+</script>
+<script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-tripready/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("tr_seen")){localStorage.setItem("tr_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
+</body>
+</html>

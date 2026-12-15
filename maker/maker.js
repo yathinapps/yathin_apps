@@ -67,7 +67,7 @@
   /* ---------------- canvas ---------------- */
   var cv = new fabric.Canvas("c", { preserveObjectStacking: true, backgroundColor: "#ffffff", selectionColor: "rgba(139,92,246,.12)", selectionBorderColor: "#8b5cf6" });
   fabric.Object.prototype.set({ transparentCorners: false, cornerColor: "#ffffff", cornerStrokeColor: "#8b5cf6", borderColor: "#8b5cf6", cornerStyle: "circle", cornerSize: 11, padding: 4 });
-  var PROPS = ["isBg", "fx", "anim", "nm", "selectable", "evented", "lockMovementX", "lockMovementY", "lockScalingX", "lockScalingY", "lockRotation", "hasControls", "locked"];
+  var PROPS = ["isBg", "fx", "anim", "nm", "selectable", "evented", "lockMovementX", "lockMovementY", "lockScalingX", "lockScalingY", "lockRotation", "hasControls", "locked", "mpath"];
   var D = null, Z = 1, HIST = [], HI = -1, MUTE = 0;
 
   function bgObj() { return cv.getObjects().find(function (o) { return o.isBg }) }
@@ -154,8 +154,9 @@
   function list() { try { return JSON.parse(L.getItem("mk-list") || "[]") } catch (e) { return [] } }
   function save() {
     if (!D) return; D.name = $("dname").value || "Untitled design";
-    try { L.setItem("mk-d-" + D.id, JSON.stringify({ w: D.w, h: D.h, name: D.name, json: snap() })) } catch (e) { toast("Your device storage is full. Download your design to keep it.", 4000); return }
-    var th = ""; try { th = cv.toDataURL({ format: "jpeg", quality: .6, multiplier: Math.min(1, 240 / Math.max(D.w, D.h)) / Z }) } catch (e) { }
+    D.pages[D.pi] = snap(); try { L.setItem("mk-d-" + D.id, JSON.stringify({ w: D.w, h: D.h, name: D.name, pages: D.pages, json: D.pages[0] })) } catch (e) { toast("Your device storage is full. Download your design to keep it.", 4000); return }
+    var th = D.th0 || ""; if (D.pi === 0) try { th = D.th0 = cv.toDataURL({ format: "jpeg", quality: .6, multiplier: Math.min(1, 240 / Math.max(D.w, D.h)) / Z }) } catch (e) { }
+    pagesRender();
     var ls = list().filter(function (x) { return x.id !== D.id }); ls.unshift({ id: D.id, name: D.name, w: D.w, h: D.h, at: Date.now(), th: th });
     try { L.setItem("mk-list", JSON.stringify(ls.slice(0, 40))) } catch (e) { try { ls.forEach(function (x, i) { if (i > 8) x.th = "" }); L.setItem("mk-list", JSON.stringify(ls.slice(0, 40))) } catch (e2) { } }
   }
@@ -169,7 +170,7 @@
   /* ---------------- open / new ---------------- */
   function enter() { document.body.classList.add("editing"); $("dsize").textContent = D.w + " × " + D.h; setTimeout(fit, 30); panel(curP) }
   function reset(w, h, name) {
-    D = { id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), w: w, h: h, name: name }; $("dname").value = name;
+    D = { id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), w: w, h: h, name: name, pages: [""], pi: 0 }; $("dname").value = name;
     MUTE++; cv.clear(); cv.setBackgroundColor("#ffffff"); MUTE--; HIST = []; HI = -1;
   }
   async function newDesign(name, w, h, spec) {
@@ -179,10 +180,67 @@
   }
   function openDesign(id) {
     var d; try { d = JSON.parse(L.getItem("mk-d-" + id) || "null") } catch (e) { } if (!d) return toast("That design is gone.");
-    D = { id: id, w: d.w, h: d.h, name: d.name }; $("dname").value = d.name; HIST = []; HI = -1; enter();
-    MUTE++; cv.loadFromJSON(d.json, function () { cv.getObjects().forEach(fixObj); MUTE--; cv.requestRenderAll(); changed(); fontsFix() });
+    D = { id: id, w: d.w, h: d.h, name: d.name, pages: d.pages && d.pages.length ? d.pages : [d.json], pi: 0 }; $("dname").value = d.name; HIST = []; HI = -1; enter();
+    MUTE++; cv.loadFromJSON(D.pages[0], function () { cv.getObjects().forEach(fixObj); MUTE--; cv.requestRenderAll(); changed(); fontsFix() });
   }
-  $("home").onclick = function () { save(); document.body.classList.remove("editing"); cv.discardActiveObject(); mineRender(); scrollTo(0, $("mine").offsetTop - 80) };
+
+  /* ---------------- log in to make ---------------- */
+  function loggedIn() { try { var u = L.getItem("yai-user"); return !!(u && u !== "guest") } catch (e) { return false } }
+  function gate(fn) {
+    return function () { var a = arguments, me = this; if (loggedIn()) return fn.apply(me, a);
+      var m = document.getElementById("mkLogin"); if (m) m.remove(); m = document.createElement("div"); m.id = "mkLogin";
+      m.style.cssText = "position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+      m.innerHTML = '<div style="background:#fff;color:#111;border-radius:24px;max-width:380px;width:100%;padding:26px;text-align:center;font-family:Geist,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.3)"><img src="../yathinai/yathinai_icon.png" alt="" style="width:64px;height:64px;border-radius:16px"><h3 style="margin:12px 0 6px;font-size:21px">Log in to start making</h3><p style="margin:0 0 16px;color:#555;line-height:1.5">Look around as much as you like. To make a design, log in with your free Yathin AI account. It opens in a new tab, then come back here.</p><button id="mkLg" class="btn" type="button" style="width:100%">Log in with Yathin AI</button><button id="mkLx" type="button" style="margin-top:10px;border:0;background:none;color:#666;cursor:pointer;font:600 14px Geist,sans-serif">Not now</button></div>';
+      document.body.appendChild(m); m.onclick = function (e) { if (e.target === m) m.remove() }; $("mkLx").onclick = function () { m.remove() };
+      $("mkLg").onclick = function () { window.open("../yathinai/", "_blank"); $("mkLg").textContent = "Waiting for you to log in…" };
+      var t = setInterval(function () { if (!document.getElementById("mkLogin")) return clearTimeout(t); if (loggedIn()) { clearInterval(t); m.remove(); toast("You're logged in. Let's make something!"); fn.apply(me, a) } }, 1000);
+    };
+  }
+  newDesign = gate(newDesign);
+
+  /* ---------------- pages ---------------- */
+  function goPage(i, cb) {
+    if (!D || i < 0 || i >= D.pages.length) return; D.pages[D.pi] = snap(); D.pi = i; HIST = []; HI = -1;
+    MUTE++; var done = function () { cv.getObjects().forEach(fixObj); MUTE--; cv.requestRenderAll(); changed(); fontsFix(); pagesRender(); ctxRender(); if (cb) cb() };
+    if (D.pages[i]) cv.loadFromJSON(D.pages[i], done); else { cv.clear(); buildSpec({ bg: ["#ffffff", "#ffffff"] }, D.w, D.h).then(done) }
+  }
+  var PTH = {};
+  function pagesRender() {
+    var st = $("pgs"); if (!st || !D) return;
+    try { PTH[D.pi] = cv.toDataURL({ format: "jpeg", quality: .5, multiplier: Math.min(1, 120 / Math.max(D.w, D.h)) / Z }) } catch (e) { }
+    st.innerHTML = D.pages.map(function (p, i) { return '<button type="button" data-pg="' + i + '" class="' + (i === D.pi ? "on" : "") + '" title="Page ' + (i + 1) + '">' + (PTH[i] ? '<img src="' + PTH[i] + '" alt="">' : '<span>' + (i + 1) + '</span>') + '<em>' + (i + 1) + '</em></button>' }).join("") + '<button type="button" id="pgAdd" title="Add page">＋</button><button type="button" id="pgDup" title="Duplicate page">⧉</button>' + (D.pages.length > 1 ? '<button type="button" id="pgDel" title="Delete page">🗑</button>' : '');
+    st.querySelectorAll("[data-pg]").forEach(function (b) { b.onclick = function () { goPage(+b.dataset.pg) } });
+    $("pgAdd").onclick = function () { D.pages[D.pi] = snap(); D.pages.splice(D.pi + 1, 0, ""); goPage(D.pi + 1) };
+    $("pgDup").onclick = function () { D.pages[D.pi] = snap(); D.pages.splice(D.pi + 1, 0, D.pages[D.pi]); PTH = {}; goPage(D.pi + 1) };
+    if ($("pgDel")) $("pgDel").onclick = function () { if (!confirm("Delete this page?")) return; D.pages.splice(D.pi, 1); PTH = {}; var n = Math.min(D.pi, D.pages.length - 1); D.pi = n; HIST = []; HI = -1; MUTE++; cv.loadFromJSON(D.pages[n], function () { cv.getObjects().forEach(fixObj); MUTE--; cv.requestRenderAll(); changed() }) };
+  }
+
+  /* ---------------- present (full screen) ---------------- */
+  var PRES = 0;
+  function present() {
+    if (!D) return; D.pages[D.pi] = snap(); var w = $("wrap");
+    var go = function () { PRES = 1; document.body.classList.add("presenting"); cv.discardActiveObject(); cv.selection = false; cv.getObjects().forEach(function (o) { o._sel = o.selectable; o.selectable = false; o.hoverCursor = "default" }); setTimeout(function () { fitP(); play(null, null, null, true) }, 250); toast("Click or → for next page, ← back, Esc to exit", 2600) };
+    if (w.requestFullscreen) w.requestFullscreen().then(go).catch(go); else go();
+  }
+  function fitP() { var W = innerWidth, H = innerHeight; setZ(Math.min(W / D.w, H / D.h)) }
+  function endPresent() { if (!PRES) return; PRES = 0; document.body.classList.remove("presenting"); cv.selection = true; cv.getObjects().forEach(function (o) { if (!o.isBg) o.selectable = o._sel !== false; o.hoverCursor = null }); if (document.fullscreenElement) document.exitFullscreen().catch(function () { }); setTimeout(fit, 200) }
+  function presStep(d) { if (PLAYING) return; var n = D.pi + d; if (n >= D.pages.length) return endPresent(); if (n < 0) return; goPage(n, function () { cv.getObjects().forEach(function (o) { o.selectable = false }); fitP(); play(null, null, null, true) }) }
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && PRES) endPresent(); else if (PRES) fitP() });
+  addEventListener("keydown", function (e) { if (!PRES) return; if (e.key === "Escape") endPresent(); if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); presStep(1) } if (e.key === "ArrowLeft" || e.key === "PageUp") presStep(-1) }, true);
+  cv.on("mouse:down", function () { if (PRES) presStep(1) });
+
+  /* ---------------- Shift + drag = motion path ---------------- */
+  var MP = null;
+  cv.selectionKey = "ctrlKey";
+  cv.on("mouse:down", function (e) { if (PRES) return; var o = e.target; if (e.e && e.e.shiftKey && o && !o.isBg && !o.locked) MP = { o: o, l: o.left, t: o.top, pts: [[o.left, o.top]] }; else MP = null });
+  cv.on("object:moving", function (e) { if (MP && e.target === MP.o) MP.pts.push([MP.o.left, MP.o.top]) });
+  cv.on("mouse:up", function () {
+    if (!MP) return; var m = MP; MP = null; if (m.pts.length < 6) return;
+    var o = m.o, ex = o.left, ey = o.top, n = m.pts.length, out = [];
+    for (var i = 0; i < 40; i++) { var p = m.pts[Math.round(i / 39 * (n - 1))]; out.push([Math.round(p[0] - ex), Math.round(p[1] - ey)]) }
+    o.mpath = out; o.anim = "path"; changed(); ctxRender(); play([o]); toast("Motion path saved! It plays along the path you dragged.", 3000);
+  });
+  $("home").onclick = function () { endPresent(); save(); document.body.classList.remove("editing"); cv.discardActiveObject(); mineRender(); scrollTo(0, $("mine").offsetTop - 80) };
   $("dname").addEventListener("change", save);
 
   /* templates gallery (thumbnails drawn offscreen) */
@@ -296,7 +354,7 @@
   function lock(o, on) { o.locked = on; o.set({ lockMovementX: on, lockMovementY: on, lockScalingX: on, lockScalingY: on, lockRotation: on, hasControls: !on }) }
 
   /* ---------------- context toolbar ---------------- */
-  var ANIMS = [["", "No animation"], ["fade", "Fade in"], ["rise", "Rise"], ["pop", "Pop"], ["slide", "Slide in"], ["drop", "Drop"], ["spin", "Spin"], ["bounce", "Bounce"], ["pulse", "Pulse"], ["wiggle", "Wiggle"]];
+  var ANIMS = [["", "No animation"], ["fade", "Fade in"], ["rise", "Rise"], ["pop", "Pop"], ["slide", "Slide in"], ["drop", "Drop"], ["spin", "Spin"], ["bounce", "Bounce"], ["pulse", "Pulse"], ["wiggle", "Wiggle"], ["path", "Motion path (Shift + drag)"]];
   function sel() { return cv.getActiveObject() }
   function isText(o) { return o && (o.type === "textbox" || o.type === "i-text") }
   function hex(c) { return typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c : typeof c === "string" && /^#[0-9a-f]{3}$/i.test(c) ? "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : "#111111" }
@@ -380,11 +438,12 @@
     if (a === "spin") { o.opacity = b.op * e; o.angle = b.a - (1 - e) * 180 }
     if (a === "bounce") { o.opacity = b.op * Math.min(1, p * 4); var bb = p < 1 ? Math.abs(Math.cos(p * Math.PI * 2.5)) * (1 - p) : 0; o.top = b.t - bb * H * .12 }
     if (a === "pulse") { var s2 = 1 + Math.sin(p * Math.PI * 4) * .05 * (p < 1 ? 1 : 0); o.scaleX = b.sx * s2; o.scaleY = b.sy * s2 }
+    if (a === "path" && o.mpath && o.mpath.length) { var mp = o.mpath, k = e * (mp.length - 1), i0 = Math.floor(k), i1 = Math.min(mp.length - 1, i0 + 1), f = k - i0; o.left = b.l + mp[i0][0] + (mp[i1][0] - mp[i0][0]) * f; o.top = b.t + mp[i0][1] + (mp[i1][1] - mp[i0][1]) * f; o.opacity = b.op }
     if (a === "wiggle") { o.angle = b.a + Math.sin(p * Math.PI * 6) * 8 * (1 - Math.min(1, p)) }
   }
-  function play(only, dur, onDone) {
+  function play(only, dur, onDone, quiet) {
     if (PLAYING) return; var objs = cv.getObjects().filter(function (o) { return !o.isBg && o.anim && (!only || only.indexOf(o) >= 0) });
-    if (!objs.length) { toast("Pick an element and choose an animation first."); if (onDone) onDone(); return }
+    if (!objs.length) { if (!quiet) toast("Pick an element and choose an animation first."); if (onDone) onDone(); return }
     PLAYING = 1; cv.discardActiveObject(); var base = objs.map(function (o) { return { op: o.opacity == null ? 1 : o.opacity, l: o.left, t: o.top, sx: o.scaleX, sy: o.scaleY, a: o.angle || 0, w: o.getScaledWidth(), h: o.getScaledHeight() } });
     var T = dur || Math.max(2200, 900 + objs.length * 300), each = 900, t0 = performance.now();
     (function step(now) { var t = now - t0; objs.forEach(function (o, i) { frame(o, base[i], o.anim, (t - i * 250) / each) }); cv.renderAll();
@@ -418,6 +477,7 @@
     save();
   }
   $("dlm").querySelectorAll("button").forEach(function (b) { b.onclick = mItem });
+  $("pres").onclick = present;
   $("resize").onclick = function () {
     var s = prompt("New size as width x height, e.g. 1080x1920 (elements stretch to fit):", D.w + "x" + D.h); var m = /(\d+)\s*[x×*,]\s*(\d+)/.exec(s || ""); if (!m) return;
     var w = Math.max(100, Math.min(5000, +m[1])), h = Math.max(100, Math.min(5000, +m[2])), kx = w / D.w, ky = h / D.h, k = Math.min(kx, ky);
@@ -484,7 +544,7 @@
     catch (e) { aiStat("Couldn't write: " + e.message) } finally { $("aiw").disabled = false }
   }
 
-  window.__mk = { gem: gem, pj: pj, DP: DESIGN_PROMPT };
+  window.__mk = { gem: gem, pj: pj, DP: DESIGN_PROMPT, cv: cv };
   /* go */
   ctxRender(); mineRender(); tplRender();
   if (/^#(create|templates|mine|magic)$/.test(location.hash)) setTimeout(function () { var e = document.querySelector(location.hash); if (e) scrollTo(0, e.offsetTop - 80) }, 50);

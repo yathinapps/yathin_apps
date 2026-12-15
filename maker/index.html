@@ -80,6 +80,9 @@ body.editing{overflow:hidden}body.editing #ed{display:flex}body.editing .yab.fl{
 .menu button{display:block;width:100%;text-align:left;background:none!important;color:var(--tx)!important;padding:10px!important}.menu button:hover{background:#f5f3ff!important}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:99;display:none}
 textarea.inp{min-height:80px;resize:vertical}
+.pgs{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#fff;border-radius:14px;padding:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);max-width:calc(100% - 220px);overflow-x:auto}
+.pgs button{position:relative;border:2px solid transparent;background:#f0f0f3;border-radius:8px;height:44px;min-width:44px;padding:0;cursor:pointer;font-weight:700;overflow:hidden;flex:none}.pgs button.on{border-color:#8b5cf6}.pgs img{height:40px;display:block}.pgs em{position:absolute;left:3px;bottom:1px;font-size:10px;font-style:normal;background:rgba(255,255,255,.85);border-radius:4px;padding:0 3px}
+.wrap:fullscreen{background:#000;padding:0}body.presenting .zoom,body.presenting .pgs{display:none}body.presenting .cbox{box-shadow:none}body.presenting .upper-canvas{cursor:pointer!important}
 @media(max-width:900px){.panel{position:absolute;left:74px;top:56px;bottom:0;z-index:5;box-shadow:4px 0 20px rgba(0,0,0,.15);display:none}.panel.open{display:block}.etop input{width:110px}.hide-s{display:none}}
 @media(max-width:620px){.hero h1{font-size:44px}.hero p{font-size:17px}}
 </style>
@@ -118,6 +121,7 @@ textarea.inp{min-height:80px;resize:vertical}
     <span class="sp"></span>
     <span class="muted hide-s" id="dsize" style="color:#e9d5ff;font-size:12px"></span>
     <button id="resize" type="button" class="hide-s">Resize</button>
+    <button id="pres" type="button">▶ Present</button>
     <button id="dlb" type="button" class="go">⬇ Download</button>
     <div class="menu" id="dlm"><button data-f="png">PNG (best quality)</button><button data-f="jpg">JPG (smaller file)</button><button data-f="png2">PNG, 2× size</button><button data-f="print">Print or save as PDF</button></div>
   </div>
@@ -136,6 +140,7 @@ textarea.inp{min-height:80px;resize:vertical}
     <div class="stage">
       <div class="ctx" id="ctx"></div>
       <div class="wrap" id="wrap"><div class="cbox" id="cbox"><canvas id="c"></canvas></div>
+        <div class="pgs" id="pgs"></div>
         <div class="zoom"><button id="zo" type="button">−</button><span id="zl">100%</span><button id="zi" type="button">+</button><button id="zf" type="button" title="Fit" style="width:auto;padding:0 10px">Fit</button></div>
       </div>
     </div>

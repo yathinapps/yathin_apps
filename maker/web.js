@@ -1,0 +1,124 @@
+/* Maker 2.0 Websites: code a website (or turn a design into one) and host it on Maker, public or private. */
+(function () {
+  var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", L = localStorage, $ = function (i) { return document.getElementById(i) }, MK = function () { return window.mkMaker || {} };
+  var SITE = location.href.replace(/[#?].*$/, "").replace(/[^\/]*$/, "") + "site/?id=";
+  function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
+  function toast(t, ms) { if (MK().toast) MK().toast(t, ms); else alert(t) }
+  function api(body) { return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "site", auth: sess() }, body)) }).then(function (r) { return r.json() }) }
+  var STARTER = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>My website</title>\n<style>\n  body { margin: 0; font-family: system-ui, sans-serif; color: #111; }\n  header { padding: 80px 24px; text-align: center; background: linear-gradient(135deg, #a855f7, #ec4899); color: #fff; }\n  h1 { font-size: 48px; margin: 0 0 10px; }\n  section { max-width: 760px; margin: 0 auto; padding: 48px 24px; line-height: 1.6; }\n  button { background: #111; color: #fff; border: 0; border-radius: 999px; padding: 12px 22px; font-size: 16px; cursor: pointer; }\n</style>\n</head>\n<body>\n<header>\n  <h1>Hello, world!</h1>\n  <p>This is my first website, made with Maker 2.0.</p>\n</header>\n<section>\n  <h2>About me</h2>\n  <p>Write something about yourself here.</p>\n  <button onclick="alert(\'Thanks for visiting!\')">Say hi</button>\n</section>\n</body>\n</html>\n';
+
+  var css = document.createElement("style");
+  css.textContent = "#mkw{position:fixed;inset:0;z-index:150;background:#f5f5f7;display:none;flex-direction:column;font-family:Geist,Inter,system-ui,sans-serif;color:#111}#mkw.on{display:flex}" +
+    ".mkw-t{display:flex;gap:8px;align-items:center;padding:10px 14px;background:linear-gradient(90deg,#0ea5e9,#7c3aed,#db2777);color:#fff;flex-wrap:wrap}.mkw-t input{background:rgba(255,255,255,.18);border:0;color:#fff;font:600 16px/1 inherit;padding:8px 10px;border-radius:10px;min-width:120px;flex:1;max-width:280px}" +
+    ".mkw-t button,.mkw-b{border:0;border-radius:999px;padding:9px 14px;font:600 14px/1 inherit;cursor:pointer;background:rgba(255,255,255,.2);color:#fff}.mkw-t .pub{background:#fff;color:#4c1d95}" +
+    ".mkw-vis{display:inline-flex;background:rgba(0,0,0,.2);border-radius:999px;padding:3px}.mkw-vis button{background:none;padding:7px 11px}.mkw-vis button.on{background:#fff;color:#111}" +
+    ".mkw-m{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}.mkw-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid #ddd;background:#1e1e2e}" +
+    ".mkw-ai{display:flex;gap:6px;padding:8px;background:#151521}.mkw-ai input{flex:1;min-width:0;border:0;border-radius:10px;padding:9px 10px;font:14px inherit;background:#2a2a3d;color:#fff}.mkw-ai button{border:0;border-radius:10px;padding:0 12px;font:600 14px inherit;cursor:pointer;background:linear-gradient(90deg,#a855f7,#ec4899);color:#fff;white-space:nowrap}" +
+    "#mkwc{flex:1;border:0;resize:none;padding:14px;font:13px/1.55 ui-monospace,Consolas,Menlo,monospace;background:#1e1e2e;color:#e5e7eb;outline:none;tab-size:2;white-space:pre}#mkws{color:#a1a1aa;font-size:12px;padding:6px 10px;background:#151521;min-height:16px}" +
+    ".mkw-r{position:relative;background:#fff}.mkw-r iframe{border:0;width:100%;height:100%;display:block}.mkw-tab{display:none}" +
+    "@media(max-width:800px){.mkw-m{grid-template-columns:1fr}.mkw-m.pv .mkw-l{display:none}.mkw-m:not(.pv) .mkw-r{display:none}.mkw-tab{display:inline-block}}" +
+    "#mkwd{position:fixed;inset:0;z-index:160;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}.mkwd{background:#fff;color:#111;border-radius:22px;padding:22px;max-width:420px;width:100%;font-family:Geist,Inter,system-ui,sans-serif}.mkwd h3{margin:0 0 8px}.mkwd p{color:#555;margin:0 0 12px;font-size:14px}" +
+    ".mkwd .lnk{display:flex;gap:6px}.mkwd .lnk input{flex:1;min-width:0;border:1px solid #ddd;border-radius:10px;padding:9px}.mkwd button,.mkwd a.b{border:0;border-radius:999px;padding:9px 14px;font:600 14px/1 inherit;cursor:pointer;background:#111;color:#fff;text-decoration:none;display:inline-block}" +
+    ".wlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}.wcard{border:1px solid rgba(0,0,0,.1);border-radius:16px;padding:14px}.wcard b{display:block;font-size:15px}.wcard small{color:var(--mut,#666)}.wcard .ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.wcard .ac button,.wcard .ac a{border:1px solid rgba(0,0,0,.15);background:none;color:inherit;border-radius:999px;padding:6px 10px;font:600 12px/1 inherit;cursor:pointer;text-decoration:none}";
+  document.head.appendChild(css);
+
+  var W = { id: "", name: "My website", vis: "public", kind: "code" }, pvT;
+  function draftSave() { try { L.setItem("mk-web-draft", JSON.stringify({ id: W.id, name: $("mkwn").value, vis: W.vis, code: $("mkwc").value })) } catch (e) { } }
+  function mount() {
+    if ($("mkw")) return; var d = document.createElement("div"); d.id = "mkw";
+    d.innerHTML = '<div class="mkw-t"><button type="button" id="mkwx">← Back</button><input id="mkwn" aria-label="Website name" value="My website"><button type="button" class="mkw-tab" id="mkwtab">👁 Preview</button><span style="flex:1"></span>' +
+      '<span class="mkw-vis" role="group" aria-label="Who can see it"><button type="button" data-v="public">🌍 Public</button><button type="button" data-v="private">🔒 Private</button></span><button type="button" class="pub" id="mkwp">🚀 Publish</button></div>' +
+      '<div class="mkw-m" id="mkwm"><div class="mkw-l"><div class="mkw-ai"><input id="mkwq" placeholder="✨ Describe a website and AI codes it, e.g. a page for my lemonade stand"><button type="button" id="mkwg">Write it</button></div>' +
+      '<textarea id="mkwc" spellcheck="false" aria-label="HTML, CSS and JavaScript code"></textarea><div id="mkws">HTML, CSS and JavaScript. The preview updates as you type.</div></div>' +
+      '<div class="mkw-r"><iframe id="mkwf" title="Preview" sandbox="allow-scripts allow-forms allow-modals"></iframe></div></div>';
+    document.body.appendChild(d);
+    $("mkwx").onclick = function () { draftSave(); d.classList.remove("on"); document.documentElement.style.overflow = ""; list() };
+    $("mkwtab").onclick = function () { var m = $("mkwm"); m.classList.toggle("pv"); this.textContent = m.classList.contains("pv") ? "‹/› Code" : "👁 Preview" };
+    $("mkwc").oninput = function () { clearTimeout(pvT); pvT = setTimeout(function () { preview(); draftSave() }, 400) };
+    $("mkwc").onkeydown = function (e) { if (e.key === "Tab") { e.preventDefault(); var t = this, a = t.selectionStart; t.setRangeText("  ", a, t.selectionEnd, "end"); t.oninput() } };
+    $("mkwn").oninput = draftSave;
+    d.querySelectorAll(".mkw-vis button").forEach(function (b) { b.onclick = function () { W.vis = b.dataset.v; visDraw(); draftSave() } });
+    $("mkwp").onclick = function () { publish($("mkwc").value, $("mkwn").value, "code") };
+    $("mkwg").onclick = aiWrite; $("mkwq").onkeydown = function (e) { if (e.key === "Enter") aiWrite() };
+  }
+  function visDraw() { document.querySelectorAll("#mkw .mkw-vis button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === W.vis) }) }
+  function preview() { $("mkwf").srcdoc = $("mkwc").value }
+  function openCode(o) {
+    mount(); o = o || {}; var dr = null; try { dr = JSON.parse(L.getItem("mk-web-draft") || "null") } catch (e) { }
+    if (o.fresh) dr = null; if (o.code != null) dr = { id: o.id || "", name: o.name, vis: o.vis, code: o.code };
+    W.id = dr && dr.id || ""; W.vis = dr && dr.vis || "public"; $("mkwn").value = dr && dr.name || "My website"; $("mkwc").value = dr && dr.code || STARTER;
+    visDraw(); preview(); $("mkw").classList.add("on"); document.documentElement.style.overflow = "hidden"; draftSave();
+  }
+  async function aiWrite() {
+    var q = $("mkwq").value.trim(); if (!q) return $("mkwq").focus(); if (!MK().gem) return toast("AI isn't ready yet. Try again.");
+    var cur = $("mkwc").value, edit = cur && cur !== STARTER && /edit|change|add|make it|remove|fix|more/i.test(q);
+    $("mkwg").disabled = true; $("mkws").textContent = "✨ Writing your website…";
+    try {
+      var p = (edit ? "Here is a website's code:\n\n" + cur.slice(0, 30000) + "\n\nChange it like this: " + q + "\nReturn the FULL updated file." : "Write a complete, beautiful, modern, responsive single-file website for: " + q + ".") +
+        " Use one HTML file with inline <style> and <script>. Use nice colors, big friendly headings, sections, and Google Fonts if you like. Images: use https://picsum.photos/seed/WORD/1200/800 style links. Kid-friendly content only. Reply with ONLY the HTML code, no explanation.";
+      var t = await MK().gem(p, false, 12000); t = String(t || "").replace(/^[\s\S]*?```(?:html)?\s*/i, function (m) { return /```/.test(m) ? "" : m }).replace(/```[\s\S]*$/, "").trim();
+      var i = t.search(/<!doctype|<html/i); if (i > 0) t = t.slice(i); if (!/<\w/.test(t)) throw new Error("The AI didn't send code. Try again.");
+      $("mkwc").value = t; preview(); draftSave(); $("mkws").textContent = "Done! Edit the code or ask for changes (e.g. \"make it dark blue\")."; $("mkwq").value = "";
+    } catch (e) { $("mkws").textContent = "⚠️ " + (e.message || "The AI is busy. Try again.") }
+    $("mkwg").disabled = false;
+  }
+  function needSignin() {
+    dialog('<h3>Sign in with Google to publish</h3><p>Websites are hosted on Maker 2.0 under your Google account, so only you can edit them (and see private ones).</p><a class="b" href="../yathinai/" target="_blank" rel="noopener">Sign in to Yathin AI</a> <button type="button" data-x style="background:#eee;color:#111">Close</button>');
+  }
+  function dialog(h) { var o = $("mkwd"); if (o) o.remove(); o = document.createElement("div"); o.id = "mkwd"; o.innerHTML = '<div class="mkwd" role="dialog" aria-modal="true">' + h + '</div>'; document.body.appendChild(o); o.onclick = function (e) { if (e.target === o || e.target.hasAttribute("data-x")) o.remove() }; return o }
+  async function publish(html, name, kind, vis) {
+    if (!sess()) return needSignin();
+    vis = vis || W.vis; name = (name || "My website").trim() || "My website";
+    var o = dialog('<h3>Publishing…</h3><p>Putting "' + esc(name) + '" on Maker 2.0.</p>');
+    try {
+      var j = await api({ op: "publish", id: kind === "code" ? W.id : (W.did || ""), html: html, name: name, vis: vis, kind: kind });
+      if (!j.ok) throw new Error(j.error === "too_big" ? "This website is too big (2.5 MB max). Use fewer or smaller pictures." : j.error === "limit" ? "You have 25 websites already. Delete one first." : j.error === "signin" ? "Please sign in with Google again." : "Couldn't publish. Try again.");
+      if (kind === "code") { W.id = j.id; draftSave() } else W.did = j.id;
+      var url = SITE + j.id;
+      o.querySelector(".mkwd").innerHTML = '<h3>🎉 Your website is live!</h3><p>' + (j.vis === "private" ? "🔒 Private: only you can open it when you're signed in." : "🌍 Public: anyone with the link can see it.") + '</p><div class="lnk"><input readonly value="' + esc(url) + '"><button type="button" id="mkwcp">Copy</button></div><p style="margin-top:12px"><a class="b" href="' + esc(url) + '" target="_blank" rel="noopener">Open website</a> <button type="button" data-x style="background:#eee;color:#111">Done</button></p>';
+      $("mkwcp").onclick = function () { var i = o.querySelector("input"); i.select(); try { navigator.clipboard.writeText(i.value) } catch (e) { document.execCommand("copy") } this.textContent = "Copied!" };
+      list();
+    } catch (e) { o.querySelector(".mkwd").innerHTML = '<h3>Couldn\'t publish</h3><p>' + esc(e.message) + '</p><button type="button" data-x>OK</button>' }
+  }
+  /* turn the open design into a website: each page becomes a full-width section */
+  async function designSite() {
+    var d = MK().design && MK().design(); if (!d) return;
+    var o = dialog('<h3>🌐 Publish as a website</h3><p>Each page of "' + esc(d.name) + '" becomes a section of one scrolling website, hosted on Maker 2.0.</p><p><label><input type="radio" name="mkv" value="public" checked> 🌍 Public, anyone with the link</label><br><label><input type="radio" name="mkv" value="private"> 🔒 Private, only me</label></p><button type="button" id="mkwgo">🚀 Publish</button> <button type="button" data-x style="background:#eee;color:#111">Cancel</button>');
+    $("mkwgo").onclick = async function () {
+      var vis = o.querySelector("input[name=mkv]:checked").value; this.disabled = true; this.textContent = "Making it…";
+      var imgs = await MK().pages(); if (!imgs.length) return toast("Couldn't draw your pages.");
+      var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(d.name) + '</title><style>body{margin:0;background:#111}main{max-width:' + Math.min(1600, d.w) + 'px;margin:0 auto}img{display:block;width:100%;height:auto}</style></head><body><main>' +
+        imgs.map(function (u, i) { return '<img src="' + u + '" alt="' + esc(d.name) + ' page ' + (i + 1) + '">' }).join("") + '</main></body></html>';
+      o.remove(); publish(html, d.name, "design", vis);
+    };
+  }
+  /* My websites list on the home page */
+  async function list() {
+    var box = $("wlist"); if (!box) return;
+    if (!sess()) { box.innerHTML = '<p class="muted" style="grid-column:1/-1">Sign in with Google in Yathin AI to publish and see your websites.</p>'; return }
+    var j; try { j = await api({ op: "list" }) } catch (e) { j = {} }
+    var s = j.sites || []; if (!s.length) { box.innerHTML = '<p class="muted" style="grid-column:1/-1">No websites yet. Code one or publish a design.</p>'; return }
+    box.innerHTML = s.map(function (x) { return '<div class="wcard"><b>' + esc(x.name) + '</b><small>' + (x.vis === "private" ? "🔒 Private" : "🌍 Public") + " · " + (x.kind === "design" ? "From a design" : "Code") + " · " + new Date(x.at).toLocaleDateString() + '</small><div class="ac"><a href="' + esc(SITE + x.id) + '" target="_blank" rel="noopener">Open</a>' + (x.kind !== "design" ? '<button type="button" data-e="' + x.id + '">Edit</button>' : '') + '<button type="button" data-v="' + x.id + '" data-to="' + (x.vis === "private" ? "public" : "private") + '">' + (x.vis === "private" ? "Make public" : "Make private") + '</button><button type="button" data-c="' + x.id + '">Copy link</button><button type="button" data-d="' + x.id + '">Delete</button></div></div>' }).join("");
+    box.querySelectorAll("[data-e]").forEach(function (b) { b.onclick = async function () { b.textContent = "Opening…"; var r = await api({ op: "view", id: b.dataset.e }); if (r.ok) openCode({ id: b.dataset.e, name: r.name, vis: r.vis, code: r.html }); else toast("Couldn't open it.") } });
+    box.querySelectorAll("[data-v]").forEach(function (b) { b.onclick = async function () { await api({ op: "vis", id: b.dataset.v, vis: b.dataset.to }); list() } });
+    box.querySelectorAll("[data-c]").forEach(function (b) { b.onclick = function () { try { navigator.clipboard.writeText(SITE + b.dataset.c) } catch (e) { } b.textContent = "Copied!" } });
+    box.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = async function () { if (!confirm("Delete this website? Its link will stop working.")) return; await api({ op: "delete", id: b.dataset.d }); list() } });
+  }
+  function init() {
+    var mine = $("mine"); if (mine && !$("websites")) {
+      var s = document.createElement("section"); s.className = "card"; s.id = "websites";
+      s.innerHTML = '<h2>🌐 Websites</h2><p class="muted" style="margin:-6px 0 12px">Code a website (or let AI code it) and host it on Maker 2.0. You choose public or private.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="wnew">‹/› Code a website</button><button class="btn ghost" type="button" id="wdes">🎨 Turn a design into a website</button></div><div class="wlist" id="wlist"></div>';
+      mine.parentNode.insertBefore(s, mine);
+      var g = MK().gate ? MK().gate : function (f) { return f };
+      $("wnew").onclick = g(function () { var dr = null; try { dr = JSON.parse(L.getItem("mk-web-draft") || "null") } catch (e) { } if (dr && dr.code && dr.code !== STARTER && confirm("Keep working on your last website?\n\nOK = keep going, Cancel = start a new one")) openCode(); else openCode({ fresh: true }) });
+      $("wdes").onclick = function () { toast("Open or make a design, then press 🌐 Website at the top of the editor.", 4000); scrollTo(0, $("create").offsetTop - 80) };
+      var nav = document.querySelector("nav.nav a[href='#mine']"); if (nav) { var a = document.createElement("a"); a.href = "#websites"; a.textContent = "Websites"; nav.parentNode.insertBefore(a, nav.nextSibling) }
+    }
+    var pres = $("pres"); if (pres && !$("wpub")) { var b = document.createElement("button"); b.type = "button"; b.id = "wpub"; b.className = pres.className; b.textContent = "🌐 Website"; b.title = "Publish this design as a website"; b.onclick = designSite; pres.parentNode.insertBefore(b, pres) }
+    list(); if (location.hash === "#websites") setTimeout(function () { var w = $("websites"); if (w) scrollTo(0, w.offsetTop - 80) }, 300);
+    addEventListener("storage", function (e) { if (e.key === "yai2-sess") list() });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  window.mkWeb = { open: openCode, publish: publish };
+})();

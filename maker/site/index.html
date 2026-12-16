@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maker 2.0 website</title>
+<link rel="icon" href="../maker_icon.png"><link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#fff;font-family:Geist,Inter,system-ui,sans-serif}
+#f{border:0;width:100%;height:100%;display:block}
+.msg{max-width:440px;margin:14vh auto;padding:0 22px;text-align:center;color:#111}
+.msg img{width:72px;height:72px;border-radius:18px}.msg h2{margin:14px 0 6px}.msg p{color:#555}
+.msg a,.msg button{display:inline-block;margin-top:10px;background:#111;color:#fff;border:0;border-radius:999px;padding:11px 18px;font:600 15px/1 inherit;text-decoration:none;cursor:pointer}
+.own{position:fixed;top:10px;right:10px;z-index:5;background:rgba(17,17,17,.88);color:#fff;border-radius:999px;padding:7px 12px;font-size:13px}
+.own a{color:#fff;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="msg" id="m"><img src="../maker_icon.png" alt="Maker 2.0"><h2>Loading website…</h2></div>
+<script>
+(function () {
+  var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", L = localStorage, id = (new URLSearchParams(location.search).get("id") || location.hash.slice(1) || "").replace(/[^a-z0-9]/g, "");
+  function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
+  function esc(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
+  var M = document.getElementById("m");
+  function show(h, p, btn) { M.innerHTML = '<img src="../maker_icon.png" alt="Maker 2.0"><h2>' + h + '</h2><p>' + p + '</p>' + (btn || "") + '<p style="margin-top:28px;font-size:13px">Made with <a href="../" style="all:unset;cursor:pointer;font-weight:700;color:#111">Maker 2.0</a></p>' }
+  var ORIG = location.origin.indexOf("pages.dev") > 0 ? location.origin : "https://yathinlooops.pages.dev";
+  var FOOT = '<div id="mk-made" style="all:initial;display:flex!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#000;color:#fff;padding:14px 22px;font:600 15px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;position:relative;z-index:2147483647;visibility:visible!important;opacity:1!important">' +
+    '<span style="display:flex;gap:26px;flex-wrap:wrap"><a href="' + ORIG + '/yathinai/terms.html" target="_blank" rel="noopener" style="color:#fff;text-decoration:none">Terms &amp; Support</a><a href="' + ORIG + '/yathinai/privacy.html" target="_blank" rel="noopener" style="color:#fff;text-decoration:none">Privacy Policy</a></span>' +
+    '<a href="' + ORIG + '/maker/" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;background:#1c1c1e;color:#fff;text-decoration:none;border-radius:999px;padding:7px 14px 7px 8px">Designed with <img src="' + ORIG + '/maker/maker_icon.png" alt="" style="width:24px;height:24px;border-radius:7px;display:block"><b style="font-weight:800">Maker 2.0</b></a></div>';
+  if (!id) return show("No website here", "This link is missing its website id.", '<a href="../">Open Maker 2.0</a>');
+  fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "site", op: "view", id: id, auth: sess() }) }).then(function (r) { return r.json() }).then(function (j) {
+    if (j.error === "not_found") return show("Website not found", "It may have been deleted by its owner.", '<a href="../">Open Maker 2.0</a>');
+    if (j.error === "private_signin") return show("This website is private", "Only its owner can see it. If it's yours, sign in to Yathin AI with Google on this device, then come back.", '<a href="../../yathinai/" target="_blank">Sign in</a> <button onclick="location.reload()">I signed in</button>');
+    if (j.error === "private") return show("This website is private", "Only its owner can see it.", '<a href="../">Make your own</a>');
+    if (!j.ok) return show("Couldn't load it", "Please try again in a moment.", '<button onclick="location.reload()">Try again</button>');
+    document.title = j.name + " · Maker 2.0";
+    var h = String(j.html || ""), i = h.toLowerCase().lastIndexOf("</body>");
+    h = i >= 0 ? h.slice(0, i) + FOOT + h.slice(i) : h + FOOT;
+    var f = document.createElement("iframe"); f.id = "f"; f.title = j.name;
+    f.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads");
+    f.srcdoc = h; M.remove(); document.body.appendChild(f);
+    if (j.own) { var o = document.createElement("div"); o.className = "own"; o.innerHTML = (j.vis === "private" ? "🔒 Private · only you" : "🌍 Public") + ' <a href="../#websites">Edit</a>'; document.body.appendChild(o) }
+  }).catch(function () { show("Couldn't load it", "Check your internet and try again.", '<button onclick="location.reload()">Try again</button>') });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laser Tag · Game Center · Yathin Looops</title>
+<link rel="icon" href="../gamecenter_icon.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#05060d;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;user-select:none}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+#cross:before,#cross:after{content:"";position:absolute;background:#7df9ff;box-shadow:0 0 6px #7df9ff}
+#cross:before{left:10px;top:0;width:2px;height:22px}#cross:after{top:10px;left:0;height:2px;width:22px}
+#hit{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;border-radius:50%;opacity:0;transition:opacity .15s}
+.box{position:absolute;background:rgba(10,14,30,.72);border:1px solid rgba(125,249,255,.3);border-radius:14px;padding:10px 14px;backdrop-filter:blur(6px)}
+#hp{left:16px;bottom:16px;width:250px}#hpbar{height:14px;border-radius:7px;background:#222a;overflow:hidden;margin-top:6px}#hpfill{height:100%;background:linear-gradient(90deg,#00e5ff,#3dff9b);width:100%;transition:width .15s}
+#ammo{right:16px;bottom:16px;text-align:right;min-width:210px}#ammo b{font-size:30px}#ammo small{display:block;opacity:.75}
+#score{left:50%;top:12px;transform:translateX(-50%);display:flex;gap:16px;align-items:center;font-weight:800;font-size:22px}
+.blue{color:#4cc9ff}.red{color:#ff4d6d}
+#feed{right:16px;top:12px;width:260px;font-size:13px;line-height:1.6;text-align:right}
+#dmg{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(255,40,70,.0);transition:box-shadow .25s}
+#floor{left:16px;top:12px;font-weight:700}
+#msg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:34px;font-weight:900;text-shadow:0 0 18px #000;text-align:center;display:none}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#1b1450,#05060d 70%);z-index:5}
+.card{background:rgba(12,16,36,.9);border:1px solid #7df9ff55;border-radius:22px;padding:26px 28px;max-width:520px;width:92%;text-align:center;box-shadow:0 0 60px #7df9ff22}
+h1{margin:0 0 4px;font-size:42px;background:linear-gradient(90deg,#4cc9ff,#c77dff,#ff4d6d);-webkit-background-clip:text;color:transparent}
+.sub{opacity:.8;margin:0 0 16px}
+.weap{display:flex;gap:10px;margin:12px 0}.weap button{flex:1;padding:14px 8px;border-radius:14px;border:2px solid #334;background:#111833;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.weap button.on{border-color:#7df9ff;box-shadow:0 0 14px #7df9ff66}.weap small{display:block;font-weight:500;opacity:.75;margin-top:4px}
+.play{width:100%;padding:15px;border:0;border-radius:14px;font-size:19px;font-weight:900;color:#05060d;background:linear-gradient(90deg,#4cc9ff,#3dff9b);cursor:pointer;margin-top:6px}
+.keys{font-size:13px;opacity:.75;margin-top:14px;line-height:1.7}
+.back{display:inline-block;margin-top:12px;color:#7df9ff;text-decoration:none;font-size:14px}
+</style></head><body>
+<div id="menu"><div class="card">
+<h1>Laser Tag</h1><p class="sub">You + 4 AI teammates vs 5 AI bots. Three floors, lots of walls. 10 health.</p>
+<div class="weap"><button id="w0" class="on">⚡ Rapid fire<small>10 seconds of fire, then 2 s reload</small></button><button id="w1">🎯 Pistol<small>15 shots, then 2 s reload. Hits harder</small></button></div>
+<button class="play" id="play">Play</button>
+<div class="keys">WASD move · Mouse aim · Click shoot · Shift run · Space jump<br>1 / 2 switch weapon · R reload · Esc pause · First team to 30 tags wins (5 min)</div>
+<a class="back" href="../">← Game Center</a>
+</div></div>
+<div id="hud" style="display:none">
+<div id="dmg"></div><div id="cross"></div><div id="hit"></div>
+<div id="score" class="box"><span class="blue">BLUE <span id="sb">0</span></span><span id="clock">5:00</span><span class="red"><span id="sr">0</span> RED</span></div>
+<div id="floor" class="box">Floor 1</div>
+<div id="feed" class="box"></div>
+<div id="hp" class="box">❤️ Health <b id="hpn">10</b> / 10<div id="hpbar"><div id="hpfill"></div></div></div>
+<div id="ammo" class="box"><small id="wname">Rapid fire</small><b id="amn">10.0 s</b><small id="ams">&nbsp;</small></div>
+<div id="msg"></div>
+</div>
+<script type="module">
+import * as THREE from "./three.module.min.js";
+const $ = id => document.getElementById(id);
+// ---------- level ----------
+const CS = 2, GW = 30, GD = 20, H = 4, LV = 3, L = 4;            // cell size, grid, floor height, levels, stair length
+const STAIRS = [{k:0,x0:4,z:3},{k:0,x0:22,z:16},{k:1,x0:22,z:3},{k:1,x0:4,z:16}];
+const idx = (k,x,z) => (k*GD+z)*GW+x;
+let cell;                                                        // 0 open, 1 wall, 2 low cover, 3 hole, 4 stair
+function stairAt(k,x,z){ for (const s of STAIRS) if (s.k===k && s.z===z && x>=s.x0 && x<s.x0+L) return s; return null }
+function genLevel(){
+  cell = new Uint8Array(LV*GW*GD);
+  const keep = new Set();
+  const K = (k,x,z) => keep.add(idx(k,x,z));
+  for (const s of STAIRS){ for (let i=-2;i<L+2;i++) for (let dz=-1;dz<=1;dz++){ const x=s.x0+i, z=s.z+dz; if(x>=0&&x<GW&&z>=0&&z<GD){ K(s.k,x,z); K(s.k+1,x,z) } }
+    for (let i=0;i<L;i++){ cell[idx(s.k,s.x0+i,s.z)] = 4; cell[idx(s.k+1,s.x0+i,s.z)] = 3 } }
+  for (let x=0;x<4;x++) for (let z=6;z<14;z++){ K(0,x,z); K(0,GW-1-x,z) }   // bases
+  for (let k=1;k<LV;k++) for (let x=13;x<17;x++) for (let z=8;z<12;z++) cell[idx(k,x,z)] = 3; // atrium
+  for (let k=0;k<LV;k++) for (let x=12;x<18;x++) for (let z=7;z<13;z++) K(k,x,z);
+  for (let k=0;k<LV;k++) for (let z=0;z<GD;z++) for (let x=0;x<GW;x++){
+    const i = idx(k,x,z); if (cell[i] || keep.has(i)) continue; const r = Math.random();
+    if (r < .17) cell[i] = 1; else if (r < .24) cell[i] = 2;
+  }
+  // wall segments for more corridors
+  for (let k=0;k<LV;k++) for (let n=0;n<7;n++){ let x=2+Math.random()*(GW-4)|0, z=2+Math.random()*(GD-4)|0, dir=Math.random()<.5, len=3+Math.random()*4|0;
+    for (let j=0;j<len;j++){ const xx=dir?x+j:x, zz=dir?z:z+j; if(xx<GW&&zz<GD){ const i=idx(k,xx,zz); if(!cell[i]&&!keep.has(i)) cell[i]=1 } } }
+  // make everything reachable
+  for (let guard=0; guard<200; guard++){
+    const seen = bfsAll(idx(0,1,10)); let fixed = false;
+    for (let i=0;i<cell.length && !fixed;i++){ if (walkable(i) && !seen[i]) { carve(i, seen); fixed = true } }
+    if (!fixed) break;
+  }
+}
+const walkable = i => cell[i]===0;
+function nb(i){ // neighbours for path graph (incl. stairs)
+  const k = i/(GW*GD)|0, r = i%(GW*GD), z = r/GW|0, x = r%GW, out = [];
+  if (cell[i]===4){ const s = stairAt(k,x,z), p = x - s.x0;
+    out.push(p===0 ? idx(k,x-1,z) : idx(k,x-1,z)); out.push(p===L-1 ? idx(k+1,x+1,z) : idx(k,x+1,z)); return out.filter(j=>cell[j]===0||cell[j]===4) }
+  for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+dx, zz=z+dz; if(xx<0||zz<0||xx>=GW||zz>=GD) continue;
+    const j = idx(k,xx,zz); if (cell[j]===0) out.push(j);
+    else if (cell[j]===4 && dz===0){ const s=stairAt(k,xx,zz); if (dx===1 && xx===s.x0) out.push(j) }
+    if (k>0 && dz===0){ const s = stairAt(k-1,xx,zz); if (s && dx===-1 && xx===s.x0+L-1) out.push(idx(k-1,xx,zz)) } }
+  return out;
+}
+function bfsAll(src){ const seen = new Uint8Array(cell.length), q=[src]; seen[src]=1; while(q.length){ const i=q.shift(); for(const j of nb(i)) if(!seen[j]){seen[j]=1;q.push(j)} } return seen }
+function carve(i, seen){ const k=i/(GW*GD)|0, r=i%(GW*GD), z=r/GW|0, x=r%GW; let best=null, bd=1e9;
+  for (let zz=0;zz<GD;zz++) for (let xx=0;xx<GW;xx++){ const j=idx(k,xx,zz); if(seen[j]&&cell[j]===0){ const d=Math.abs(xx-x)+Math.abs(zz-z); if(d<bd){bd=d;best=[xx,zz]} } }
+  if (!best) return; let cx=x, cz=z; while(cx!==best[0]||cz!==best[1]){ if(cx!==best[0]) cx+=Math.sign(best[0]-cx); else cz+=Math.sign(best[1]-cz); const j=idx(k,cx,cz); if(cell[j]===1||cell[j]===2) cell[j]=0 } }
+function path(a,b){ if(a===b) return [b]; const prev=new Int32Array(cell.length).fill(-1), q=[a]; prev[a]=a;
+  while(q.length){ const i=q.shift(); if(i===b) break; for(const j of nb(i)) if(prev[j]<0){prev[j]=i;q.push(j)} }
+  if(prev[b]<0) return null; const out=[]; for(let i=b;i!==a;i=prev[i]) out.push(i); return out.reverse() }
+const cellCenter = i => { const r=i%(GW*GD); return [((r%GW)+.5)*CS, ((r/GW|0)+.5)*CS] };
+function cellOf(x,z,feet){ const cx=Math.floor(x/CS), cz=Math.floor(z/CS); if(cx<0||cz<0||cx>=GW||cz>=GD) return -1;
+  let k = Math.max(0, Math.min(LV-1, Math.floor((feet+.5)/H))); const s = stairAt(k,cx,cz); if (cell[idx(k,cx,cz)]===3 && k>0 && stairAt(k-1,cx,cz)) k--; return idx(k,cx,cz) }
+// ---------- physics ----------
+function groundAt(x,z,feet){ const cx=Math.floor(x/CS), cz=Math.floor(z/CS); let best=-50;
+  if (cx<0||cz<0||cx>=GW||cz>=GD) return best;
+  for (let k=0;k<LV;k++){ const c = cell[idx(k,cx,cz)]; let h = -50;
+    if (c===4){ const s=stairAt(k,cx,cz); h = k*H + Math.min(1,Math.max(0,(x - s.x0*CS)/(L*CS)))*H }
+    else if (c!==3) h = k*H;
+    if (h <= feet + .65 && h > best) best = h }
+  return best }
+function solidAt(x,z,feet){ const R=.38, top=feet+1.7;
+  if (x<R||z<R||x>GW*CS-R||z>GD*CS-R) return true;
+  for (let cx=Math.floor((x-R)/CS); cx<=Math.floor((x+R)/CS); cx++) for (let cz=Math.floor((z-R)/CS); cz<=Math.floor((z+R)/CS); cz++){
+    if (cx<0||cz<0||cx>=GW||cz>=GD) return true;
+    for (let k=0;k<LV;k++){ const c = cell[idx(k,cx,cz)];
+      if (c===1||c===2){ const y0=k*H, y1=y0+(c===1?H-.3:1.1); if (top>y0+.05 && feet<y1-.05) return true }
+      if (c===4){ const s=stairAt(k,cx,cz); const h=k*H+Math.min(1,Math.max(0,((cx===Math.floor(x/CS)?x:(cx+.5)*CS)-s.x0*CS)/(L*CS)))*H; if (Math.floor(x/CS)===cx && Math.floor(z/CS)===cz) continue; if (h>feet+.7 && h<top && Math.abs(feet-k*H)<H) return true }
+      if (k>0 && c!==3){ const y=k*H-.3; if (feet<y && top>y) { if(!(Math.floor(x/CS)===cx&&Math.floor(z/CS)===cz)) {} } }
+    } }
+  return false }
+function move(e, dx, dz, dt){
+  if (!solidAt(e.x+dx, e.z, e.feet)) e.x += dx; else if (!solidAt(e.x+dx, e.z, e.feet+.5) && groundAt(e.x+dx,e.z,e.feet+.5) > e.feet+.1) { e.x+=dx }
+  if (!solidAt(e.x, e.z+dz, e.feet)) e.z += dz;
+  const g = groundAt(e.x, e.z, e.feet);
+  e.vy -= 22*dt; e.feet += e.vy*dt;
+  // ceiling
+  const kk = Math.floor((g+.1)/H); const ceil = (kk+1)*H - .3; const cc = cell[idx(Math.min(LV-1,kk+1), Math.floor(e.x/CS), Math.floor(e.z/CS))];
+  if (kk+1<LV && cc!==3 && e.feet+1.75 > ceil && e.vy>0){ e.vy=0; e.feet = ceil-1.75 }
+  if (e.feet <= g){ if (g - e.feet < .7) { e.feet = g; e.vy = 0; e.onGround = true } } else e.onGround = e.feet - g < .05;
+}
+// ---------- three ----------
+const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(2,devicePixelRatio)); renderer.setSize(innerWidth,innerHeight); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05060d); scene.fog = new THREE.Fog(0x05060d, 25, 70);
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, .05, 200); camera.rotation.order = "YXZ"; scene.add(camera);
+const gunG = new THREE.Group(); { const b=new THREE.Mesh(new THREE.BoxGeometry(.09,.11,.42), new THREE.MeshStandardMaterial({color:0x1a2040, roughness:.4})); const t=new THREE.Mesh(new THREE.BoxGeometry(.1,.04,.3), new THREE.MeshBasicMaterial({color:0x4cc9ff})); t.position.set(0,.075,-.02); const h=new THREE.Mesh(new THREE.BoxGeometry(.07,.16,.08), new THREE.MeshStandardMaterial({color:0x111428})); h.position.set(0,-.11,.1); const tip=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.06,10), new THREE.MeshBasicMaterial({color:0x7df9ff})); tip.rotation.x=Math.PI/2; tip.position.z=-.23; gunG.add(b,t,h,tip); gunG.position.set(.22,-.2,-.45); camera.add(gunG) }
+let kick = 0;
+scene.add(new THREE.HemisphereLight(0x8899ff, 0x221133, 1.1)); const sun = new THREE.DirectionalLight(0xffffff,.6); sun.position.set(20,40,10); scene.add(sun);
+addEventListener("resize", ()=>{ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix() });
+const statics = new THREE.Group(); scene.add(statics);
+const FLOORCOL = [0x4cc9ff, 0xc77dff, 0x3dff9b];
+function buildWorld(){
+  statics.clear();
+  const m4 = new THREE.Matrix4();
+  const gt = document.createElement("canvas"); gt.width=gt.height=128; const g=gt.getContext("2d"); g.fillStyle="#0b0e1f"; g.fillRect(0,0,128,128); g.strokeStyle="#1f2a5a"; g.lineWidth=4; g.strokeRect(0,0,128,128);
+  const tex = new THREE.CanvasTexture(gt); tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(GW,GD);
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(GW*CS,.3,GD*CS), new THREE.MeshStandardMaterial({map:tex,roughness:.9})); ground.position.set(GW*CS/2,-.15,GD*CS/2); statics.add(ground);
+  for (let k=0;k<LV;k++){
+    const col = FLOORCOL[k];
+    const wallM = new THREE.MeshStandardMaterial({color:0x151a38, emissive:col, emissiveIntensity:.18, roughness:.6});
+    const lowM = new THREE.MeshStandardMaterial({color:0x222850, emissive:col, emissiveIntensity:.35});
+    const slabM = new THREE.MeshStandardMaterial({color:0x10142c, roughness:.9});
+    let nw=0,nl=0,ns=0; for (let i=k*GW*GD;i<(k+1)*GW*GD;i++){ if(cell[i]===1) nw++; if(cell[i]===2) nl++; if(k>0&&cell[i]!==3) ns++ }
+    const W = new THREE.InstancedMesh(new THREE.BoxGeometry(CS,H-.3,CS), wallM, nw), Lo = new THREE.InstancedMesh(new THREE.BoxGeometry(CS*.9,1.1,CS*.9), lowM, nl);
+    const S = k>0 ? new THREE.InstancedMesh(new THREE.BoxGeometry(CS,.3,CS), slabM, ns) : null; let a=0,b=0,c=0;
+    for (let z=0;z<GD;z++) for (let x=0;x<GW;x++){ const t=cell[idx(k,x,z)], px=(x+.5)*CS, pz=(z+.5)*CS;
+      if (t===1) W.setMatrixAt(a++, m4.makeTranslation(px, k*H+(H-.3)/2, pz));
+      if (t===2) Lo.setMatrixAt(b++, m4.makeTranslation(px, k*H+.55, pz));
+      if (S && t!==3) S.setMatrixAt(c++, m4.makeTranslation(px, k*H-.15, pz)) }
+    statics.add(W, Lo); if (S) statics.add(S);
+    // neon edge strip on each floor
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(GW*CS,.08,.08), new THREE.MeshBasicMaterial({color:col})); edge.position.set(GW*CS/2,k*H+.04,.1); statics.add(edge); const e2=edge.clone(); e2.position.z=GD*CS-.1; statics.add(e2);
+    const pl = new THREE.PointLight(col, 60, 30); pl.position.set(GW*CS/2, k*H+3, GD*CS/2); scene.add(pl);
+  }
+  for (const s of STAIRS){ const len = L*CS, ang = Math.atan2(H, len), hyp = Math.hypot(H,len);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(hyp,.25,CS*.95), new THREE.MeshStandardMaterial({color:0x2a2f60, emissive:0xffd166, emissiveIntensity:.25}));
+    st.position.set(s.x0*CS+len/2, s.k*H+H/2, (s.z+.5)*CS); st.rotation.z = ang; statics.add(st) }
+  const outerM = new THREE.MeshStandardMaterial({color:0x0c1028, emissive:0x3a2a90, emissiveIntensity:.25});
+  for (const [w,d,x,z] of [[GW*CS,.5,GW*CS/2,-.25],[GW*CS,.5,GW*CS/2,GD*CS+.25],[.5,GD*CS,-.25,GD*CS/2],[.5,GD*CS,GW*CS+.25,GD*CS/2]]){ const o=new THREE.Mesh(new THREE.BoxGeometry(w,LV*H,d),outerM); o.position.set(x,LV*H/2,z); statics.add(o) }
+  // base pads
+  for (const [x,c] of [[3.5,0x4cc9ff],[GW*CS-3.5,0xff4d6d]]){ const p=new THREE.Mesh(new THREE.BoxGeometry(6,.05,14),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.35})); p.position.set(x,.03,GD*CS/2); statics.add(p) }
+}
+// ---------- entities ----------
+const TEAM = {blue:0x4cc9ff, red:0xff4d6d};
+const NAMES = ["Nova","Bolt","Pixel","Echo","Blaze","Viper","Comet","Raze","Jinx","Orbit","Spark","Zed"];
+let ents = [], me, score, tLeft, running=false, paused=false, over=false, lasers=[];
+function botMesh(team){ const g=new THREE.Group(), c=TEAM[team];
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.9,4,10), new THREE.MeshStandardMaterial({color:0x22263f, roughness:.5})); body.position.y=.85;
+  const vest=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.35,14), new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:1.2})); vest.position.y=1.0;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.25,14,12), new THREE.MeshStandardMaterial({color:0x2c3152})); head.position.y=1.55;
+  const visor=new THREE.Mesh(new THREE.BoxGeometry(.32,.09,.12), new THREE.MeshBasicMaterial({color:c})); visor.position.set(0,1.58,-.2);
+  const gun=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.5), new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.6})); gun.position.set(.28,1.1,-.35);
+  const bar=new THREE.Mesh(new THREE.PlaneGeometry(.7,.07), new THREE.MeshBasicMaterial({color:c})); bar.position.y=2.0;
+  g.add(body,vest,head,visor,gun,bar); g.userData.bar=bar; [body,vest,head].forEach(m=>m.userData.hitbox=true); return g }
+function newEnt(team, bot, name){ const e={team,bot,name,hp:10,x:0,z:0,feet:0,vy:0,yaw:0,pitch:0,onGround:true,dead:0,inv:0,weap:bot?(Math.random()<.5?0:1):0,
+  rap:10,pis:15,reload:0,cool:0,path:null,pt:0,see:null,seeT:0,goalT:0,strafe:Math.random()<.5?1:-1,strT:0,tags:0};
+  if (bot){ e.mesh=botMesh(team); e.mesh.traverse(o=>o.userData.ent=e); scene.add(e.mesh) } return e }
+function spawn(e){ const base = e.team==="blue" ? 1 : GW-3; for (let t=0;t<50;t++){ const x=(base+Math.random()*2+.5)*CS, z=(6+Math.random()*8)*CS; if(!solidAt(x,z,0)){ e.x=x; e.z=z; break } }
+  e.feet=0; e.vy=0; e.hp=10; e.dead=0; e.inv=1.5; e.rap=10; e.pis=15; e.reload=0; e.yaw = e.team==="blue" ? -Math.PI/2 : Math.PI/2; e.path=null }
+function startGame(){
+  genLevel(); buildWorld(); ents.forEach(e=>e.mesh&&scene.remove(e.mesh)); ents=[]; lasers.forEach(l=>scene.remove(l.m)); lasers=[];
+  const names = NAMES.slice().sort(()=>Math.random()-.5);
+  me = newEnt("blue", false, "You"); me.weap = chosen; ents.push(me);
+  for (let i=0;i<4;i++) ents.push(newEnt("blue", true, names[i]));
+  for (let i=0;i<5;i++) ents.push(newEnt("red", true, names[4+i]));
+  ents.forEach(spawn); score={blue:0,red:0}; tLeft=300; over=false; $("feed").innerHTML=""; $("msg").style.display="none"; updHud();
+}
+// ---------- input ----------
+const keys={}; let mouseDown=false, chosen=0;
+addEventListener("keydown", e=>{ keys[e.code]=true; if(!running) return; if(e.code==="Digit1") setWeap(0); if(e.code==="Digit2") setWeap(1); if(e.code==="KeyR") startReload(me) });
+addEventListener("keyup", e=>keys[e.code]=false);
+addEventListener("mousedown", e=>{ if(running&&document.pointerLockElement){ mouseDown=true; if(me.weap===1) fire(me) } });
+addEventListener("mouseup", ()=>mouseDown=false);
+addEventListener("mousemove", e=>{ if(!document.pointerLockElement||!running) return; me.yaw -= e.movementX*.0022; me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - e.movementY*.0022)) });
+document.addEventListener("pointerlockchange", ()=>{ if(!document.pointerLockElement && running && !over){ paused=true; showMenu("Paused","Resume") } });
+function setWeap(w){ if(me.weap===w) return; me.weap=w; me.reload=0; updHud() }
+$("w0").onclick=()=>{chosen=0;$("w0").classList.add("on");$("w1").classList.remove("on")};
+$("w1").onclick=()=>{chosen=1;$("w1").classList.add("on");$("w0").classList.remove("on")};
+function showMenu(t,b){ $("menu").style.display="flex"; $("menu").querySelector("h1").textContent=t; $("play").textContent=b }
+$("play").onclick=()=>{ if(!running||over){ startGame() } if(me) { if(!paused||!running) me.weap=chosen } paused=false; running=true; $("menu").style.display="none"; $("hud").style.display="block"; renderer.domElement.requestPointerLock(); last=performance.now() };
+// ---------- shooting ----------
+const ray = new THREE.Raycaster();
+function startReload(e){ if(e.reload>0) return; if((e.weap===0&&e.rap>=10)||(e.weap===1&&e.pis>=15)) return; e.reload=2 }
+function eye(e){ return new THREE.Vector3(e.x, e.feet+1.55, e.z) }
+function losClear(a,b){ const d=b.clone().sub(a), len=d.length(); ray.set(a,d.normalize()); ray.far=len; const h=ray.intersectObjects(statics.children,false); return !h.length }
+function laser(a,b,col){ const g=new THREE.BufferGeometry().setFromPoints([a,b]); const m=new THREE.Line(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:1})); scene.add(m); lasers.push({m,t:.09});
+  const f=new THREE.Mesh(new THREE.SphereGeometry(.07,6,6),new THREE.MeshBasicMaterial({color:col})); f.position.copy(b); scene.add(f); lasers.push({m:f,t:.12}) }
+function canFire(e){ if(e.dead||e.reload>0||e.cool>0) return false; if(e.weap===0&&e.rap<=0){startReload(e);return false} if(e.weap===1&&e.pis<=0){startReload(e);return false} return true }
+function fire(e, target){
+  if(!canFire(e)) return;
+  e.cool = e.weap===0 ? .1 : .28; if(e.weap===1){ e.pis--; if(e.pis<=0) e.reload=2 }
+  const dmg = e.weap===0 ? 1 : 2, col = TEAM[e.team];
+  const from = eye(e); let dir;
+  if (!e.bot){ dir = new THREE.Vector3(0,0,-1).applyEuler(camera.rotation) } else { const t=eye(target).add(new THREE.Vector3(0,-.4,0)); dir=t.sub(from).normalize();
+    const dist = Math.hypot(target.x-e.x,target.z-e.z), sp = (e.weap===0?.05:.035) + dist*.0028 + (target===me && (keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)?.03:0);
+    dir.x+=(Math.random()-.5)*sp*2; dir.y+=(Math.random()-.5)*sp*2; dir.z+=(Math.random()-.5)*sp*2; dir.normalize() }
+  const start = e.bot ? from.clone().add(dir.clone().multiplyScalar(.5)) : from.clone().add(new THREE.Vector3(.18,-.18,-.3).applyEuler(camera.rotation));
+  ray.set(from, dir); ray.far = 90;
+  const targets = ents.filter(o=>o!==e&&!o.dead&&o.bot).map(o=>o.mesh);
+  const hits = ray.intersectObjects(statics.children.concat(targets), true);
+  let end = from.clone().add(dir.clone().multiplyScalar(90)), victim=null;
+  for (const h of hits){ if (h.object.userData.hitbox && h.object.userData.ent===e) continue; end=h.point; if(h.object.userData.hitbox) victim=h.object.userData.ent; break }
+  // player hit check (player has no mesh): ray vs vertical capsule
+  if (e.bot && e.team!==me.team && !me.dead){ const p=new THREE.Vector3(me.x,me.feet+1,me.z), tt=p.clone().sub(from).dot(dir); if (tt>0 && tt<from.distanceTo(end)+.1){ const c=from.clone().add(dir.clone().multiplyScalar(tt)); if (Math.hypot(c.x-p.x,c.z-p.z)<.45 && Math.abs(c.y-p.y)<.9){ victim=me; end=c } } }
+  laser(start, end, col); if (!e.bot) kick = .06;
+  if (victim && victim.team!==e.team && victim.inv<=0) damage(victim, e, dmg);
+}
+function damage(v, by, d){ v.hp -= d; if (by===me){ $("hit").style.opacity=1; setTimeout(()=>$("hit").style.opacity=0,90) }
+  if (v===me){ $("dmg").style.boxShadow="inset 0 0 120px 40px rgba(255,40,70,.55)"; setTimeout(()=>$("dmg").style.boxShadow="inset 0 0 120px 30px rgba(255,40,70,0)",160) }
+  if (v.bot) { v.see = by; v.seeT = 2 }
+  if (v.hp <= 0){ v.hp=0; v.dead=4; score[by.team]++; by.tags++; feed(by, v); if (v.mesh) v.mesh.visible=false; if (v===me){ $("msg").innerHTML="You got tagged by <span class='"+by.team+"'>"+by.name+"</span><br><small style='font-size:18px'>Back in 4 s</small>"; $("msg").style.display="block" }
+    if (score[by.team] >= 30) end() }
+  updHud() }
+function feed(a,b){ const d=document.createElement("div"); d.innerHTML="<span class='"+a.team+"'>"+a.name+"</span> ⚡ <span class='"+b.team+"'>"+b.name+"</span>"; $("feed").prepend(d); while($("feed").children.length>6) $("feed").lastChild.remove() }
+function end(){ over=true; running=false; document.exitPointerLock(); const w = score.blue>score.red?"Blue team wins! 🏆":score.red>score.blue?"Red team wins":"It's a tie";
+  showMenu(w, "Play again"); $("menu").querySelector(".sub").textContent = "Blue "+score.blue+" · Red "+score.red+" · Your tags: "+me.tags; $("hud").style.display="none" }
+// ---------- bots ----------
+function botThink(e, dt){
+  const enemies = ents.filter(o=>o.team!==e.team && !o.dead);
+  e.seeT -= dt;
+  if (e.seeT <= 0){ e.seeT = .25 + Math.random()*.15; e.see=null; let bd=1e9;
+    for (const o of enemies){ const d=Math.hypot(o.x-e.x,o.z-e.z)+Math.abs(o.feet-e.feet)*2; if (d<38 && d<bd && losClear(eye(e), eye(o))){ bd=d; e.see=o } } }
+  let tx=null, tz=null;
+  if (e.see && !e.see.dead){ const o=e.see; e.yaw = Math.atan2(-(o.x-e.x), -(o.z-e.z)); e.last=[o.x,o.z,o.feet];
+    e.strT-=dt; if(e.strT<=0){ e.strT=.6+Math.random()*1.2; e.strafe=-e.strafe }
+    const sx=Math.cos(e.yaw)*e.strafe, sz=-Math.sin(e.yaw)*e.strafe; move(e, sx*3.2*dt, sz*3.2*dt, dt);
+    if (Math.random() < (e.weap===0 ? .9 : .5)) fire(e, o); e.path=null; return }
+  // navigate
+  e.goalT -= dt;
+  if (!e.path || e.goalT <= 0 || e.pt >= e.path.length){ e.goalT = 2.5 + Math.random()*2; const here = cellOf(e.x,e.z,e.feet);
+    let goal; if (e.last && Math.random()<.55){ goal = cellOf(e.last[0],e.last[1],e.last[2]); e.last=null } else if (enemies.length && Math.random()<.35){ const o=enemies[Math.random()*enemies.length|0]; goal=cellOf(o.x,o.z,o.feet) } else { const lv = e.fav!=null ? e.fav : (e.fav = Math.random()*LV|0); for(let t=0;t<40;t++){ const g=lv*GW*GD + (Math.random()*GW*GD|0); if(cell[g]===0){goal=g;break} } if (Math.random()<.3) e.fav = Math.random()*LV|0 }
+    e.path = (here>=0 && goal>=0 && (cell[here]===0||cell[here]===4) && (cell[goal]===0)) ? path(here, goal) : null; e.pt = 0;
+    if (!e.path){ e.path=null; const a=Math.random()*6.28; move(e, Math.sin(a)*.3, Math.cos(a)*.3, dt); return } }
+  const [cx,cz] = cellCenter(e.path[e.pt]); const dx=cx-e.x, dz=cz-e.z, d=Math.hypot(dx,dz);
+  if (d < .35) { e.pt++; } else { const sp=4.2*dt; e.yaw=Math.atan2(-dx,-dz); const ox=e.x, oz=e.z; move(e, dx/d*Math.min(sp,d), dz/d*Math.min(sp,d), dt); if (Math.hypot(e.x-ox,e.z-oz)<sp*.2){ e.stuck=(e.stuck||0)+dt; if(e.stuck>1){ e.path=null; e.stuck=0 } } else e.stuck=0 }
+  if (!e.path || e.pt>=e.path.length) return; 
+}
+// ---------- loop ----------
+let last = performance.now();
+function updHud(){ if(!me) return; $("sb").textContent=score.blue; $("sr").textContent=score.red; $("hpn").textContent=me.hp; $("hpfill").style.width=(me.hp*10)+"%";
+  $("wname").textContent = me.weap===0 ? "⚡ Rapid fire" : "🎯 Pistol"; $("amn").textContent = me.reload>0 ? "Reloading" : me.weap===0 ? me.rap.toFixed(1)+" s" : me.pis+" / 15";
+  $("ams").textContent = me.reload>0 ? me.reload.toFixed(1)+" s" : "1 / 2 to switch · R reload"; const m=Math.max(0,Math.ceil(tLeft)); $("clock").textContent=(m/60|0)+":"+String(m%60).padStart(2,"0");
+  $("floor").textContent = "Floor " + (Math.min(LV-1, Math.floor((me.feet+.5)/H))+1) }
+function tick(now){
+  requestAnimationFrame(tick); const dt = Math.min(.05,(now-last)/1000); last = now; step(dt, now); renderer.render(scene,camera) }
+function step(dt, now){
+  if (running && !paused && !over){
+    tLeft -= dt; if (tLeft<=0) end();
+    for (const e of ents){
+      e.cool -= dt; e.inv -= dt;
+      if (e.reload>0){ e.reload -= dt; if (e.reload<=0){ e.reload=0; if(e.weap===0) e.rap=10; else e.pis=15 } }
+      if (e.dead>0){ e.dead -= dt; if (e.dead<=0){ spawn(e); if(e.mesh) e.mesh.visible=true; if(e===me) $("msg").style.display="none" } continue }
+      if (e.bot) { botThink(e, dt); if (e.weap===0 && e.firing!==true) {} }
+      else {
+        const f=(keys.KeyW?1:0)-(keys.KeyS?1:0), s=(keys.KeyD?1:0)-(keys.KeyA?1:0), sp=(keys.ShiftLeft||keys.ShiftRight?7:4.6)*dt;
+        const sy=Math.sin(me.yaw), cy=Math.cos(me.yaw); let mx=-sy*f+cy*s, mz=-cy*f-sy*s; const l=Math.hypot(mx,mz)||1;
+        move(me, mx/l*sp*Math.min(1,Math.abs(f)+Math.abs(s)), mz/l*sp*Math.min(1,Math.abs(f)+Math.abs(s)), dt);
+        if (keys.Space && me.onGround){ me.vy=7.2; me.onGround=false }
+        if (mouseDown && me.weap===0) fire(me);
+      }
+      if (e.weap===0 && e.cool>0 && e.cool>.09 && !e.dead) e.rap = Math.max(0, e.rap - .1);
+      if (e.weap===0 && e.rap<=0 && e.reload<=0) e.reload = 2;
+      if (e.feet < -20) spawn(e);
+    }
+    updHud();
+  }
+  kick = Math.max(0, kick - dt*.5); gunG.position.z = -.45 + kick; gunG.children[1].material.color.setHex(me && me.weap===1 ? 0xffd166 : 0x4cc9ff);
+  if (me){ camera.position.set(me.x, me.feet+1.6, me.z); camera.rotation.set(me.pitch, me.yaw, 0) } else { camera.position.set(30,18,50); camera.lookAt(30,0,20) }
+  for (const e of ents) if (e.mesh){ e.mesh.position.set(e.x,e.feet,e.z); e.mesh.rotation.y=e.yaw; const b=e.mesh.userData.bar; b.scale.x=Math.max(.001,e.hp/10); b.lookAt(camera.position); e.mesh.children[1].material.emissiveIntensity = e.inv>0 ? .3+Math.abs(Math.sin(now/80)) : 1.2 }
+  for (let i=lasers.length-1;i>=0;i--){ const l=lasers[i]; l.t-=dt; if(l.m.material) l.m.material.opacity=Math.max(0,l.t*10); if(l.t<=0){ scene.remove(l.m); l.m.geometry.dispose(); lasers.splice(i,1) } }
+}
+genLevel(); buildWorld(); requestAnimationFrame(tick);
+window.__lt = { step: (dt)=>step(dt, performance.now()), get st(){return {running,paused,over,tLeft}}, get ents(){return ents}, get score(){return score}, startGame, path, cell:()=>cell, nb, bfsAll, idx };
+</script>
+</body></html>

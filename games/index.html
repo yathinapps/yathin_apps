@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Center · Yathin Looops</title>
+<meta name="description" content="Free games in one place: Laser Tag, Looop Kart, Block Blaster, Snake, Dino Run, Finko and more. No sign-up, made by Yathin Pedamallu.">
+<link rel="icon" href="gamecenter_icon.png"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7fb;color:#1d1f2b}
+a{color:inherit}
+.top{display:flex;align-items:center;gap:12px;padding:14px 22px;max-width:1220px;margin:0 auto}
+.top a.back{background:#1d1f2b;color:#fff;text-decoration:none;padding:9px 15px;border-radius:999px;font-weight:700;font-size:14px}
+.top img{width:42px;height:42px}.top b{font-size:22px}
+main{max-width:1220px;margin:0 auto;padding:6px 22px 50px}
+.hero{position:relative;border-radius:24px;overflow:hidden;min-height:250px;background:radial-gradient(circle at 75% 40%,#7b2ff7,#1b1450 55%,#05060d);color:#fff;display:flex;align-items:flex-end;padding:28px}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75}
+.hero div{position:relative}.hero h1{margin:0;font-size:40px;text-shadow:0 2px 18px #000}.hero p{margin:6px 0 14px;font-size:17px;text-shadow:0 2px 10px #000}
+.hero a{display:inline-block;background:#fff;color:#1d1f2b;padding:12px 34px;border-radius:999px;font-weight:800;text-decoration:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 14px}.chips button{border:1px solid #d9dbe7;background:#fff;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:14px}
+.chips button.on{background:#1d1f2b;color:#fff;border-color:#1d1f2b}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px}
+.g{text-decoration:none;display:block}.g .t{aspect-ratio:1;border-radius:18px;overflow:hidden;position:relative;box-shadow:0 4px 14px rgba(20,20,60,.1);transition:transform .15s,box-shadow .15s}
+.g:hover .t{transform:translateY(-4px) scale(1.02);box-shadow:0 12px 26px rgba(20,20,60,.2)}
+.g img{width:100%;height:100%;object-fit:cover;display:block}
+.g .t img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}.em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:84px}
+.g h3{margin:10px 2px 0;font-size:19px;font-weight:600}.g small{margin:2px;color:#6b6f85;font-size:14px}
+.soon{margin:34px 0 0;padding:22px;border-radius:18px;background:linear-gradient(90deg,#fff3c4,#ffd6e7,#d6e8ff);text-align:center;font-size:18px;font-weight:700}
+footer{text-align:center;color:#6b6f85;font-size:14px;padding:20px}
+</style></head><body>
+<div class="top"><a class="back" href="../">← Yathin Looops</a><img src="gamecenter_icon.png" alt=""><b>Game Center</b></div>
+<main>
+<section class="hero"><img src="lasertag/thumb.jpg" alt="" onerror="this.remove()"><div><h1>Laser Tag</h1><p>You and 4 AI teammates vs 5 bots, on three floors full of walls.</p><a href="lasertag/">Play</a></div></section>
+<div class="chips" id="chips"></div>
+<div class="grid" id="grid"></div>
+<div class="soon">🎮 More games are coming soon. Check back for new ones!</div>
+</main>
+<footer>Game Center · Part of Yathin Looops · Created by Yathin Pedamallu · Free, no sign-up</footer>
+<script>
+var G=[
+ ["lasertag","Laser Tag","Action","🔫","#1b1450,#7b2ff7"],
+ ["kart","Looop Kart","Racing","🏎️","#ff8a00,#ff3d77"],
+ ["blockblaster","Block Blaster","Classic","🧱","#2b1a7a,#00c2ff"],
+ ["snake","Snake","Classic","🐍","#7ed957,#2e9e44"],
+ ["popcorn","Popcorn Party","Party","🍿","#ffb703,#e63946"],
+ ["../dinorun","Dino Run","Classic","🦖","#ffd166,#06d6a0","dinorun_icon.png"],
+ ["../finko","Finko","Pet","🤖","#4cc9ff,#c77dff","finko_icon.png"],
+ ["tictactoe","Tic Tac Toe","Puzzle","⭕","#f4a261,#e76f51"],
+ ["minesweeper","Minesweeper","Puzzle","💣","#80ed99,#38a3a5"],
+ ["solitaire","Solitaire","Card","🃏","#d62828,#f77f00"],
+ ["mazemuncher","Maze Muncher","Classic","👾","#03045e,#0077b6"],
+ ["colortiles","Color Tiles","Puzzle","🟪","#ffafcc,#a2d2ff"],
+ ["homerun","Home Run","Sports","⚾","#90e0ef,#52b788"],
+ ["2048","2048","Puzzle","🔢","#f9c74f,#f8961e"],
+ ["memory","Memory Match","Puzzle","🃏","#b8c0ff,#ffd6ff"]
+];
+var cats=["All"].concat(G.map(function(g){return g[2]}).filter(function(c,i,a){return a.indexOf(c)===i})),cur="All";
+function draw(){document.getElementById("chips").innerHTML=cats.map(function(c){return '<button class="'+(c===cur?"on":"")+'" data-c="'+c+'">'+c+'</button>'}).join("");
+ document.getElementById("grid").innerHTML=G.filter(function(g){return cur==="All"||g[2]===cur}).map(function(g){var img=g[5]?g[0]+"/"+g[5]:g[0]+"/thumb.jpg";
+  return '<a class="g" href="'+g[0]+'/"><div class="t" style="background:linear-gradient(135deg,'+g[4]+')"><span class="em">'+g[3]+'</span><img src="'+img+'" alt="'+g[1]+'" loading="lazy" onerror="this.remove()"></div><h3>'+g[1]+'</h3><small>'+g[2]+'</small></a>'}).join("");
+ document.querySelectorAll("[data-c]").forEach(function(b){b.onclick=function(){cur=b.dataset.c;draw()}})}
+draw();
+</script>
+<script async src="https://abacus.jasoncameron.dev/hit/praveenp-gamecenter/visits"></script>
+</body></html>

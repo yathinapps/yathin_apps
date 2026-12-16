@@ -7,7 +7,8 @@
   function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
   function toast(t, ms) { if (MK().toast) MK().toast(t, ms); else alert(t) }
-  function api(body) { return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "site", auth: sess() }, body)) }).then(function (r) { return r.json() }) }
+  function dev() { var d = L.getItem("mk-dev"); if (!/^[a-z0-9]{32}$/.test(d || "")) { d = Array.from(crypto.getRandomValues(new Uint8Array(32)), function (x) { return "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36] }).join(""); L.setItem("mk-dev", d) } return d }
+  function api(body) { return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "site", dev: dev() }, body)) }).then(function (r) { return r.json() }) }
   var STARTER = "", EMPTY = '<!doctype html><html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;color:#888;background:#fafafa;text-align:center"><div><div style="font-size:44px">🌐</div><h2 style="margin:8px 0 4px;color:#333">No site to view</h2><p style="margin:0">Describe a website above and press Write it, or type your code.</p></div></body></html>';
 
   var css = document.createElement("style");
@@ -15,10 +16,10 @@
     ".mkw-t{display:flex;gap:8px;align-items:center;padding:10px 14px;background:linear-gradient(90deg,#0ea5e9,#7c3aed,#db2777);color:#fff;flex-wrap:wrap}.mkw-t input{background:rgba(255,255,255,.18);border:0;color:#fff;font:600 16px/1 inherit;padding:8px 10px;border-radius:10px;min-width:120px;flex:1;max-width:280px}" +
     ".mkw-t button,.mkw-b{border:0;border-radius:999px;padding:9px 14px;font:600 14px/1 inherit;cursor:pointer;background:rgba(255,255,255,.2);color:#fff}.mkw-t .pub{background:#fff;color:#4c1d95}" +
     ".mkw-vis{display:inline-flex;background:rgba(0,0,0,.2);border-radius:999px;padding:3px}.mkw-vis button{background:none;padding:7px 11px}.mkw-vis button.on{background:#fff;color:#111}" +
-    ".mkw-m{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}.mkw-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid #ddd;background:#1e1e2e}" +
+    ".mkw-m{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);min-height:0}.mkw-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid #ddd;background:#1e1e2e}" +
     ".mkw-ai{display:flex;gap:6px;padding:8px;background:#151521}.mkw-ai input{flex:1;min-width:0;border:0;border-radius:10px;padding:9px 10px;font:14px inherit;background:#2a2a3d;color:#fff}.mkw-ai button{border:0;border-radius:10px;padding:0 12px;font:600 14px inherit;cursor:pointer;background:linear-gradient(90deg,#a855f7,#ec4899);color:#fff;white-space:nowrap}" +
     "#mkwc{flex:1;border:0;resize:none;padding:14px;font:13px/1.55 ui-monospace,Consolas,Menlo,monospace;background:#1e1e2e;color:#e5e7eb;outline:none;tab-size:2;white-space:pre}#mkws{color:#a1a1aa;font-size:12px;padding:6px 10px;background:#151521;min-height:16px}" +
-    ".mkw-r{position:relative;background:#fff}.mkw-r iframe{border:0;width:100%;height:100%;display:block}.mkw-tab{display:none}" +
+    ".mkw-r{position:relative;background:#fff;min-height:0;overflow:hidden}.mkw-r iframe{border:0;width:100%;height:100%;display:block}.mkw-tab{display:none}" +
     "@media(max-width:800px){.mkw-m{grid-template-columns:1fr}.mkw-m.pv .mkw-l{display:none}.mkw-m:not(.pv) .mkw-r{display:none}.mkw-tab{display:inline-block}}" +
     "#mkwd{position:fixed;inset:0;z-index:160;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}.mkwd{background:#fff;color:#111;border-radius:22px;padding:22px;max-width:420px;width:100%;font-family:Geist,Inter,system-ui,sans-serif}.mkwd h3{margin:0 0 8px}.mkwd p{color:#555;margin:0 0 12px;font-size:14px}" +
     ".mkwd .lnk{display:flex;gap:6px}.mkwd .lnk input{flex:1;min-width:0;border:1px solid #ddd;border-radius:10px;padding:9px}.mkwd button,.mkwd a.b{border:0;border-radius:999px;padding:9px 14px;font:600 14px/1 inherit;cursor:pointer;background:#111;color:#fff;text-decoration:none;display:inline-block}" +
@@ -52,6 +53,7 @@
     W.id = dr && dr.id || ""; W.vis = dr && dr.vis || "public"; $("mkwn").value = dr && dr.name || "My website"; $("mkwc").value = dr && dr.code && !/Hello, world!<\/h1>\s*\n\s*<p>This is my first website, made with Maker 2\.0/.test(dr.code) ? dr.code : STARTER;
     visDraw(); preview(); $("mkw").classList.add("on"); document.documentElement.style.overflow = "hidden"; draftSave();
   }
+  function cleanCode(t) { t = String(t || "").replace(/^\s*```(?:html)?\s*/i, "").replace(/```[\s\S]*$/, "").trim(); var i = t.search(/<!doctype|<html/i); return i > 0 ? t.slice(i) : t }
   async function aiWrite() {
     var q = $("mkwq").value.trim(); if (!q) return $("mkwq").focus(); if (!MK().gem) return toast("AI isn't ready yet. Try again.");
     var cur = $("mkwc").value, edit = cur && cur !== STARTER && /edit|change|add|make it|remove|fix|more|finish|complete/i.test(q);
@@ -70,7 +72,15 @@
         t = c && c.parts ? c.parts.map(function (x) { return x.text || "" }).join("") : "";
         if (!t) { clearInterval(tick); throw new Error((j.error && j.error.message) || (e1.message === "timeout" ? "The AI took too long. Try a shorter description." : "The AI is busy. Try again in a minute.")) }
       }
-      clearInterval(tick); t = String(t || "").replace(/^[\s\S]*?```(?:html)?\s*/i, function (m) { return /```/.test(m) ? "" : m }).replace(/```[\s\S]*$/, "").trim();
+      clearInterval(tick);
+      t = cleanCode(t);
+      for (var k = 0; k < 3 && t && !/<\/html>\s*$/i.test(t); k++) {   /* the AI ran out of room: ask it to keep going */
+        $("mkws").textContent = "✨ Still writing… part " + (k + 2);
+        var more = ""; try { more = await Promise.race([MK().gem("You were writing a single-file website and got cut off. Here is the END of what you wrote so far:\n\n" + t.slice(-2500) + "\n\nContinue EXACTLY from the very next character (do not repeat anything, no explanation, no code fences) and finish the whole file, ending with </html>.", false, 8000), late(100000)]) } catch (e) { break }
+        more = String(more || "").replace(/^\s*```(?:html)?\s*/i, "").replace(/```\s*$/, ""); if (!more.trim()) break;
+        var tail = t.slice(-300), ov = 0; for (var n = Math.min(300, more.length); n > 20; n--) if (tail.endsWith(more.slice(0, n))) { ov = n; break }
+        t += more.slice(ov);
+      } t = String(t || "").replace(/^[\s\S]*?```(?:html)?\s*/i, function (m) { return /```/.test(m) ? "" : m }).replace(/```[\s\S]*$/, "").trim();
       var i = t.search(/<!doctype|<html/i); if (i > 0) t = t.slice(i); if (!/<\w/.test(t)) throw new Error("The AI didn't send code. Try again.");
       $("mkwc").value = t; preview(); draftSave(); $("mkws").textContent = (/<\/html>\s*$/i.test(t) ? "Done! " : "Done, but it may be cut off at the end. Ask \"finish the website\" to complete it. ") + "Edit the code or ask for changes (e.g. \"make it dark blue\")."; $("mkwq").value = "";
     } catch (e) { $("mkws").textContent = "⚠️ " + (e.message || "The AI is busy. Try again.") }
@@ -81,15 +91,14 @@
   }
   function dialog(h) { var o = $("mkwd"); if (o) o.remove(); o = document.createElement("div"); o.id = "mkwd"; o.innerHTML = '<div class="mkwd" role="dialog" aria-modal="true">' + h + '</div>'; document.body.appendChild(o); o.onclick = function (e) { if (e.target === o || e.target.hasAttribute("data-x")) o.remove() }; return o }
   async function publish(html, name, kind, vis) {
-    if (!sess()) return needSignin();
     vis = vis || W.vis; name = (name || "My website").trim() || "My website";
     var o = dialog('<h3>Publishing…</h3><p>Putting "' + esc(name) + '" on Maker 2.0.</p>');
     try {
       var j = await api({ op: "publish", id: kind === "code" ? W.id : (W.did || ""), html: html, name: name, vis: vis, kind: kind });
-      if (!j.ok) throw new Error(j.error === "too_big" ? "This website is too big (2.5 MB max). Use fewer or smaller pictures." : j.error === "limit" ? "You have 25 websites already. Delete one first." : j.error === "signin" ? "Please sign in with Google again." : "Couldn't publish. Try again.");
+      if (!j.ok) throw new Error(j.error === "too_big" ? "This website is too big (2.5 MB max). Use fewer or smaller pictures." : j.error === "limit" ? "You have 25 websites already. Delete one first." : j.error === "limit_day" ? "That's a lot of new websites today. Try again tomorrow." : "Couldn't publish. Try again.");
       if (kind === "code") { W.id = j.id; draftSave() } else W.did = j.id;
       var url = SITE + j.id;
-      o.querySelector(".mkwd").innerHTML = '<h3>🎉 Your website is live!</h3><p>' + (j.vis === "private" ? "🔒 Private: only you can open it when you're signed in." : "🌍 Public: anyone with the link can see it.") + '</p><div class="lnk"><input readonly value="' + esc(url) + '"><button type="button" id="mkwcp">Copy</button></div><p style="margin-top:12px"><a class="b" href="' + esc(url) + '" target="_blank" rel="noopener">Open website</a> <button type="button" data-x style="background:#eee;color:#111">Done</button></p>';
+      o.querySelector(".mkwd").innerHTML = '<h3>🎉 Your website is live!</h3><p>' + (j.vis === "private" ? "🔒 Private: only you can open it, on this device." : "🌍 Public: anyone with the link can see it.") + '</p><div class="lnk"><input readonly value="' + esc(url) + '"><button type="button" id="mkwcp">Copy</button></div><p style="margin-top:12px"><a class="b" href="' + esc(url) + '" target="_blank" rel="noopener">Open website</a> <button type="button" data-x style="background:#eee;color:#111">Done</button></p>';
       $("mkwcp").onclick = function () { var i = o.querySelector("input"); i.select(); try { navigator.clipboard.writeText(i.value) } catch (e) { document.execCommand("copy") } this.textContent = "Copied!" };
       list();
     } catch (e) { o.querySelector(".mkwd").innerHTML = '<h3>Couldn\'t publish</h3><p>' + esc(e.message) + '</p><button type="button" data-x>OK</button>' }
@@ -109,7 +118,6 @@
   /* My websites list on the home page */
   async function list() {
     var box = $("wlist"); if (!box) return;
-    if (!sess()) { box.innerHTML = '<p class="muted" style="grid-column:1/-1">Sign in with Google in Yathin AI to publish and see your websites.</p>'; return }
     var j; try { j = await api({ op: "list" }) } catch (e) { j = {} }
     var s = j.sites || []; if (!s.length) { box.innerHTML = '<p class="muted" style="grid-column:1/-1">No websites yet. Code one or publish a design.</p>'; return }
     box.innerHTML = s.map(function (x) { return '<div class="wcard"><b>' + esc(x.name) + '</b><small>' + (x.vis === "private" ? "🔒 Private" : "🌍 Public") + " · " + (x.kind === "design" ? "From a design" : "Code") + " · " + new Date(x.at).toLocaleDateString() + '</small><div class="ac"><a href="' + esc(SITE + x.id) + '" target="_blank" rel="noopener">Open</a>' + (x.kind !== "design" ? '<button type="button" data-e="' + x.id + '">Edit</button>' : '') + '<button type="button" data-v="' + x.id + '" data-to="' + (x.vis === "private" ? "public" : "private") + '">' + (x.vis === "private" ? "Make public" : "Make private") + '</button><button type="button" data-c="' + x.id + '">Copy link</button><button type="button" data-d="' + x.id + '">Delete</button></div></div>' }).join("");

@@ -5,6 +5,7 @@
   function withSdk(h) { h = String(h || ""); var tag = '<script src="' + SDK + '"><\/script>'; var m = /<head[^>]*>/i.exec(h); return m ? h.slice(0, m.index + m[0].length) + tag + h.slice(m.index + m[0].length) : tag + h }
   var SITE = location.href.replace(/[#?].*$/, "").replace(/[^\/]*$/, "") + "site/?id=";
   function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
+  function link(id, vis, key) { return SITE + id + (vis === "private" && key ? "&k=" + key : "") }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
   function toast(t, ms) { if (MK().toast) MK().toast(t, ms); else alert(t) }
   function dev() { var d = L.getItem("mk-dev"); if (!/^[a-z0-9]{32}$/.test(d || "")) { d = Array.from(crypto.getRandomValues(new Uint8Array(32)), function (x) { return "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36] }).join(""); L.setItem("mk-dev", d) } return d }
@@ -31,7 +32,7 @@
   function mount() {
     if ($("mkw")) return; var d = document.createElement("div"); d.id = "mkw";
     d.innerHTML = '<div class="mkw-t"><button type="button" id="mkwx">← Back</button><input id="mkwn" aria-label="Website name" value="My website"><button type="button" class="mkw-tab" id="mkwtab">👁 Preview</button><span style="flex:1"></span>' +
-      '<span class="mkw-vis" role="group" aria-label="Who can see it"><button type="button" data-v="public">🌍 Public</button><button type="button" data-v="private">🔒 Private</button></span><button type="button" class="pub" id="mkwp">🚀 Publish</button></div>' +
+      '<span class="mkw-vis" role="group" aria-label="Who can see it"><button type="button" data-v="public">🌍 Public</button><button type="button" data-v="private">🔒 Private</button></span><button type="button" id="mkwdel" title="Delete this website" style="display:none">🗑 Delete</button><button type="button" class="pub" id="mkwp">🚀 Publish</button></div>' +
       '<div class="mkw-m" id="mkwm"><div class="mkw-l"><div class="mkw-ai"><input id="mkwq" placeholder="✨ Describe a website and AI codes it, e.g. a page for my lemonade stand"><button type="button" id="mkwg">Write it</button></div>' +
       '<textarea id="mkwc" spellcheck="false" placeholder="Your website code (HTML, CSS, JavaScript) shows up here." aria-label="HTML, CSS and JavaScript code"></textarea><div id="mkws">HTML, CSS and JavaScript. The preview updates as you type.</div></div>' +
       '<div class="mkw-r"><iframe id="mkwf" title="Preview" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"></iframe></div></div>';
@@ -43,9 +44,11 @@
     $("mkwn").oninput = draftSave;
     d.querySelectorAll(".mkw-vis button").forEach(function (b) { b.onclick = function () { W.vis = b.dataset.v; visDraw(); draftSave() } });
     $("mkwp").onclick = function () { if (!$("mkwc").value.trim()) return toast("There's no website yet. Write it or type some code first."); publish($("mkwc").value, $("mkwn").value, "code") };
+    $("mkwdel").onclick = async function () { if (!W.id || !confirm("Delete this website? Its link will stop working for everyone.")) return; var r = await api({ op: "delete", id: W.id }); if (r.ok) { W.id = ""; draftSave(); delDraw(); toast("Website deleted. Your code is still here if you want to publish again.") } else toast("Couldn't delete it.") };
     $("mkwg").onclick = aiWrite; $("mkwq").onkeydown = function (e) { if (e.key === "Enter") aiWrite() };
   }
-  function visDraw() { document.querySelectorAll("#mkw .mkw-vis button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === W.vis) }) }
+  function delDraw() { var b = $("mkwdel"); if (b) b.style.display = W.id ? "" : "none" }
+  function visDraw() { delDraw(); document.querySelectorAll("#mkw .mkw-vis button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === W.vis) }) }
   function preview() { var c = $("mkwc").value; $("mkwf").srcdoc = c.trim() ? withSdk(c) : EMPTY }
   function openCode(o) {
     mount(); o = o || {}; var dr = null; try { dr = JSON.parse(L.getItem("mk-web-draft") || "null") } catch (e) { }
@@ -96,9 +99,9 @@
     try {
       var j = await api({ op: "publish", id: kind === "code" ? W.id : (W.did || ""), html: html, name: name, vis: vis, kind: kind });
       if (!j.ok) throw new Error(j.error === "too_big" ? "This website is too big (2.5 MB max). Use fewer or smaller pictures." : j.error === "limit" ? "You have 25 websites already. Delete one first." : j.error === "limit_day" ? "That's a lot of new websites today. Try again tomorrow." : "Couldn't publish. Try again.");
-      if (kind === "code") { W.id = j.id; draftSave() } else W.did = j.id;
-      var url = SITE + j.id;
-      o.querySelector(".mkwd").innerHTML = '<h3>🎉 Your website is live!</h3><p>' + (j.vis === "private" ? "🔒 Private: only you can open it, on this device." : "🌍 Public: anyone with the link can see it.") + '</p><div class="lnk"><input readonly value="' + esc(url) + '"><button type="button" id="mkwcp">Copy</button></div><p style="margin-top:12px"><a class="b" href="' + esc(url) + '" target="_blank" rel="noopener">Open website</a> <button type="button" data-x style="background:#eee;color:#111">Done</button></p>';
+      if (kind === "code") { W.id = j.id; draftSave(); delDraw() } else W.did = j.id;
+      var url = link(j.id, j.vis, j.key);
+      o.querySelector(".mkwd").innerHTML = '<h3>🎉 Your website is live!</h3><p>' + (j.vis === "private" ? "🔒 Private: only you and friends you send this link to can see it. Search engines and strangers can't." : "🌍 Public: anyone with the link can see it.") + '</p><div class="lnk"><input readonly value="' + esc(url) + '"><button type="button" id="mkwcp">Copy</button></div><p style="margin-top:12px"><a class="b" href="' + esc(url) + '" target="_blank" rel="noopener">Open website</a> <button type="button" data-x style="background:#eee;color:#111">Done</button></p>';
       $("mkwcp").onclick = function () { var i = o.querySelector("input"); i.select(); try { navigator.clipboard.writeText(i.value) } catch (e) { document.execCommand("copy") } this.textContent = "Copied!" };
       list();
     } catch (e) { o.querySelector(".mkwd").innerHTML = '<h3>Couldn\'t publish</h3><p>' + esc(e.message) + '</p><button type="button" data-x>OK</button>' }
@@ -120,10 +123,10 @@
     var box = $("wlist"); if (!box) return;
     var j; try { j = await api({ op: "list" }) } catch (e) { j = {} }
     var s = j.sites || []; if (!s.length) { box.innerHTML = '<p class="muted" style="grid-column:1/-1">No websites yet. Code one or publish a design.</p>'; return }
-    box.innerHTML = s.map(function (x) { return '<div class="wcard"><b>' + esc(x.name) + '</b><small>' + (x.vis === "private" ? "🔒 Private" : "🌍 Public") + " · " + (x.kind === "design" ? "From a design" : "Code") + " · " + new Date(x.at).toLocaleDateString() + '</small><div class="ac"><a href="' + esc(SITE + x.id) + '" target="_blank" rel="noopener">Open</a>' + (x.kind !== "design" ? '<button type="button" data-e="' + x.id + '">Edit</button>' : '') + '<button type="button" data-v="' + x.id + '" data-to="' + (x.vis === "private" ? "public" : "private") + '">' + (x.vis === "private" ? "Make public" : "Make private") + '</button><button type="button" data-c="' + x.id + '">Copy link</button><button type="button" data-d="' + x.id + '">Delete</button></div></div>' }).join("");
+    box.innerHTML = s.map(function (x) { return '<div class="wcard"><b>' + esc(x.name) + '</b><small>' + (x.vis === "private" ? "🔒 Private" : "🌍 Public") + " · " + (x.kind === "design" ? "From a design" : "Code") + " · " + new Date(x.at).toLocaleDateString() + '</small><div class="ac"><a href="' + esc(link(x.id, x.vis, x.key)) + '" target="_blank" rel="noopener">Open</a>' + (x.kind !== "design" ? '<button type="button" data-e="' + x.id + '">Edit</button>' : '') + '<button type="button" data-v="' + x.id + '" data-to="' + (x.vis === "private" ? "public" : "private") + '">' + (x.vis === "private" ? "Make public" : "Make private") + '</button><button type="button" data-c="' + esc(link(x.id, x.vis, x.key)) + '">' + (x.vis === "private" ? "Copy friends link" : "Copy link") + '</button><button type="button" data-d="' + x.id + '">Delete</button></div></div>' }).join("");
     box.querySelectorAll("[data-e]").forEach(function (b) { b.onclick = async function () { b.textContent = "Opening…"; var r = await api({ op: "view", id: b.dataset.e }); if (r.ok) openCode({ id: b.dataset.e, name: r.name, vis: r.vis, code: r.html }); else toast("Couldn't open it.") } });
     box.querySelectorAll("[data-v]").forEach(function (b) { b.onclick = async function () { await api({ op: "vis", id: b.dataset.v, vis: b.dataset.to }); list() } });
-    box.querySelectorAll("[data-c]").forEach(function (b) { b.onclick = function () { try { navigator.clipboard.writeText(SITE + b.dataset.c) } catch (e) { } b.textContent = "Copied!" } });
+    box.querySelectorAll("[data-c]").forEach(function (b) { b.onclick = function () { try { navigator.clipboard.writeText(b.dataset.c) } catch (e) { } b.textContent = "Copied!" } });
     box.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = async function () { if (!confirm("Delete this website? Its link will stop working.")) return; await api({ op: "delete", id: b.dataset.d }); list() } });
   }
   function init() {

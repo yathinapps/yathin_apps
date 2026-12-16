@@ -51,13 +51,13 @@ window.MK_MORE = function (SIZES) {
         el.push({ t: "emoji", x: .34, y: .22, s: .3, text: em });
         T(.05, .73, .9, fit(ti, .9, M * .1), ti, F[0], P[3] === "#ffffff" && /^#f|^#e/.test(P[0]) ? P[5] : P[3], { align: "center", weight: F[2] });
         T(.05, .87, .9, M * .04, sub, "Montserrat", P[5], { align: "center", weight: 800 });
-        out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el }); return;
+        out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el, plus: i % 4 === 3 }); return;
       }
       if (si === 8) { // wallpaper: decor + short words low, clock space at top
         el.push({ t: "circle", x: .55, y: .12, r: .5, fill: P[4], op: .35 }, { t: "circle", x: -.25, y: .55, r: .45, fill: P[6], op: .25 }, { t: "circle", x: .6, y: .78, r: .2, fill: P[4], op: .3 });
         el.push({ t: "emoji", x: .36, y: .46, s: .28, text: em });
         T(.08, .62, .84, fit(ti, .84, W * .13), ti, F[0], P[3], { align: "center", weight: F[2], fx: fx || "lift" });
-        out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el }); return;
+        out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el, plus: i % 4 === 3 }); return;
       }
       if (si === 2) { // thumbnail
         var left = i % 2 === 0;
@@ -66,7 +66,7 @@ window.MK_MORE = function (SIZES) {
         T(tx, .1, .48, fit(k, .48, H * .16), k, "Anton", P[3], { fx: "outline" });
         T(tx, .5, .48, fit(ti, .48, H * .16), ti, "Anton", P[4] === "#111827" ? "#111827" : "#facc15", { fx: i % 3 ? "outline" : "splice" });
         el.push({ t: "emoji", x: left ? .42 : .86, y: .62, s: .26, text: em });
-        out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el }); return;
+        out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el, plus: i % 4 === 3 }); return;
       }
       var wide = ar > 1.3, tall = ar < .8, pad = .07, tw = 1 - pad * 2;
       var tk = tall ? 1.35 : 1, big = M * (wide ? .13 : .12) * tk, mid = M * .05 * tk, sm = M * .04 * tk;
@@ -97,7 +97,7 @@ window.MK_MORE = function (SIZES) {
         el.push({ t: "rect", x: dx, y: yD, w: dw, h: (sm * 2.1) / H, fill: lay === 3 ? P[4] : P[6] === "#ffffff" ? "#ffffff" : P[4], r: .02 });
         T(dx, yD + (sm * .5) / H, dw, sm, det, "Poppins", lay === 3 || P[6] !== "#ffffff" ? "#ffffff" : P[0] === "#ffffff" ? P[4] : (/^#f|^#e/.test(P[0]) ? P[5] : "#111827"), { weight: 700, align: "center" });
       }
-      out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el });
+      out.push({ n: n, s: si, bg: [P[0], P[1], P[2]], el: el, plus: i % 4 === 3 });
     });
   });
   return out;

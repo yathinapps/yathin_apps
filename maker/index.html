@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script src="../yai-brain.js?v=7"></script>
+<script src="../yai-brain.js?v=8"></script>
 <script>/* Gemini thinking-level fallback */(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"";if(!/generativelanguage\.googleapis\.com/.test(url)||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return F(u,o);let r=await F(u,o);if(r.status!==400)return r;let t="";try{t=await r.clone().text()}catch(e){}if(!/thinking/i.test(t))return r;let b;try{b=JSON.parse(o.body)}catch(e){return r}const g=b.generationConfig||{};for(const lv of["low",null]){if(lv)g.thinkingConfig={thinkingLevel:lv};else delete g.thinkingConfig;const r2=await F(u,Object.assign({},o,{body:JSON.stringify(b)}));if(r2.status!==400)return r2;let t2="";try{t2=await r2.clone().text()}catch(e){}if(!/thinking/i.test(t2))return r2;r=r2}return r}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,6 +36,7 @@ h2{margin:0 0 14px;font-size:22px}
 .size b{display:block;font-size:14px}.size small{color:var(--mut);font-size:12px}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
 .tchips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 14px}.tchips button{border:1px solid rgba(0,0,0,.12);background:transparent;color:inherit;border-radius:999px;padding:6px 12px;font:600 13px/1 inherit;cursor:pointer}.tchips button.on{background:#111;color:#fff;border-color:#111}
+.pg.ico{grid-template-columns:repeat(4,1fr)}.pg.ico button img{width:62%;height:auto;display:block;margin:auto;pointer-events:none}.pbadge{font-style:normal;font-size:11px;font-weight:700;background:linear-gradient(90deg,#a855f7,#ec4899);color:#fff;padding:2px 7px;border-radius:999px;margin-left:4px;white-space:nowrap}.tplus{position:relative}.pb2{position:absolute;top:4px;right:4px;margin:0;padding:2px 5px;z-index:1}
 .tcard{border:0;padding:0;background:none;cursor:pointer;text-align:left}
 .tcard img{width:100%;aspect-ratio:1;object-fit:contain;background:#f0f0f3;border-radius:16px;display:block;transition:transform .15s}
 .tcard:hover img{transform:scale(1.03)}.tcard b{display:block;font-size:13px;margin-top:6px}.tcard small{color:var(--mut);font-size:12px}
@@ -150,8 +151,8 @@ textarea.inp{min-height:80px;resize:vertical}
 <input type="file" id="file" accept="image/*" multiple hidden>
 <div class="toast" id="toast"></div>
 <script src="../ya-key.js"></script>
-<script src="templates-more.js?v=1"></script>
-<script src="maker.js?v=2"></script>
+<script src="templates-more.js?v=2"></script>
+<script src="maker.js?v=3"></script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-maker/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("mk_seen")){localStorage.setItem("mk_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
 </body>
 </html>

@@ -253,6 +253,8 @@
       buildSpec(t, W, H, sc).then(function () { sc.renderAll(); var u = ""; try { u = sc.toDataURL({ format: "jpeg", quality: .8 }) } catch (e) { } sc.dispose(); ok(u) });
     });
   }
+  function isPlus() { try { return !!(window.yaiBrain && window.yaiBrain.plus && window.yaiBrain.plus()) } catch (e) { return false } }
+  function plusOK(t) { if (!t || !t.plus || isPlus()) return true; if (confirm("✨ This template is for Yathin AI+ members.\n\nGet AI+ to unlock all AI+ templates?")) { if (window.yaiBrain && window.yaiBrain.goPlus) window.yaiBrain.goPlus() } return false }
   var TH = [], TQ = [], TB = false, TF = -1;
   function thumbQ(i) { if (TH[i] || TQ.indexOf(i) >= 0) return; TQ.push(i); if (!TB) thumbRun() }
   async function thumbRun() { TB = true; try { await document.fonts.ready } catch (e) { } while (TQ.length) { var i = TQ.shift(); if (!TH[i]) TH[i] = await tplThumb(TPL[i]); document.querySelectorAll('img[data-ti="' + i + '"]').forEach(function (im) { im.src = TH[i] }) } TB = false }
@@ -263,8 +265,8 @@
     var cnt = SIZES.map(function (s, k) { return TPL.filter(function (t) { return t.s === k }).length });
     $("tchips").innerHTML = '<button type="button" data-f="-1" class="' + (TF < 0 ? "on" : "") + '">All (' + TPL.length + ')</button>' + SIZES.map(function (s, k) { return cnt[k] ? '<button type="button" data-f="' + k + '" class="' + (TF === k ? "on" : "") + '">' + esc(s[0]) + ' (' + cnt[k] + ')</button>' : "" }).join("");
     $("tchips").querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { TF = +b.dataset.f; tplRender() } });
-    $("tgrid").innerHTML = TPL.map(function (t, i) { return TF >= 0 && t.s !== TF ? "" : '<button class="tcard" data-t="' + i + '" type="button"><img data-ti="' + i + '" alt="" loading="lazy"><b>' + esc(t.n) + '</b><small>' + SIZES[t.s][0] + '</small></button>' }).join("");
-    $("tgrid").querySelectorAll("[data-t]").forEach(function (b) { b.onclick = function () { var t = TPL[+b.dataset.t], s = SIZES[t.s]; newDesign(t.n, s[1], s[2], t) } });
+    $("tgrid").innerHTML = TPL.map(function (t, i) { return TF >= 0 && t.s !== TF ? "" : '<button class="tcard' + (t.plus ? ' tplus' : '') + '" data-t="' + i + '" type="button"><img data-ti="' + i + '" alt="" loading="lazy"><b>' + esc(t.n) + (t.plus ? ' <i class="pbadge">✨ AI+</i>' : '') + '</b><small>' + SIZES[t.s][0] + '</small></button>' }).join("");
+    $("tgrid").querySelectorAll("[data-t]").forEach(function (b) { b.onclick = function () { var t = TPL[+b.dataset.t], s = SIZES[t.s]; if (!plusOK(t)) return; newDesign(t.n, s[1], s[2], t) } });
     lazy($("tgrid"));
   }
 
@@ -290,6 +292,50 @@
     ["─", function () { return new fabric.Rect({ width: M() * .5, height: Math.max(3, M() * .008), fill: "#111111", nm: "Line" }) }],
     ["➜", function () { return new fabric.Path("M0 40 L120 40 L120 10 L180 60 L120 110 L120 80 L0 80 Z", { fill: "#111827", scaleX: M() * .0018, scaleY: M() * .0018, nm: "Arrow" }) }],
     ["◐", function () { return new fabric.Circle({ radius: M() * .18, nm: "Gradient blob", fill: new fabric.Gradient({ type: "linear", gradientUnits: "percentage", coords: { x1: 0, y1: 0, x2: 1, y2: 1 }, colorStops: [{ offset: 0, color: "#06b6d4" }, { offset: 1, color: "#ec4899" }] }) }) }]];
+  function PT(path, fill, nm) { var o = new fabric.Path(path, { fill: fill, nm: nm }); var k = M() * .32 / Math.max(o.width, o.height); o.set({ scaleX: k, scaleY: k }); return o }
+  [["◯", function () { return new fabric.Circle({ radius: M() * .16, fill: "rgba(0,0,0,0)", stroke: "#111827", strokeWidth: M() * .012, nm: "Ring" }) }, "Ring"],
+   ["▯", function () { return new fabric.Rect({ width: M() * .4, height: M() * .28, fill: "rgba(0,0,0,0)", stroke: "#111827", strokeWidth: M() * .01, rx: M() * .02, ry: M() * .02, nm: "Outline box" }) }, "Outline box"],
+   ["⬭", function () { return new fabric.Rect({ width: M() * .44, height: M() * .14, rx: M() * .07, ry: M() * .07, fill: "#facc15", nm: "Pill" }) }, "Pill"],
+   ["◆", function () { return poly(4, M() * .16, "#ef4444") }, "Diamond"], ["⯃", function () { return poly(8, M() * .16, "#dc2626") }, "Octagon"],
+   ["◗", function () { return PT("M0 50 A50 50 0 0 1 100 50 Z", "#f59e0b", "Half circle") }, "Half circle"],
+   ["◣", function () { return PT("M0 0 L100 100 L0 100 Z", "#10b981", "Right triangle") }, "Right triangle"],
+   ["▰", function () { return PT("M25 0 L100 0 L75 100 L0 100 Z", "#6366f1", "Parallelogram") }, "Parallelogram"],
+   ["💬", function () { return PT("M10 0 H90 Q100 0 100 10 V60 Q100 70 90 70 H40 L20 92 L25 70 H10 Q0 70 0 60 V10 Q0 0 10 0 Z", "#ffffff", "Speech bubble").set({ stroke: "#111827", strokeWidth: 3 }) }, "Speech bubble"],
+   ["☁", function () { return PT("M25 80 Q0 80 0 60 Q0 40 22 40 Q25 15 50 15 Q72 15 78 38 Q100 38 100 60 Q100 80 78 80 Z", "#93c5fd", "Cloud") }, "Cloud"],
+   ["✹", function () { return star(12, M() * .17, M() * .13, "#fb923c") }, "Burst"],
+   ["✚", function () { return PT("M35 0 H65 V35 H100 V65 H65 V100 H35 V65 H0 V35 H35 Z", "#ef4444", "Cross") }, "Cross"],
+   ["〰", function () { return PT("M0 50 Q25 20 50 50 T100 50 V100 H0 Z", "#38bdf8", "Wave") }, "Wave"],
+   ["⌓", function () { return PT("M0 100 V50 A50 50 0 0 1 100 50 V100 Z", "#a78bfa", "Arch") }, "Arch"],
+   ["🫧", function () { return PT("M60 4 C84 8 100 30 94 56 C88 84 62 100 36 92 C10 84 -2 58 6 34 C14 10 36 0 60 4 Z", "#f472b6", "Blob") }, "Blob"],
+   ["🏷", function () { return PT("M0 0 H75 L100 50 L75 100 H0 Z", "#22c55e", "Tag") }, "Tag"],
+   ["🎗", function () { return PT("M0 0 H100 L85 50 L100 100 H0 L15 50 Z", "#e11d48", "Ribbon") }, "Ribbon"],
+   ["⬡", function () { return poly(6, M() * .16, "#0ea5e9").set({ fill: "rgba(0,0,0,0)", stroke: "#0ea5e9", strokeWidth: M() * .012 }) }, "Hexagon outline"]
+  ].forEach(function (x) { SHAPES.push(x) });
+  var LINES = [["━", function () { return new fabric.Line([0, 0, M() * .5, 0], { stroke: "#111827", strokeWidth: Math.max(4, M() * .01), nm: "Line" }) }],
+    ["╍", function () { return new fabric.Line([0, 0, M() * .5, 0], { stroke: "#111827", strokeWidth: Math.max(4, M() * .01), strokeDashArray: [M() * .03, M() * .02], nm: "Dashed line" }) }],
+    ["┈", function () { return new fabric.Line([0, 0, M() * .5, 0], { stroke: "#111827", strokeWidth: Math.max(6, M() * .014), strokeLineCap: "round", strokeDashArray: [1, M() * .03], nm: "Dotted line" }) }],
+    ["▬", function () { return new fabric.Rect({ width: M() * .5, height: M() * .03, rx: M() * .015, ry: M() * .015, fill: "#8b5cf6", nm: "Thick line" }) }]];
+  var ICO = "https://api.iconify.design/";
+  var ARROWS = "arrow-right arrow-left arrow-up arrow-down arrow-bend-up-right arrow-u-up-left arrows-left-right arrow-arc-right arrow-circle-right caret-double-right arrow-fat-right arrow-elbow-right".split(" ");
+  var STK = "rocket star sparkles fire rainbow sun-with-face crescent-moon cloud-with-lightning-and-rain snowflake balloon party-popper confetti-ball wrapped-gift birthday-cake crown trophy gem-stone light-bulb books graduation-cap artist-palette musical-notes video-game camera-with-flash laptop robot unicorn dog-face cat-face panda butterfly tropical-fish t-rex sunflower cherry-blossom four-leaf-clover evergreen-tree cactus potted-plant herb fallen-leaf mushroom pizza hamburger doughnut strawberry hot-beverage soccer-ball basketball red-heart sparkling-heart thumbs-up clapping-hands megaphone bell alarm-clock calendar money-bag shopping-bags house globe-showing-americas airplane automobile ringed-planet microscope test-tube dna magic-wand ghost jack-o-lantern christmas-tree check-mark-button cross-mark warning collision dizzy hundred-points speech-balloon thought-balloon".split(" ");
+  var ICONS = "heart star check-circle x-circle map-pin phone envelope-simple instagram-logo youtube-logo tiktok-logo facebook-logo globe calendar-blank clock shopping-cart tag gift lightning sun moon cloud leaf flower music-note camera play-circle microphone graduation-cap book-open lightbulb rocket trophy crown smiley thumbs-up chat-circle bell house car airplane coffee pizza paw-print game-controller code paint-brush medal fire sparkle quotes".split(" ");
+  function addSvg(id) {
+    var u = ICO + id.replace(":", "/") + ".svg" + (/^ph:/.test(id) ? "?color=%23111827" : "");
+    fabric.loadSVGFromURL(u, function (objs, opts) {
+      if (!objs || !objs.length) return toast("Couldn't load that one. Try another.", 2500);
+      var g = fabric.util.groupSVGElements(objs, opts), k = M() * .26 / Math.max(g.width || 1, g.height || 1);
+      g.set({ scaleX: k, scaleY: k, nm: id.split(":")[1].replace(/-(fill|bold)$/, "").replace(/-/g, " ") }); put(g); changed();
+    }, null, { crossOrigin: "anonymous" });
+  }
+  function elSearch() {
+    var q = ($("elq").value || "").trim(), R = $("elr"); if (!q) { R.innerHTML = ""; return }
+    R.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Searching…</p>';
+    fetch(ICO + "search?limit=60&prefixes=fluent-emoji-flat,ph,fluent-emoji,noto,material-symbols,game-icons&query=" + encodeURIComponent(q)).then(function (r) { return r.json() }).then(function (j) {
+      var ic = (j.icons || []).filter(function (n) { return !/^ph:/.test(n) || /-fill$/.test(n) });
+      R.innerHTML = ic.length ? ic.map(function (n) { return '<button data-svg="' + esc(n) + '" title="' + esc(n.split(":")[1]) + '"><img loading="lazy" src="' + ICO + n.replace(":", "/") + '.svg" alt=""></button>' }).join("") : '<p class="muted" style="grid-column:1/-1;margin:0">Nothing found. Try another word.</p>';
+      R.querySelectorAll("[data-svg]").forEach(function (b) { b.onclick = function () { addSvg(b.dataset.svg) } });
+    }).catch(function () { R.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Search needs internet. Try again.</p>' });
+  }
   function star(n, R, r, fill) { var p = []; for (var i = 0; i < n * 2; i++) { var a = Math.PI / n * i - Math.PI / 2, d = i % 2 ? r : R; p.push({ x: R + Math.cos(a) * d, y: R + Math.sin(a) * d }) } return new fabric.Polygon(p, { fill: fill, nm: "Star" }) }
   function poly(n, R, fill) { var p = []; for (var i = 0; i < n; i++) { var a = Math.PI * 2 / n * i - Math.PI / 2; p.push({ x: R + Math.cos(a) * R, y: R + Math.sin(a) * R }) } return new fabric.Polygon(p, { fill: fill, nm: "Shape" }) }
   var EMO = "😀 😂 😍 😎 🤩 😱 🥳 😴 👍 👏 🙌 💪 🔥 ✨ ⭐ 🌟 💯 ❤️ 💜 💙 💚 🎉 🎈 🎁 🎂 🍕 🍔 🍩 🍓 🍋 🍉 ☕ 🌈 ☀️ 🌙 ⛅ 🌸 🌻 🌴 🍀 🐶 🐱 🦄 🐼 🦋 🐠 ⚽ 🏀 🎮 🎨 🎵 📚 ✏️ 🚀 🪐 🌍 🏆 💡 📸 💰 🛍️ ✅ ❌ ⚠️ 📍 ➡️ ⬆️ 💬".split(" ");
@@ -300,8 +346,13 @@
   var PH = { q: "", items: [] };
   function panel(p) {
     curP = p; document.querySelectorAll("#rail button").forEach(function (b) { b.classList.toggle("on", b.dataset.p === p) }); var P = $("panel"); P.classList.add("open"); var h = "";
-    if (p === "tpl") { var rk = D ? D.w / D.h : 1, ord = TPL.map(function (t, i) { var z = SIZES[t.s]; return [Math.abs(Math.log(z[1] / z[2] / rk)), i] }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1] }); h = '<h4>Templates</h4><p class="muted" style="margin:0 0 10px">Best fits for this page size first.</p><div class="pg2">' + ord.map(function (o) { var i = o[1], t = TPL[i]; return '<button data-tp="' + i + '" title="' + esc(t.n) + '"><img data-ti="' + i + '" alt="" style="object-fit:contain;background:#f0f0f3"></button>' }).join("") + '</div>' }
-    if (p === "el") h = '<h4>Shapes</h4><div class="pg">' + SHAPES.map(function (s, i) { return '<button data-sh="' + i + '">' + s[0] + '</button>' }).join("") + '</div><h4>Stickers</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + EMO.map(function (e) { return '<button data-em="' + e + '" style="font-size:24px">' + e + '</button>' }).join("") + '</div>';
+    if (p === "tpl") { var rk = D ? D.w / D.h : 1, ord = TPL.map(function (t, i) { var z = SIZES[t.s]; return [Math.abs(Math.log(z[1] / z[2] / rk)), i] }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1] }); h = '<h4>Templates</h4><p class="muted" style="margin:0 0 10px">Best fits for this page size first.</p><div class="pg2">' + ord.map(function (o) { var i = o[1], t = TPL[i]; return '<button data-tp="' + i + '" title="' + esc(t.n) + (t.plus ? ' (AI+)' : '') + '"' + (t.plus ? ' class="tplus"' : '') + '>' + (t.plus ? '<i class="pbadge pb2">✨</i>' : '') + '<img data-ti="' + i + '" alt="" style="object-fit:contain;background:#f0f0f3"></button>' }).join("") + '</div>' }
+    if (p === "el") h = '<h4>Elements</h4><div style="display:flex;gap:6px"><input class="inp" id="elq" placeholder="Search 100,000+ icons and stickers" style="flex:1;min-width:0"><button class="btn" id="elgo" type="button" style="padding:8px 12px">🔍</button></div><div id="elr" class="pg ico" style="margin-top:8px"></div>' +
+      '<h4>Shapes</h4><div class="pg">' + SHAPES.map(function (s, i) { return '<button data-sh="' + i + '" title="' + esc(s[2] || "Shape") + '">' + s[0] + '</button>' }).join("") + '</div>' +
+      '<h4>Lines & arrows</h4><div class="pg ico">' + LINES.map(function (s, i) { return '<button data-ln="' + i + '" title="Line">' + s[0] + '</button>' }).join("") + ARROWS.map(function (n) { return '<button data-svg="ph:' + n + '-bold" title="Arrow"><img src="' + ICO + 'ph/' + n + '-bold.svg" alt=""></button>' }).join("") + '</div>' +
+      '<h4>Stickers</h4><div class="pg ico">' + STK.map(function (n) { return '<button data-svg="fluent-emoji-flat:' + n + '" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" src="' + ICO + 'fluent-emoji-flat/' + n + '.svg" alt=""></button>' }).join("") + '</div>' +
+      '<h4>Icons</h4><div class="pg ico">' + ICONS.map(function (n) { return '<button data-svg="ph:' + n + '-fill" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" src="' + ICO + 'ph/' + n + '-fill.svg" alt=""></button>' }).join("") + '</div>' +
+      '<h4>Emojis</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + EMO.map(function (e) { return '<button data-em="' + e + '" style="font-size:24px">' + e + '</button>' }).join("") + '</div>';
     if (p === "tx") h = '<h4>Text</h4>' + TXS.map(function (t, i) { return '<button class="tbtn" data-tx="' + i + '" style="font:' + (t[1].weight || 400) + ' ' + Math.round(t[1].s * 260) + 'px ' + t[1].font + '">' + t[0] + '</button>' }).join("") + '<h4>Text styles</h4><div class="pg2">' + COMBOS.map(function (c, i) { return '<button data-cb="' + i + '" style="font-size:20px;font-family:\'' + c[1].font + '\';color:' + (c[1].color || "#8b5cf6") + ';aspect-ratio:auto;padding:14px 4px;' + (c[1].fx === "neon" ? "background:#111;text-shadow:0 0 10px " + c[1].color : c[1].fx === "highlight" ? "background:#fef9c3" : "") + '">' + c[0] + '</button>' }).join("") + '</div><p class="muted" style="margin-top:12px">Pick a text box, then use Effects in the top bar for shadow, outline, neon and more.</p>';
     if (p === "ph") h = '<h4>Free photos</h4><div style="display:flex;gap:6px"><input class="inp" id="phq" placeholder="Search photos" value="' + esc(PH.q) + '"><button class="btn" id="phgo" type="button" style="padding:8px 12px">Go</button></div><p class="muted" style="margin:6px 0 10px;font-size:12px">From Openverse and Picsum. Check each photo\'s license before selling things with it.</p><div class="pg2" id="phg"></div>';
     if (p === "up") h = '<h4>Uploads</h4><button class="btn" id="upb" type="button" style="width:100%">⬆️ Upload a picture</button><p class="muted" style="font-size:12px">Pictures stay on this device.</p><div class="pg2" id="upg">' + UPS.map(function (u, i) { return '<button data-up="' + i + '"><img src="' + u + '" alt=""></button>' }).join("") + '</div>';
@@ -315,8 +366,11 @@
   }
   function wire(p) {
     var P = $("panel"), q = function (s) { return P.querySelectorAll(s) };
-    q("[data-tp]").forEach(function (b) { b.onclick = async function () { if (cv.getObjects().length > 1 && !confirm("Replace this page with the template?")) return; MUTE++; cv.clear(); await buildSpec(TPL[+b.dataset.tp], D.w, D.h); MUTE--; cv.requestRenderAll(); changed(); fontsFix() } });
+    q("[data-tp]").forEach(function (b) { b.onclick = async function () { if (!plusOK(TPL[+b.dataset.tp])) return; if (cv.getObjects().length > 1 && !confirm("Replace this page with the template?")) return; MUTE++; cv.clear(); await buildSpec(TPL[+b.dataset.tp], D.w, D.h); MUTE--; cv.requestRenderAll(); changed(); fontsFix() } });
     q("[data-sh]").forEach(function (b) { b.onclick = function () { put(SHAPES[+b.dataset.sh][1]()) } });
+    q("[data-ln]").forEach(function (b) { b.onclick = function () { put(LINES[+b.dataset.ln][1]()) } });
+    q("[data-svg]").forEach(function (b) { b.onclick = function () { addSvg(b.dataset.svg) } });
+    if ($("elgo")) { $("elgo").onclick = elSearch; $("elq").onkeydown = function (ev) { if (ev.key === "Enter") elSearch() } }
     q("[data-em]").forEach(function (b) { b.onclick = function () { put(new fabric.Text(b.dataset.em, { fontSize: M() * .16, nm: "Sticker" })) } });
     q("[data-tx]").forEach(function (b) { b.onclick = function () { var t = TXS[+b.dataset.tx]; addText(t[0], t[1]) } });
     q("[data-cb]").forEach(function (b) { b.onclick = function () { var c = COMBOS[+b.dataset.cb]; addText(c[0], c[1]) } });

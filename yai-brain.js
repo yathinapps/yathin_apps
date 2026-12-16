@@ -50,7 +50,7 @@
   })();
 
   function goPlus() { var live = /(^|\.)yathinlooops\.pages\.dev$/.test(location.hostname), u = (live ? base : "https://yathinlooops.pages.dev/") + "yathinai/?plus=1"; if (live) location.href = u; else window.open(u, "_blank") }
-  window.yaiBrain = { engine: eng, set: function (v, quiet) { var was = eng(); L.setItem(EK, v === "yathin" ? "yathin" : "gemini"); fill(); draw(); if (!quiet && was !== eng() && !realKey()) location.reload() }, goPlus: goPlus };
+  window.yaiBrain = { engine: eng, set: function (v, quiet) { var was = eng(); L.setItem(EK, v === "yathin" ? "yathin" : "gemini"); fill(); draw(); if (!quiet && was !== eng() && !realKey()) location.reload() }, goPlus: goPlus, plus: plus };
 
   var css = document.createElement("style");
   css.textContent = ".yab{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.12);box-shadow:0 4px 18px rgba(0,0,0,.12);font:600 12px/1 Geist,Inter,system-ui,sans-serif;color:#111;vertical-align:middle}" +

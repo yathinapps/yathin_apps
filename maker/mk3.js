@@ -22,8 +22,8 @@
   function open(why) {
     var o = document.getElementById("mk3d"); if (o) o.remove(); o = document.createElement("div"); o.id = "mk3d"; var plan = "year";
     var has = on(), admin = !!(st && st.admin);
-    o.innerHTML = '<div class="mk3c" role="dialog" aria-modal="true" aria-label="Maker 3.0"><div class="mk3h"><h3>✨ Maker 3.0</h3><p>' + esc(why || "Everything in Maker 2.0, with no watermarks and no limits.") + '</p></div>' +
-      '<ul><li>🎨 Every Maker 3.0 template and element, no watermark</li><li>🤖 No limits on Maker AI (free: 25 a day)</li><li>🌐 No limits on AI website coding (free: 5 a day)</li><li>👤 Uses your Yathin AI account</li></ul>' +
+    o.innerHTML = '<div class="mk3c" role="dialog" aria-modal="true" aria-label="Maker 3.0"><div class="mk3h"><h3 style="display:flex;align-items:center;gap:10px"><img src="logos/maker3_logo.png?v=2" alt="" style="width:46px;height:46px">Maker 3.0</h3><p>' + esc(why || "Everything in Maker 2.0, with no watermarks and no limits.") + '</p></div>' +
+      '<ul><li>🎨 Every Maker 3.0 template and element, no watermark</li><li>🎬 150 Maker 3.0 animations for elements and pages</li><li>✂️ Background remover and 🎯 screen color picker</li><li>🤖 No limits on Maker AI (free: 25, then you wait)</li><li>🌐 No limits on AI website coding (free: 5, then you wait)</li><li>👤 Uses your Yathin AI account</li></ul>' +
       (has ? '<p class="mk3n" style="font-size:15px;color:#111">✅ You have Maker 3.0' + (st && st.admin && !st.mk3Plan ? " (admin)" : "") + '.</p>' :
         '<div class="mk3p"><button type="button" data-p="month"><small>Monthly</small><b>$5.99</b><small>per month</small></button><button type="button" data-p="year" class="sel"><small>Yearly · save 57%</small><b>$30.99</b><small>per year</small></button></div>' +
         '<p class="mk3n">' + (admin ? "Admin: checkout is in Stripe TEST mode, no real money." : !sess() ? "Sign in with Google in Yathin AI to get Maker 3.0." : "Maker 3.0 is coming soon.") + ' Renews until you cancel. 18+ to buy.</p>') +
@@ -39,10 +39,10 @@
   }
   function limit(j) {
     if (document.getElementById("mk3d")) return;
-    open(((j && j.error && j.error.message) || "You've reached today's free Maker limit.").replace(/ They come back tomorrow, or get Maker 3\.0 for no limits\./, " Free uses come back tomorrow, or go unlimited with Maker 3.0."));
+    open(((j && j.error && j.error.message) || "You've used your free Maker uses for now.").replace(/, or get Maker 3\.0 for no limits\./, ". Or go unlimited with Maker 3.0."));
   }
   function draw() {
-    document.querySelectorAll(".mk3b").forEach(function (b) { b.textContent = on() ? "✅ Maker 3.0" : "✨ Maker 3.0" });
+    document.querySelectorAll(".mk3b").forEach(function (b) { b.innerHTML = '<img src="logos/maker3_logo.png?v=2" alt="" style="width:18px;height:18px;vertical-align:-4px;margin-right:5px">' + (on() ? "Maker 3.0 ✓" : "Maker 3.0") });
     document.documentElement.classList.toggle("mk3", on());
     try { if (window.mkMaker && window.mkMaker.redraw) window.mkMaker.redraw() } catch (e) { }
   }

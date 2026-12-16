@@ -71,7 +71,7 @@
   /* AI+ watermark: drawn after everything else, so nothing can cover it (gone for AI+ members) */
   function wmPlus() { try { return !!(window.mk3 && window.mk3.on()) } catch (e) { return false } }
   function watermark(e) {
-    var c = this, ctx = e.ctx; if (!ctx || wmPlus()) return; var objs = c.getObjects().filter(function (o) { return o.prem && o.visible !== false }); if (!objs.length) return;
+    var c = this, ctx = e.ctx; if (!ctx || wmPlus()) return; var objs = c.getObjects().filter(function (o) { return (o.prem || o.premA) && o.visible !== false }); if (!objs.length) return;
     var v = c.viewportTransform; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); var rs = ctx.getTransform ? null : null; ctx.restore();
     objs.forEach(function (o) {
       var r = o.isBg ? { left: 0, top: 0, width: o.width * (o.scaleX || 1), height: o.height * (o.scaleY || 1) } : o.getBoundingRect(true, true);
@@ -86,7 +86,7 @@
   }
   cv.on("after:render", watermark);
   fabric.Object.prototype.set({ transparentCorners: false, cornerColor: "#ffffff", cornerStrokeColor: "#8b5cf6", borderColor: "#8b5cf6", cornerStyle: "circle", cornerSize: 11, padding: 4 });
-  var PROPS = ["isBg", "fx", "anim", "nm", "selectable", "evented", "lockMovementX", "lockMovementY", "lockScalingX", "lockScalingY", "lockRotation", "hasControls", "locked", "mpath", "prem"];
+  var PROPS = ["isBg", "fx", "anim", "nm", "selectable", "evented", "lockMovementX", "lockMovementY", "lockScalingX", "lockScalingY", "lockRotation", "hasControls", "locked", "mpath", "prem", "premA", "adl"];
   var D = null, Z = 1, HIST = [], HI = -1, MUTE = 0;
 
   function bgObj() { return cv.getObjects().find(function (o) { return o.isBg }) }
@@ -352,9 +352,18 @@
       return Object.values((j.query || {}).pages || {}).sort(function (x, y) { return (x.index || 0) - (y.index || 0) }).map(function (p) { var i = (p.imageinfo || [])[0] || {}, m = i.extmetadata || {}, by = ((m.Artist || {}).value || "").replace(/<[^>]+>/g, "").trim(); return { src: i.thumburl || i.url, nm: (p.title || "").replace(/^File:/, "").replace(/\.\w+$/, ""), lic: (m.LicenseShortName || {}).value || "", by: by.slice(0, 60) } }).filter(function (x) { return x.src && !/\.(tif|pdf|djvu)/i.test(x.src) })
     }).catch(function () { return [] });
   }
+  function lev(a, b) { if (a === b) return 0; var m = a.length, n = b.length; if (!m || !n) return m || n; var r = []; for (var j = 0; j <= n; j++) r[j] = j; for (var i = 1; i <= m; i++) { var p = r[0]; r[0] = i; for (j = 1; j <= n; j++) { var t = r[j]; r[j] = Math.min(r[j] + 1, r[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t } } return r[n] }
+  var FIXC = {};
+  async function fuzzyFix(q) {   // closest real words for a misspelled search (Datamuse, free, no key)
+    q = (q || "").trim().toLowerCase(); if (!q) return ""; if (FIXC[q] != null) return FIXC[q];
+    var go = function (w) { return fetch("https://api.datamuse.com/words?max=1&sp=" + encodeURIComponent(w)).then(function (r) { return r.json() }).then(function (j) { return j && j[0] && j[0].word || "" }).catch(function () { return "" }) };
+    var all = await go(q); if (!all || all === q) { var ws = q.split(/\s+/); if (ws.length > 1) all = (await Promise.all(ws.map(function (w) { return w.length < 3 ? w : go(w).then(function (x) { return x || w }) }))).join(" ") }
+    return (FIXC[q] = all && all !== q ? all : "");
+  }
+  window.mkFuzzy = fuzzyFix;
   var BRAND = [["Yathin AI", "../yathinai/yathinai_icon.png", "yathin ai yathinai yai"], ["Yathin AI+", "../yathinai/yathinai_icon_gold.png", "yathin ai plus ai+ yathinai+ yai+ gold"], ["Maker 2.0", "logos/maker2_logo.png", "maker maker2 maker 2 maker2.0"], ["Maker 3.0", "logos/maker3_logo.png?v=2", "maker maker3 maker 3 maker3.0 maker 2/3"], ["Maker", "maker_icon.png", "maker yathin maker"], ["Yathin Looops", "../looops_logo.png", "yathin looops loops yathin looops logo yathin apps"], ["Fridge Chef", "../fridgechef_icon.png", "fridge chef fridgechef"], ["Plant Doc", "../plantdoc_icon.png", "plant doc plantdoc"], ["ClassView", "../classview_icon.png", "classview class view"], ["Magic Cursor", "../magiccursor_logo.png", "magic cursor magiccursor"], ["Finko", "../finko/finko_icon.png", "finko"], ["Quiz Looop", "../quizlooop_icon.png", "quiz looop quizlooop"], ["Study Buddy", "../studybuddy/studybuddy_icon.png", "study buddy studybuddy"], ["TripReady", "../tripready/tripready_icon.png", "trip ready tripready"], ["What to Wear", "../whattowear/whattowear_icon_sq.png", "what to wear whattowear"], ["Shop n Code", "../shopncode/shopncode_icon.png", "shop n code shopncode"], ["SnapKit", "../snapkit/snapkit_icon.png", "snapkit snap kit"], ["TextLift", "../textlift/textlift_icon.png", "textlift text lift"], ["ScreenRead", "../screenread/screenread_icon_sq.png", "screenread screen read"]];
   function nrm(t) { return (t || "").toLowerCase().replace(/[^a-z0-9+]/g, "") }
-  function brandFind(q) { var n = nrm(q), ws = q.toLowerCase().split(/[\s\/]+/).map(nrm).filter(function (w) { return w.length > 2 }); if (/^logos?$/.test(n) || n === "yathinlooopslogos") return BRAND; return BRAND.filter(function (b) { var k = b[2].split(" ").map(nrm).concat(nrm(b[0])), all = nrm(b[2] + b[0]); return k.some(function (x) { return x && (x === n || (n.length > 2 && x.indexOf(n) === 0)) }) || all.indexOf(n) >= 0 || ws.length && ws.every(function (w) { return all.indexOf(w) >= 0 }) }) }
+  function brandFind(q) { var n = nrm(q), ws = q.toLowerCase().split(/[\s\/]+/).map(nrm).filter(function (w) { return w.length > 2 }); if (/^logos?$/.test(n) || n === "yathinlooopslogos") return BRAND; return BRAND.filter(function (b) { var k = b[2].split(" ").map(nrm).concat(nrm(b[0])), all = nrm(b[2] + b[0]); return k.some(function (x) { return x && (x === n || (n.length > 2 && x.indexOf(n) === 0)) }) || all.indexOf(n) >= 0 || ws.length && ws.every(function (w) { return all.indexOf(w) >= 0 }) || n.length > 3 && k.some(function (x) { return x.length > 3 && lev(x, n) <= (n.length > 6 ? 2 : 1) }) }) }
   async function elSearch() {
     var q = ($("elq").value || "").trim(), R = $("elr"); if (!q) { R.innerHTML = ""; return }
     var tok = elSearch.t = Math.random(); R.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Searching…</p>';
@@ -362,8 +371,10 @@
     var picsP = picFind(q), ic = await icoFind(q), seen = {};
     if (ic.length < 12) { var more = await Promise.all([icoFind(q, true)].concat(words.length > 1 ? words.map(function (w) { return icoFind(w) }) : [])); more.forEach(function (m) { ic = ic.concat(m) }) }
     ic = ic.filter(function (n) { return seen[n] ? false : (seen[n] = 1) }).slice(0, 72);
-    var pics = await picsP; if (tok !== elSearch.t) return; var br = brandFind(q.replace(/\blogos?\b/ig, '').trim() || 'logo');
-    var H = (br.length ? '<p class="muted" style="grid-column:1/-1;margin:0 0 2px;font-weight:700">Yathin Looops logos</p>' + br.map(function (x, i) { return '<button data-br="' + i + '" title="' + esc(x[0]) + '"><img loading="lazy" src="' + esc(x[1]) + '" alt=""></button>' }).join('') : '') + '<p class="muted" style="grid-column:1/-1;margin:0 0 2px;font-weight:700">Stickers & icons</p>' + (ic.length ? ic.map(icoBtn).join("") : '<p class="muted" style="grid-column:1/-1;margin:0">No icons for that. Try a shorter word.</p>');
+    var pics = await picsP, fixed = ""; if (tok !== elSearch.t) return;
+    if (ic.length < 8 && pics.length < 4) { var fx2 = await fuzzyFix(q); if (tok !== elSearch.t) return; if (fx2) { var r2 = await Promise.all([icoFind(fx2), icoFind(fx2, true), picFind(fx2)]); var more2 = r2[0].concat(r2[1]).filter(function (n) { return seen[n] ? false : (seen[n] = 1) }); if (more2.length || r2[2].length) { fixed = fx2; ic = more2.concat(ic).slice(0, 72); pics = r2[2].length ? r2[2] : pics } } }
+    var br = brandFind(q.replace(/\blogos?\b/ig, '').trim() || 'logo');
+    var H = (fixed ? '<p class="muted" style="grid-column:1/-1;margin:0 0 4px">Showing results for <b>' + esc(fixed) + '</b></p>' : '') + (br.length ? '<p class="muted" style="grid-column:1/-1;margin:0 0 2px;font-weight:700">Yathin Looops logos</p>' + br.map(function (x, i) { return '<button data-br="' + i + '" title="' + esc(x[0]) + '"><img loading="lazy" src="' + esc(x[1]) + '" alt=""></button>' }).join('') : '') + '<p class="muted" style="grid-column:1/-1;margin:0 0 2px;font-weight:700">Stickers & icons</p>' + (ic.length ? ic.map(icoBtn).join("") : '<p class="muted" style="grid-column:1/-1;margin:0">No icons for that. Try a shorter word.</p>');
     if (pics.length) H += '<p class="muted" style="grid-column:1/-1;margin:10px 0 2px;font-weight:700">Pictures <span style="font-weight:400">· free from Wikimedia Commons</span></p>' + pics.map(function (x, i) { return '<button data-pic="' + i + '" title="' + esc(x.nm + (x.by ? " · " + x.by : "") + (x.lic ? " · " + x.lic : "")) + '"><img loading="lazy" src="' + esc(x.src) + '" alt="" style="object-fit:cover;width:100%;height:100%"></button>' }).join("");
     if (!ic.length && !pics.length && !br.length) H = '<p class="muted" style="grid-column:1/-1;margin:0">Nothing found. Try another word.</p>';
     R.innerHTML = H;
@@ -391,11 +402,12 @@
     if (p === "tx") h = '<h4>Text</h4>' + TXS.map(function (t, i) { return '<button class="tbtn" data-tx="' + i + '" style="font:' + (t[1].weight || 400) + ' ' + Math.round(t[1].s * 260) + 'px ' + t[1].font + '">' + t[0] + '</button>' }).join("") + '<h4>Text styles</h4><div class="pg2">' + COMBOS.map(function (c, i) { return '<button data-cb="' + i + '" style="font-size:20px;font-family:\'' + c[1].font + '\';color:' + (c[1].color || "#8b5cf6") + ';aspect-ratio:auto;padding:14px 4px;' + (c[1].fx === "neon" ? "background:#111;text-shadow:0 0 10px " + c[1].color : c[1].fx === "highlight" ? "background:#fef9c3" : "") + '">' + c[0] + '</button>' }).join("") + '</div><p class="muted" style="margin-top:12px">Pick a text box, then use Effects in the top bar for shadow, outline, neon and more.</p>';
     if (p === "ph") h = '<h4>Free photos</h4><div style="display:flex;gap:6px"><input class="inp" id="phq" placeholder="Search photos" value="' + esc(PH.q) + '"><button class="btn" id="phgo" type="button" style="padding:8px 12px">Go</button></div><p class="muted" style="margin:6px 0 10px;font-size:12px">From Openverse and Picsum. Check each photo\'s license before selling things with it.</p><div class="pg2" id="phg"></div>';
     if (p === "up") h = '<h4>Uploads</h4><button class="btn" id="upb" type="button" style="width:100%">⬆️ Upload a picture</button><p class="muted" style="font-size:12px">Pictures stay on this device.</p><div class="pg2" id="upg">' + UPS.map(function (u, i) { return '<button data-up="' + i + '"><img src="' + u + '" alt=""></button>' }).join("") + '</div>';
-    if (p === "bg") h = '<h4>Color</h4><div class="sw">' + PALETTE.map(function (c) { return '<button data-bc="' + c + '" style="background:' + c + '"></button>' }).join("") + '<input type="color" id="bcc" value="#ffffff" style="width:30px;height:30px;border:0;padding:0"></div><h4>Gradients</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + GRADS.map(function (g, i) { return '<button data-bg="' + i + '" style="background:linear-gradient(135deg,' + g[0] + ',' + g[1] + ')"></button>' }).join("") + '</div><h4>Photo background</h4><p class="muted" style="margin:0 0 8px">Pick a photo in Photos or Uploads, then press "Set as background" in the top bar.</p>';
+    if (p === "bg") h = '<h4>Color</h4><div class="sw">' + PALETTE.map(function (c) { return '<button data-bc="' + c + '" style="background:' + c + '"></button>' }).join("") + '<input type="color" id="bcc" value="#ffffff" style="width:30px;height:30px;border:0;padding:0"></div><button class="btn" id="bce" type="button" style="width:100%;margin-top:8px">🎯 Pick from your screen ✨</button><h4>Gradients</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + GRADS.map(function (g, i) { return '<button data-bg="' + i + '" style="background:linear-gradient(135deg,' + g[0] + ',' + g[1] + ')"></button>' }).join("") + '</div><h4>Photo background</h4><p class="muted" style="margin:0 0 8px">Pick a photo in Photos or Uploads, then press "Set as background" in the top bar.</p>';
     if (p === "ai") h = '<h4>🪄 Magic Design</h4><textarea class="inp" id="aiq" placeholder="Describe your design, e.g. a poster for a robotics club meeting on Friday"></textarea><button class="btn" id="aid" type="button" style="width:100%;margin-top:8px">Design it for this page</button>' +
       '<h4>🖼️ AI image</h4><textarea class="inp" id="aiiq" placeholder="e.g. a cute cartoon rocket, sticker style"></textarea><div style="display:flex;gap:6px;margin-top:8px"><select class="inp" id="aist" style="flex:1"><option value="">Any style</option><option>flat sticker, white background</option><option>3D render</option><option>watercolor painting</option><option>photo, realistic</option><option>pixel art</option><option>anime</option><option>line art icon</option></select></div><button class="btn" id="aii" type="button" style="width:100%;margin-top:8px">Make image</button>' +
       '<h4>✍️ Magic Write</h4><input class="inp" id="aiwq" placeholder="e.g. a catchy headline for a bake sale"><button class="btn" id="aiw" type="button" style="width:100%;margin-top:8px">Write it</button>' +
       '<p class="muted" id="ais" style="margin-top:10px"></p><p class="muted" style="font-size:12px">Uses Yathin AI, AI+ or your Gemini key (switch at the top). Yathin AI images need a Yathin AI sign-in.</p>';
+    if (p === "pa") h = '<h4>🎬 Page animations</h4><input class="inp" id="paq" placeholder="Search ' + MK.PG.length + ' page animations"><p class="muted" style="margin:6px 0 8px;font-size:12px">Tap one to try it on this page. ✨ = Maker 3.0 (watermark until you get it).</p><div class="pg2" id="pag">' + MK.PG.map(function (x, i) { return '<button data-pa="' + i + '" class="pab' + (x[5] ? ' tplus' : '') + '" style="aspect-ratio:auto;padding:12px 6px;font-weight:700;font-size:13px;position:relative">' + (x[5] ? '<i class="pbadge pb2">✨</i>' : '') + '<span class="paic">🎬</span><br>' + esc(x[0]) + '</button>' }).join("") + '</div>';
     if (p === "ly") h = '<h4>Layers</h4><p class="muted" style="margin:0 0 8px">Top of the list is in front. Drag to reorder.</p><div id="lyl"></div>';
     P.innerHTML = h; wire(p); if (p === "tpl") lazy(P);
   }
@@ -412,6 +424,8 @@
     q("[data-bc]").forEach(function (b) { b.onclick = function () { setBg(b.dataset.bc) } });
     q("[data-bg]").forEach(function (b) { b.onclick = function () { var g = GRADS[+b.dataset.bg]; setBgGrad(g[0], g[1], 135) } });
     if ($("bcc")) $("bcc").oninput = function () { setBg($("bcc").value) };
+    if ($("bce")) $("bce").onclick = function () { if (!wmPlus()) { if (window.mk3) mk3.open("Pick any color on your screen for your background with Maker 3.0."); return } if (!window.EyeDropper) return toast("Color picking from the screen works in Chrome or Edge on a computer.", 3500); new EyeDropper().open().then(function (r) { setBg(r.sRGBHex); toast("Background set to " + r.sRGBHex, 2000) }).catch(function () { }) };
+    if (p === "pa") { var paf = function () { var v = ($("paq").value || "").trim().toLowerCase(); q("[data-pa]").forEach(function (b) { var nm = MK.PG[+b.dataset.pa][0].toLowerCase(); b.style.display = !v || nm.indexOf(v) >= 0 || nm.split(" ").some(function (w) { return w.length > 2 && lev(w, v) <= (v.length > 5 ? 2 : 1) }) ? "" : "none" }) }; $("paq").oninput = paf; q("[data-pa]").forEach(function (b) { b.onclick = function () { applyPage(+b.dataset.pa) } }) }
     if (p === "ph") { $("phgo").onclick = function () { photos($("phq").value) }; $("phq").onkeydown = function (e) { if (e.key === "Enter") photos($("phq").value) }; photosRender(); if (!PH.items.length) photos("") }
     if (p === "up") { $("upb").onclick = function () { $("file").click() }; q("[data-up]").forEach(function (b) { b.onclick = function () { addImg(UPS[+b.dataset.up]) } }) }
     if (p === "ai") { $("aid").onclick = magicDesign; $("aii").onclick = aiImage; $("aiw").onclick = magicWrite }
@@ -421,6 +435,7 @@
     PH.q = qs = (qs || "").trim(); var g = $("phg"); if (g) g.innerHTML = '<p class="muted">Loading…</p>';
     var items = [];
     if (qs) { try { var r = await fetch("https://api.openverse.org/v1/images/?page_size=20&mature=false&q=" + encodeURIComponent(qs)); var j = await r.json(); items = (j.results || []).map(function (x) { return { th: x.thumbnail, src: x.thumbnail, by: x.creator || "" } }) } catch (e) { } }
+    if (qs && items.length < 3) { var fq = await fuzzyFix(qs); if (fq) { try { var r3 = await fetch("https://api.openverse.org/v1/images/?page_size=20&mature=false&q=" + encodeURIComponent(fq)); var j3 = await r3.json(); var it3 = (j3.results || []).map(function (x) { return { th: x.thumbnail, src: x.thumbnail, by: x.creator || "" } }); if (it3.length > items.length) { items = it3; toast("Showing photos for \"" + fq + "\"", 2200) } } catch (e) { } } }
     if (!items.length) { var seed = qs || ("m" + Math.floor(Math.random() * 1e4)); for (var i = 0; i < 16; i++) items.push({ th: "https://picsum.photos/seed/" + encodeURIComponent(seed + i) + "/300/300", src: "https://picsum.photos/seed/" + encodeURIComponent(seed + i) + "/1200/1200" }) }
     PH.items = items; photosRender();
   }
@@ -452,6 +467,7 @@
 
   /* ---------------- context toolbar ---------------- */
   var ANIMS = [["", "No animation"], ["fade", "Fade in"], ["rise", "Rise"], ["pop", "Pop"], ["slide", "Slide in"], ["drop", "Drop"], ["spin", "Spin"], ["bounce", "Bounce"], ["pulse", "Pulse"], ["wiggle", "Wiggle"], ["path", "Motion path (Shift + drag)"]];
+  var MK = window.MKA || { EL: [], EMAP: {}, PG: [] };
   function sel() { return cv.getActiveObject() }
   function isText(o) { return o && (o.type === "textbox" || o.type === "i-text") }
   function hex(c) { return typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c : typeof c === "string" && /^#[0-9a-f]{3}$/i.test(c) ? "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : "#111111" }
@@ -472,10 +488,12 @@
       h += '<span class="lab">Border</span><input type="color" id="sbc" value="' + hex(o.stroke || "#111111") + '"><input type="number" id="sbw" min="0" max="200" value="' + (o.strokeWidth || 0) + '" style="width:56px">';
       if (o.type === "rect") h += '<span class="lab">Corners</span><input type="number" id="srx" min="0" max="2000" value="' + Math.round(o.rx || 0) + '" style="width:64px">';
     }
+    if (o.type === "image") h += '<button id="rbg" title="Remove background (Maker 3.0)">✂️ Remove BG ✨</button>';
     if (o.type === "image") h += '<select id="ifl" title="Filter"><option value="">🎨 Filter: none</option><option value="gray">Black & white</option><option value="sepia">Sepia</option><option value="vintage">Vintage</option><option value="bright">Brighter</option><option value="contrast">More contrast</option><option value="blur">Blur</option><option value="invert">Invert</option></select><button id="ibg" type="button">Set as background</button><button id="ird" type="button">Round corners</button>';
     if (o.type !== "activeSelection") h += '<span class="lab">Shadow</span><button id="osh" class="' + (o.shadow && !o.fx ? "on" : "") + '" title="Drop shadow">◩</button>';
     h += '<span class="lab">Opacity</span><input type="range" id="op" min="5" max="100" value="' + Math.round((o.opacity == null ? 1 : o.opacity) * 100) + '" style="width:80px">';
-    h += '<select id="an" title="Animation">' + ANIMS.map(function (a) { return '<option value="' + a[0] + '"' + ((o.anim || "") === a[0] ? " selected" : "") + '>🎬 ' + a[1] + '</option>' }).join("") + '</select>';
+    var opt = function (a, pr) { return '<option value="' + a[0] + '"' + ((o.anim || "") === a[0] ? " selected" : "") + '>' + (pr ? "✨ " : "🎬 ") + a[1] + '</option>' };
+    h += '<select id="an" title="Animation">' + ANIMS.map(function (a) { return opt(a) }).join("") + '<optgroup label="More animations (free)">' + MK.EL.filter(function (a) { return !a[3] }).map(function (a) { return opt(a) }).join("") + '</optgroup><optgroup label="✨ Maker 3.0 animations">' + MK.EL.filter(function (a) { return a[3] }).map(function (a) { return opt(a, 1) }).join("") + '</optgroup></select>';
     h += '<button id="fw" title="Bring forward">⬆</button><button id="bw" title="Send backward">⬇</button><button id="fl" title="Flip">⇋</button><button id="al" title="Center on page">⊕</button><button id="dp" title="Duplicate">⧉</button><button id="lk" title="Lock">' + (o.locked ? "🔒" : "🔓") + '</button><button id="dl" title="Delete">🗑</button>';
     c.innerHTML = h;
     var on = function (id, ev, fn) { var e = $(id); if (e) e[ev] = fn };
@@ -494,12 +512,13 @@
     on("sbc", "oninput", function () { o.set({ stroke: $("sbc").value, strokeWidth: o.strokeWidth || 4 }); $("sbw").value = o.strokeWidth; cv.requestRenderAll() }); on("sbc", "onchange", changed);
     on("sbw", "onchange", function () { o.set({ strokeWidth: +$("sbw").value || 0, stroke: o.stroke || $("sbc").value }); cv.requestRenderAll(); changed() });
     on("srx", "onchange", function () { o.set({ rx: +$("srx").value || 0, ry: +$("srx").value || 0 }); cv.requestRenderAll(); changed() });
+    on("rbg", "onclick", function () { removeBg(o) });
     on("ifl", "onchange", function () { var F = fabric.Image.filters, v = $("ifl").value, m = { gray: new F.Grayscale(), sepia: new F.Sepia(), vintage: new F.Vintage ? new F.Vintage() : new F.Sepia(), bright: new F.Brightness({ brightness: .15 }), contrast: new F.Contrast({ contrast: .25 }), blur: new F.Blur({ blur: .2 }), invert: new F.Invert() }; o.filters = v ? [m[v]] : []; try { o.applyFilters() } catch (e) { toast("This picture can't take filters.") } cv.requestRenderAll(); changed() });
     on("ibg", "onclick", function () { var src = o.getSrc ? o.getSrc() : o._element && o._element.src; cv.remove(o); setBgImage(src) });
     on("ird", "onclick", function () { var r = Math.min(o.width, o.height) * .08; o.clipPath = o.clipPath ? null : new fabric.Rect({ width: o.width, height: o.height, rx: r, ry: r, originX: "center", originY: "center" }); o.dirty = true; cv.requestRenderAll(); changed() });
     on("osh", "onclick", function () { all(function (x) { x.set("shadow", x.shadow ? null : new fabric.Shadow({ color: "rgba(0,0,0,.35)", blur: 30, offsetX: 0, offsetY: 14 })) }); ctxRender() });
     on("op", "oninput", function () { all(function (x) { x.set("opacity", +$("op").value / 100) }) });
-    on("an", "onchange", function () { all(function (x) { x.anim = $("an").value }); if ($("an").value) play([o]) });
+    on("an", "onchange", function () { var v = $("an").value, pr = !!(MK.EMAP[v] && MK.EMAP[v][3]); all(function (x) { x.anim = v; x.premA = pr; delete x.adl }); changed(); if (pr && !wmPlus()) toast("✨ Maker 3.0 animation: it has a watermark until you get Maker 3.0.", 3000); if (v) play([o]) });
     on("fw", "onclick", function () { o.bringForward(); cv.requestRenderAll(); changed() });
     on("bw", "onclick", function () { if (cv.getObjects().indexOf(o) > 1) o.sendBackwards(); cv.requestRenderAll(); changed() });
     on("fl", "onclick", function () { o.set("flipX", !o.flipX); cv.requestRenderAll(); changed() });
@@ -520,13 +539,36 @@
     else if (o && /^arrow/.test(k)) { e.preventDefault(); var st = e.shiftKey ? 20 : 2; if (k === "arrowleft") o.left -= st; if (k === "arrowright") o.left += st; if (k === "arrowup") o.top -= st; if (k === "arrowdown") o.top += st; o.setCoords(); cv.requestRenderAll(); clearTimeout(svT); svT = setTimeout(changed, 400) }
   });
 
+  var RBG = null;
+  async function removeBg(o) {
+    if (!wmPlus()) { if (window.mk3) mk3.open("Remove the background from any picture with Maker 3.0."); return }
+    if (!o || o.type !== "image") return; var el = o.getElement(); toast("✂️ Removing the background… the first time takes a minute to load.", 60000);
+    try {
+      if (!RBG) RBG = import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm");
+      var lib = await RBG, c = document.createElement("canvas"), k = Math.min(1, 1600 / Math.max(el.naturalWidth || el.width, el.naturalHeight || el.height)); c.width = Math.round((el.naturalWidth || el.width) * k); c.height = Math.round((el.naturalHeight || el.height) * k); c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+      var blob = await new Promise(function (ok) { c.toBlob(ok, "image/png") }), out = await (lib.removeBackground || lib.default)(blob, { output: { format: "image/png" } });
+      var url = await new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result) }; fr.readAsDataURL(out) });
+      var w = o.getScaledWidth(); o.setSrc(url, function () { o.scaleToWidth(w); o.setCoords(); cv.requestRenderAll(); changed(); toast("Background removed ✨", 2200) });
+    } catch (e) { toast(/taint|insecure|security/i.test(String(e)) ? "This picture's site doesn't allow editing. Upload it instead and try again." : "Couldn't remove the background. Try another picture.", 4000) }
+  }
+
   /* ---------------- animation ---------------- */
   var PLAYING = 0;
-  function animPage() { var objs = cv.getObjects().filter(function (o) { return !o.isBg }); var pick = ANIMS[1 + Math.floor(Math.random() * 5)][0]; objs.forEach(function (o, i) { o.anim = o.anim || (isText(o) ? "rise" : pick) }); changed(); play(); toast("Every element got an animation. Change one in the top bar.") }
+  function animPageOld() { var objs = cv.getObjects().filter(function (o) { return !o.isBg }); var pick = ANIMS[1 + Math.floor(Math.random() * 5)][0]; objs.forEach(function (o, i) { o.anim = o.anim || (isText(o) ? "rise" : pick) }); changed(); play(); toast("Every element got an animation. Change one in the top bar.") }
+  function animPage() { panel("pa") }
+  function pickEdge(o, corner) { var c = o.getCenterPoint(), x = c.x / D.w - .5, y = c.y / D.h - .5; if (corner) return (y < 0 ? "corner-t" : "corner-b") + (x < 0 ? "l" : "r"); return Math.abs(x) > Math.abs(y) ? (x < 0 ? "glide-l" : "glide-r") : (y < 0 ? "glide-d" : "glide-u") }
+  function applyPage(i) {
+    var P = MK.PG[i]; if (!P) return; var objs = cv.getObjects().filter(function (o) { return !o.isBg }); if (!objs.length) return toast("Add something to the page first.");
+    var info = objs.map(function (o) { var c = o.getCenterPoint(); return { o: o, x: c.x, y: c.y, a: o.getScaledWidth() * o.getScaledHeight(), t: isText(o) ? 0 : 1, d: Math.hypot(c.x - D.w / 2, c.y - D.h / 2) } }), ord = P[3];
+    var key = { top: function (q) { return q.y }, bottom: function (q) { return -q.y }, left: function (q) { return q.x }, right: function (q) { return -q.x }, center: function (q) { return q.d }, big: function (q) { return -q.a }, small: function (q) { return q.a }, text: function (q) { return q.t * 1e9 + q.y }, pics: function (q) { return (1 - q.t) * 1e9 + q.y }, random: function () { return Math.random() }, all: function () { return 0 } }[ord] || function (q) { return q.y };
+    info.sort(function (p, q) { return key(p) - key(q) });
+    info.forEach(function (q, k) { var o = q.o, a = isText(o) ? P[1] : P[2]; if (a === "edge") a = pickEdge(o); if (a === "corner") a = pickEdge(o, 1); o.anim = a; o.adl = ord === "all" ? 0 : k * P[4]; o.premA = !!P[5] });
+    changed(); play(); if (P[5] && !wmPlus()) toast("✨ Maker 3.0 page animation: it has a watermark until you get Maker 3.0.", 3200); else toast("🎬 " + P[0] + " on this page. Change one element in the top bar.", 2600);
+  }
   function ease(t) { return 1 - Math.pow(1 - t, 3) }
   function frame(o, b, a, p) {   // p = 0..1 progress for this object
     var e = ease(Math.min(1, Math.max(0, p))), H = D.h;
-    o.set({ opacity: b.op, left: b.l, top: b.t, scaleX: b.sx, scaleY: b.sy, angle: b.a });
+    o.set({ opacity: b.op, left: b.l, top: b.t, scaleX: b.sx, scaleY: b.sy, angle: b.a, skewX: b.kx || 0 }); if (a && MK.EMAP[a]) return MK.frame(o, b, MK.EMAP[a][2], p, D.w, D.h);
     if (a === "fade") o.opacity = b.op * e;
     if (a === "rise") { o.opacity = b.op * e; o.top = b.t + (1 - e) * H * .08 }
     if (a === "drop") { o.opacity = b.op * Math.min(1, p * 3); o.top = b.t - (1 - e) * H * .15 }
@@ -541,9 +583,10 @@
   function play(only, dur, onDone, quiet) {
     if (PLAYING) return; var objs = cv.getObjects().filter(function (o) { return !o.isBg && o.anim && (!only || only.indexOf(o) >= 0) });
     if (!objs.length) { if (!quiet) toast("Pick an element and choose an animation first."); if (onDone) onDone(); return }
-    PLAYING = 1; cv.discardActiveObject(); var base = objs.map(function (o) { return { op: o.opacity == null ? 1 : o.opacity, l: o.left, t: o.top, sx: o.scaleX, sy: o.scaleY, a: o.angle || 0, w: o.getScaledWidth(), h: o.getScaledHeight() } });
-    var T = dur || Math.max(2200, 900 + objs.length * 300), each = 900, t0 = performance.now();
-    (function step(now) { var t = now - t0; objs.forEach(function (o, i) { frame(o, base[i], o.anim, (t - i * 250) / each) }); cv.renderAll();
+    PLAYING = 1; cv.discardActiveObject(); var base = objs.map(function (o) { return { op: o.opacity == null ? 1 : o.opacity, l: o.left, t: o.top, sx: o.scaleX, sy: o.scaleY, a: o.angle || 0, w: o.getScaledWidth(), h: o.getScaledHeight(), kx: o.skewX || 0 } });
+    var dl = objs.map(function (o, i) { return o.adl != null ? o.adl : i * 250 }), longest = objs.reduce(function (m, o, i) { var sp = MK.EMAP[o.anim]; return Math.max(m, dl[i] + 900 * (sp ? (sp[2].m || 1) * (sp[2].keep ? 2.2 : 1) : 1) + 200) }, 0);
+    var T = dur || Math.max(2200, 900 + objs.length * 300, longest), each = 900, t0 = performance.now();
+    (function step(now) { var t = now - t0; objs.forEach(function (o, i) { frame(o, base[i], o.anim, (t - dl[i]) / each) }); cv.renderAll();
       if (t < T) requestAnimationFrame(step); else { objs.forEach(function (o, i) { frame(o, base[i], "", 1); o.setCoords() }); cv.renderAll(); PLAYING = 0; if (onDone) onDone() } })(t0);
   }
   async function video() {
@@ -554,7 +597,7 @@
     var st = cv.lowerCanvasEl.captureStream(30), rec = new MediaRecorder(st, { mimeType: mt, videoBitsPerSecond: 8e6 }), parts = [];
     rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data) };
     rec.onstop = function () { var ext = /mp4/.test(mt) ? "mp4" : "webm", b = new Blob(parts, { type: mt.split(";")[0] }); dl(URL.createObjectURL(b), ext); setZ(z0); toast("Video saved (" + ext.toUpperCase() + ").") };
-    toast("Recording your animation…", 6000); rec.start(); var T = Math.max(2200, 900 + objs.length * 300) + 1200;
+    toast("Recording your animation…", 6000); rec.start(); var T = Math.max(2200, 900 + objs.length * 300, objs.reduce(function (m, o, i) { var sp = MK.EMAP[o.anim]; return Math.max(m, (o.adl != null ? o.adl : i * 250) + 900 * (sp ? (sp[2].m || 1) * (sp[2].keep ? 2.2 : 1) : 1)) }, 0)) + 1200;
     setTimeout(function () { play(null, T - 1000, function () { setTimeout(function () { rec.stop() }, 900) }) }, 150);
   }
 

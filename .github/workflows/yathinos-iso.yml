@@ -1,0 +1,161 @@
+name: Yathin OS ISO
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "yathinos/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yathinos-iso
+  cancel-in-progress: true
+
+env:
+  TAG: yathinos-v0.1
+  ISO: yathinos-0.1-amd64.iso
+
+jobs:
+  apps:
+    name: Test apps (Debian 12, GTK4/libadwaita 1.2)
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    steps:
+      - name: Git for checkout
+        run: apt-get update -q && apt-get install -y -q git ca-certificates
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: yathinos
+      - name: Install GTK4 + test tools
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            python3 python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1 python3-pil python3-evdev \
+            xvfb x11-apps imagemagick fonts-roboto papirus-icon-theme adwaita-icon-theme librsvg2-common dbus-x11
+      - name: Compile + unit tests
+        run: |
+          python3 -m py_compile yathinos/config/includes.chroot/usr/lib/yathinos/*.py yathinos/art/gen_art.py
+          python3 yathinos/tests/test_face_logic.py
+      - name: Headless screenshots
+        run: bash yathinos/tests/shots.sh app-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-shots
+          path: app-shots/
+
+  iso:
+    name: Build ISO + release + QEMU boot
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: yathinos
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost /usr/share/swift /usr/local/julia* /opt/az /usr/local/share/powershell || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          sudo apt-get clean
+          df -h / /mnt || true
+      - name: Build ISO (live-build in a Debian 12 container)
+        run: |
+          W=/mnt/yos
+          if ! sudo mkdir -p $W 2>/dev/null || [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -lt 25 ]; then W=$HOME/yos; mkdir -p $W; fi
+          echo "WORK=$W" >> $GITHUB_ENV
+          sudo docker run --rm --privileged -v "$GITHUB_WORKSPACE/yathinos:/src:ro" -v "$W:/work" debian:bookworm \
+            bash /src/build.sh /src /work /work/out
+          ls -la $W/out
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ env.WORK }}/out/build.log
+      - name: Prepare release files (split if over 2 GB)
+        run: |
+          cd $WORK/out
+          SIZE=$(stat -c %s $ISO); echo "ISO size: $SIZE bytes"
+          mkdir -p rel
+          if [ "$SIZE" -ge 2000000000 ]; then
+            split -b 1900M -d -a 2 $ISO rel/$ISO.part
+            echo "SPLIT=1" >> $GITHUB_ENV
+          else
+            ln $ISO rel/$ISO
+            echo "SPLIT=0" >> $GITHUB_ENV
+          fi
+          cp $ISO.sha256 rel/
+          ls -la rel
+      - name: Create / update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd $WORK/out
+          SIZE_MB=$(( $(stat -c %s $ISO) / 1048576 ))
+          {
+            echo "## Yathin OS 0.1 (amd64)"
+            echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
+            echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
+            echo
+            if [ "$SPLIT" = 1 ]; then
+              echo "The ISO is split into parts (GitHub's 2 GB limit). Download all parts, then join them:"
+              echo '- Linux/macOS: `cat yathinos-0.1-amd64.iso.part* > yathinos-0.1-amd64.iso`'
+              echo '- Windows: `copy /b yathinos-0.1-amd64.iso.part00 + yathinos-0.1-amd64.iso.part01 yathinos-0.1-amd64.iso`'
+            else
+              echo "Download **$ISO**, flash it to a USB stick with balenaEtcher or Rufus, and boot from it."
+            fi
+            echo
+            echo "Check: \`sha256sum -c $ISO.sha256\`. Live user: **yathin**, password **live**."
+            echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.1" --notes-file notes.md
+            for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
+              gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
+            done
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.1" --notes-file notes.md
+          fi
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'
+      - name: Boot the ISO in QEMU and take screenshots
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q qemu-system-x86 python3-pil >/dev/null
+          ACCEL="-accel tcg"
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+            sudo chmod 666 /dev/kvm || true
+            ACCEL="-enable-kvm -cpu host"
+          fi
+          echo "accel: $ACCEL"
+          mkdir -p qemu-shots
+          qemu-system-x86_64 $ACCEL -m 4096 -smp 2 -cdrom $WORK/out/$ISO -boot d -vga std \
+            -display none -monitor unix:/tmp/qmon,server,nowait -netdev user,id=n0 -device virtio-net-pci,netdev=n0 &
+          QPID=$!
+          shot() { echo "screendump /tmp/q.ppm" | python3 -c "
+          import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.connect('/tmp/qmon'); time.sleep(.3); s.recv(4096)
+          s.sendall(sys.stdin.read().encode()+b'\n'); time.sleep(2); s.close()"
+            python3 -c "from PIL import Image; Image.open('/tmp/q.ppm').save('qemu-shots/$1.png')" && echo "shot $1"; }
+          key() { echo "sendkey $1" | python3 -c "
+          import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.connect('/tmp/qmon'); time.sleep(.3); s.recv(4096)
+          s.sendall(sys.stdin.read().encode()+b'\n'); time.sleep(.5); s.close()"; }
+          sleep 12; shot 00_bootmenu; key ret
+          for t in 60 120 180 240 330 420; do
+            sleep $(( t - ${LAST:-12} )); LAST=$t; shot "t$(printf %03d $t)s"
+          done
+          kill $QPID || true
+          ls -la qemu-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemu-shots
+          path: qemu-shots/
+          if-no-files-found: ignore

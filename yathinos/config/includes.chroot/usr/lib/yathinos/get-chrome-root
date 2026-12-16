@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs as root via pkexec: add Google's official Chrome apt repo (same file name/format
+# Chrome's own package uses, so its updater keeps it) and install google-chrome-stable.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q || true
+apt-get install -y -q curl gnupg ca-certificates
+install -d -m 0755 /etc/apt/trusted.gpg.d
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/google-chrome.gpg
+chmod 644 /etc/apt/trusted.gpg.d/google-chrome.gpg
+echo "deb [arch=amd64] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
+apt-get update -q
+apt-get install -y -q google-chrome-stable

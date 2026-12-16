@@ -1,0 +1,2 @@
+# Face Cursor: let the logged-in user create the virtual pointer device (/dev/uinput).
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput", GROUP="input", MODE="0660"

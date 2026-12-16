@@ -1,0 +1,43 @@
+# Yathin OS boot splash: logo + three pulsing Material dots
+Window.SetBackgroundTopColor(0.08, 0.07, 0.12);
+Window.SetBackgroundBottomColor(0.12, 0.10, 0.20);
+W = Window.GetWidth(); H = Window.GetHeight();
+logo.image = Image("logo.png");
+s = Math.Min(W / 1600, H / 900); if (s < 0.5) s = 0.5;
+logo.image = logo.image.Scale(logo.image.GetWidth() * s, logo.image.GetHeight() * s);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(W / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(H * 0.42 - logo.image.GetHeight() / 2);
+dot.image = Image("dot.png");
+for (i = 0; i < 3; i++) {
+  dots[i] = Sprite(dot.image);
+  dots[i].SetX(W / 2 - 50 + i * 40);
+  dots[i].SetY(H * 0.42 + logo.image.GetHeight() / 2 + 60);
+}
+t = 0;
+fun refresh() {
+  t++;
+  for (i = 0; i < 3; i++) {
+    a = Math.Sin(t / 9 - i * 0.9);
+    dots[i].SetOpacity(0.35 + 0.65 * (a * a));
+  }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+# disk-unlock password prompt
+fun display_password(prompt, bullets) {
+  msg.image = Image.Text(prompt + "  " + bullets, 1, 1, 1);
+  msg.sprite = Sprite(msg.image);
+  msg.sprite.SetX(W / 2 - msg.image.GetWidth() / 2);
+  msg.sprite.SetY(H * 0.75);
+}
+fun display_normal() { msg.sprite = NULL; }
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayNormalFunction(display_normal);
+fun message(text) {
+  m.image = Image.Text(text, 0.8, 0.78, 0.85);
+  m.sprite = Sprite(m.image);
+  m.sprite.SetX(W / 2 - m.image.GetWidth() / 2);
+  m.sprite.SetY(H * 0.85);
+}
+Plymouth.SetMessageFunction(message);

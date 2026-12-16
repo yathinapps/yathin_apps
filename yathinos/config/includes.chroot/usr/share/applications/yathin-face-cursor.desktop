@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Face Cursor
+Comment=Move the pointer with your head (Super+Esc stops)
+Exec=yathin-face-cursor --toggle
+Icon=yathin-face-cursor
+Categories=Utility;Accessibility;
+Actions=settings;
+[Desktop Action settings]
+Name=Face Cursor settings
+Exec=yathin-settings --page face

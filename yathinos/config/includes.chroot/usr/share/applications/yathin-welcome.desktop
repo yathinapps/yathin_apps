@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Yathin OS
+Comment=Get Chrome, Yathin AI, Magic Cursor and Face Cursor
+Exec=yathin-welcome
+Icon=yathin-welcome
+Categories=GTK;Utility;
+StartupNotify=true

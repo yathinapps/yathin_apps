@@ -1,0 +1,88 @@
+# Yathin OS desktop defaults (Android / Material You look). Users can change any of these.
+[org/gnome/desktop/interface]
+font-name='Roboto 11'
+document-font-name='Roboto 11'
+gtk-theme='adw-gtk3'
+icon-theme='Papirus'
+cursor-theme='Adwaita'
+color-scheme='default'
+enable-hot-corners=false
+show-battery-percentage=true
+clock-show-weekday=true
+enable-animations=true
+
+[org/gnome/desktop/wm/preferences]
+titlebar-font='Roboto Bold 11'
+button-layout='appmenu:minimize,maximize,close'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/yathinos/yathinos-light.png'
+picture-uri-dark='file:///usr/share/backgrounds/yathinos/yathinos-dark.png'
+picture-options='zoom'
+primary-color='#f8f5fd'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/yathinos/yathinos-dark.png'
+picture-options='zoom'
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+natural-scroll=true
+
+[org/gnome/shell]
+favorite-apps=['yathin-ai.desktop', 'chromium.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Cheese.desktop', 'yathin-game-center.desktop', 'yathin-settings.desktop', 'install-debian.desktop']
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com', 'yathinos-quick@yathinlooops']
+disable-user-extensions=false
+welcome-dialog-last-shown-version='999'
+
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+dock-fixed=true
+extend-height=false
+intellihide=false
+autohide=false
+dash-max-icon-size=48
+icon-size-fixed=true
+show-apps-at-top=true
+show-trash=false
+show-mounts=false
+show-show-apps-button=true
+apply-custom-theme=false
+custom-theme-shrink=true
+transparency-mode='FIXED'
+background-opacity=0.55
+custom-background-color=true
+background-color='#1d1b20'
+running-indicator-style='DOTS'
+click-action='focus-minimize-or-previews'
+hot-keys=false
+disable-overview-on-startup=true
+height-fraction=0.9
+multi-monitor=false
+
+[org/gnome/mutter]
+center-new-windows=true
+dynamic-workspaces=true
+edge-tiling=true
+
+[org/gnome/mutter/wayland/keybindings]
+restore-shortcuts=@as []
+
+[org/gnome/settings-daemon/plugins/media-keys]
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yathin-magic/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yathin-face-stop/']
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yathin-magic]
+name='Magic Cursor'
+command='yathin-magic-cursor'
+binding='<Super><Shift>m'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yathin-face-stop]
+name='Stop Face Cursor'
+command='yathin-face-cursor --stop'
+binding='<Super>Escape'
+
+[org/gnome/settings-daemon/plugins/color]
+night-light-enabled=false
+
+[org/gnome/software]
+first-run=false

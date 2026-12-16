@@ -1,0 +1,5 @@
+#!/bin/sh
+# Face Cursor runs in the bundled venv (MediaPipe + OpenCV, installed at build time)
+PY=/opt/yathinos/venv/bin/python3
+[ -x "$PY" ] || PY=/usr/bin/python3
+exec "$PY" /usr/lib/yathinos/face_cursor.py "$@"

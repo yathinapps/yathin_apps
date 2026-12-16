@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Yathin OS
+Description=Yathin OS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/yathinos
+ScriptFile=/usr/share/plymouth/themes/yathinos/yathinos.script

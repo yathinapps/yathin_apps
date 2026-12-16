@@ -1,0 +1,22 @@
+#!/bin/bash
+# Yathin OS version of calamares-settings-debian's bootloader-config:
+# installs grub-efi-amd64 / grub-pc from the copy cached on the ISO first, so
+# installing works without internet; falls back to apt over the network.
+CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+if [ "$(mount | grep $CHROOT" " | cut -c -16)" = "/dev/mapper/luks" ]; then
+    echo "UMASK=0077" > $CHROOT/etc/initramfs-tools/conf.d/initramfs-permissions
+    chroot $CHROOT apt-get -y install cryptsetup-initramfs cryptsetup keyutils
+fi
+if [ -d /sys/firmware/efi/efivars ]; then PKG=grub-efi-amd64; else PKG=grub-pc; fi
+echo " * Installing $PKG ..."
+DEB=$(ls $CHROOT/usr/share/yathinos/debs/${PKG}_*.deb 2>/dev/null | head -1)
+if [ -n "$DEB" ]; then
+    DEBIAN_FRONTEND=noninteractive chroot $CHROOT dpkg -i "/usr/share/yathinos/debs/$(basename "$DEB")" \
+      || DEBIAN_FRONTEND=noninteractive chroot $CHROOT apt-get -y install $PKG
+else
+    DEBIAN_FRONTEND=noninteractive chroot $CHROOT apt-get -y install $PKG
+fi
+rm -rf $CHROOT/usr/share/yathinos/debs
+sed -i "s/#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/g" $CHROOT/etc/default/grub 2>/dev/null
+chroot $CHROOT /usr/sbin/update-grub
+exit 0

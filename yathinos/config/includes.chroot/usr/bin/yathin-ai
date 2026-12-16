@@ -1,0 +1,9 @@
+#!/bin/sh
+# Yathin AI as its own app window (Chrome if installed, else Chromium)
+URL="https://yathinlooops.pages.dev/yathinai/"
+for b in google-chrome-stable google-chrome chromium; do
+  if command -v "$b" >/dev/null 2>&1; then
+    exec "$b" --app="$URL" --class=YathinAI --user-data-dir="$HOME/.local/share/yathin-ai" --no-first-run --no-default-browser-check "$@"
+  fi
+done
+exec xdg-open "$URL"

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Installs Google Chrome from Google's official apt repository (Chrome cannot be shipped inside the ISO).
+if command -v google-chrome-stable >/dev/null 2>&1; then
+  [ "$1" = "--no-launch" ] || exec google-chrome-stable
+  exit 0
+fi
+command -v notify-send >/dev/null && notify-send -a "Yathin OS" -i yathin-get-chrome "Installing Google Chrome" "This takes a minute or two."
+if pkexec /usr/lib/yathinos/get-chrome-root; then
+  xdg-settings set default-web-browser google-chrome.desktop 2>/dev/null || true
+  xdg-mime default google-chrome.desktop x-scheme-handler/http x-scheme-handler/https text/html 2>/dev/null || true
+  command -v notify-send >/dev/null && notify-send -a "Yathin OS" -i google-chrome "Google Chrome is installed" "It is now your default browser."
+  [ "$1" = "--no-launch" ] || (google-chrome-stable >/dev/null 2>&1 &)
+  exit 0
+fi
+command -v notify-send >/dev/null && notify-send -a "Yathin OS" -i dialog-error "Chrome was not installed" "Check your internet connection and try again."
+exit 1

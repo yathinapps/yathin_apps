@@ -1,0 +1,9 @@
+#!/bin/sh
+# Rename the live boot menu entries to Yathin OS
+for f in isolinux/live.cfg isolinux/menu.cfg boot/grub/grub.cfg; do
+  [ -f "$f" ] || continue
+  sed -i -e 's/Live system (amd64 fail-safe mode)/Yathin OS (safe graphics)/' \
+         -e 's/Live system (amd64)/Try or Install Yathin OS/' \
+         -e 's/Live system/Yathin OS/g' -e 's/menu title Boot menu/menu title Yathin OS/' "$f"
+done
+true

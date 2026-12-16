@@ -1,0 +1,115 @@
+#!/bin/sh
+# Yathin OS customisation, runs inside the chroot at build time.
+set -e
+echo "== Yathin OS hook =="
+
+# ---- identity: os-release / issue / lsb ----
+cat > /usr/lib/os-release <<'OSR'
+PRETTY_NAME="Yathin OS 0.1"
+NAME="Yathin OS"
+VERSION_ID="0.1"
+VERSION="0.1 (bookworm)"
+VERSION_CODENAME=bookworm
+ID=yathinos
+ID_LIKE=debian
+HOME_URL="https://yathinlooops.pages.dev/"
+SUPPORT_URL="https://yathinlooops.pages.dev/"
+BUG_REPORT_URL="https://github.com/yathinapps/yathin_apps/issues"
+LOGO=yathin-os
+OSR
+ln -sf ../usr/lib/os-release /etc/os-release
+echo 'Yathin OS 0.1 \n \l' > /etc/issue
+echo 'Yathin OS 0.1' > /etc/issue.net
+cat > /etc/lsb-release <<'LSB'
+DISTRIB_ID=YathinOS
+DISTRIB_RELEASE=0.1
+DISTRIB_CODENAME=bookworm
+DISTRIB_DESCRIPTION="Yathin OS 0.1"
+LSB
+
+# ---- adw-gtk3 theme (rounded libadwaita look for GTK3 apps), not packaged in bookworm ----
+for v in v6.5 v5.3; do
+  if curl -fsSL "https://github.com/lassekongo83/adw-gtk3/releases/download/$v/adw-gtk3$v.tar.xz" -o /tmp/adw.tar.xz; then
+    tar -xJf /tmp/adw.tar.xz -C /usr/share/themes && rm -f /tmp/adw.tar.xz && echo "adw-gtk3 $v installed" && break
+  fi
+done
+ls /usr/share/themes | grep -i adw || echo "WARN: adw-gtk3 missing, GTK3 apps fall back to Adwaita"
+
+# ---- Face Cursor venv: MediaPipe Face Mesh + OpenCV (offline at runtime) ----
+python3 -m venv --system-site-packages /opt/yathinos/venv
+/opt/yathinos/venv/bin/pip install --no-cache-dir --disable-pip-version-check -q --no-deps mediapipe==0.10.18
+/opt/yathinos/venv/bin/pip install --no-cache-dir --disable-pip-version-check -q \
+    absl-py attrs flatbuffers "numpy<2" "protobuf>=4.25.3,<5" "opencv-python-headless==4.10.0.84"
+/opt/yathinos/venv/bin/python3 - <<'PY'
+import sys, types
+m = types.ModuleType("matplotlib"); m.pyplot = types.ModuleType("matplotlib.pyplot")
+sys.modules["matplotlib"] = m; sys.modules["matplotlib.pyplot"] = m.pyplot
+import numpy as np, cv2, evdev
+from mediapipe.python.solutions import face_mesh
+fm = face_mesh.FaceMesh(max_num_faces=1)
+fm.process(np.zeros((240, 320, 3), np.uint8))
+print("Face Cursor stack OK: opencv", cv2.__version__)
+PY
+
+# ---- Plymouth boot splash ----
+plymouth-set-default-theme yathinos || true
+
+# ---- GDM: default to Xorg so Magic Cursor can capture the screen without portal prompts ----
+if [ -f /etc/gdm3/daemon.conf ]; then
+  grep -q '^WaylandEnable' /etc/gdm3/daemon.conf || sed -i 's/^\[daemon\]/[daemon]\nWaylandEnable=false/' /etc/gdm3/daemon.conf
+fi
+
+# ---- GRUB fonts for the installed-system theme ----
+RF=$(find /usr/share/fonts -name 'Roboto-Regular.ttf' | head -1)
+RB=$(find /usr/share/fonts -name 'Roboto-Bold.ttf' | head -1)
+T=/boot/grub/themes/yathinos
+if [ -n "$RF" ] && command -v grub-mkfont >/dev/null; then
+  for s in 16 20; do grub-mkfont -s $s -o $T/roboto-regular-$s.pf2 "$RF" || true; done
+  [ -n "$RB" ] && grub-mkfont -s 20 -o $T/roboto-bold-20.pf2 "$RB" || true
+fi
+
+# ---- Calamares: Yathin OS branding + offline-capable bootloader step ----
+if [ -d /etc/calamares/branding/debian ]; then
+  B=/etc/calamares/branding/yathinos
+  rm -rf $B; cp -a /etc/calamares/branding/debian $B
+  cp /usr/share/yathinos/art/calamares-logo.png $B/debian-logo.png
+  cp /usr/share/yathinos/art/calamares-welcome.png $B/welcome.png
+  cp /usr/share/yathinos/art/calamares-slide1.png $B/slide1.png
+  sed -i -e 's/^componentName:.*/componentName:   yathinos/' \
+         -e 's/productName: .*/productName:         Yathin OS/' \
+         -e 's/shortProductName: .*/shortProductName:    Yathin OS/' \
+         -e 's/  version: .*/  version:             0.1/' \
+         -e 's/shortVersion: .*/shortVersion:        0.1/' \
+         -e 's/versionedName: .*/versionedName:       Yathin OS 0.1/' \
+         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.1/' \
+         -e 's/bootloaderEntryName: .*/bootloaderEntryName: Yathin OS/' \
+         -e 's#productUrl: .*#productUrl:          https://yathinlooops.pages.dev/#' \
+         -e 's#supportUrl: .*#supportUrl:          https://yathinlooops.pages.dev/#' \
+         -e 's/sidebarBackground: .*/sidebarBackground:    "#1d1b20"/' \
+         -e 's/sidebarTextSelect: .*/sidebarTextSelect:    "#d0bcff"/' $B/branding.desc
+  sed -i 's/^branding: .*/branding: yathinos/' /etc/calamares/settings.conf
+fi
+for f in /usr/share/applications/install-debian.desktop; do
+  [ -f "$f" ] && sed -i -e 's/^Name=.*/Name=Install Yathin OS/' -e 's/^Comment=.*/Comment=Install Yathin OS on this laptop/' -e 's/^Icon=.*/Icon=yathin-os/' "$f"
+done
+install -m 755 /usr/lib/yathinos/bootloader-config /usr/sbin/bootloader-config
+mkdir -p /usr/share/yathinos/debs
+( cd /usr/share/yathinos/debs && apt-get download grub-pc grub-efi-amd64 ) || echo "WARN: could not cache grub debs"
+
+# ---- dconf defaults, icons, schemas ----
+dconf update
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+glib-compile-schemas /usr/share/glib-2.0/schemas || true
+chmod 755 /usr/bin/yathin-* /usr/lib/yathinos/get-chrome-root
+
+# ---- live user: in the input group too (belt and braces next to the uinput udev rule) ----
+sed -i 's/^LIVE_USER_DEFAULT_GROUPS="\(.*\)"/LIVE_USER_DEFAULT_GROUPS="\1 input"/' /etc/live/config.conf 2>/dev/null || true
+mkdir -p /etc/live/config.conf.d
+echo 'LIVE_USER_DEFAULT_GROUPS="audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth input"' > /etc/live/config.conf.d/yathinos.conf
+
+# ---- default browser = Chromium until Chrome is installed ----
+update-alternatives --set x-www-browser /usr/bin/chromium 2>/dev/null || true
+
+# ---- the kernel/initramfs need the new splash ----
+update-initramfs -u -k all || true
+echo "== Yathin OS hook done =="

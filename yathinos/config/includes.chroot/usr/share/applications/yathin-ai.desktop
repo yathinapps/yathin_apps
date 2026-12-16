@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin AI
+Comment=Your AI, built into Yathin OS
+Exec=yathin-ai
+Icon=yathin-ai
+Categories=Network;Utility;
+Keywords=ai;chat;assistant;yathin;
+StartupWMClass=YathinAI
+StartupNotify=true

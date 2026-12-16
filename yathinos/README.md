@@ -1,0 +1,106 @@
+# Yathin OS 0.1
+
+**Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
+
+Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-bit (amd64) laptops. It boots as a **live system** from a USB stick, and you can **install** it from there with the Calamares installer. Everything in it is free and open source, and it's built for free by GitHub Actions.
+
+## What's inside
+
+| | |
+|---|---|
+| **Desktop** | GNOME 43 set up to feel like Android: a dock along the bottom with the app drawer button on the left (Dash to Dock), the full-screen app grid, GNOME Quick Settings with Yathin toggles, the Roboto font, rounded adw-gtk3 / libadwaita styling with a Material You purple accent, Papirus icons, and a Material You wallpaper (light and dark). |
+| **Boot** | GRUB menu and Plymouth splash themed for Yathin OS. |
+| **Yathin AI** | Built in as its own app window (opens <https://yathinlooops.pages.dev/yathinai/>). |
+| **Magic Cursor** | Press **Super+Shift+M**, draw a box around anything on screen, and Yathin AI explains it in a floating card. |
+| **Face Cursor** | Move the pointer with your head using the webcam. It works **fully offline**. |
+| **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About. |
+| **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
+| **Apps** | Chromium (the default browser), Files, Terminal, Text Editor, Calculator, and Camera (Cheese). No LibreOffice, to keep the download small. |
+
+## Download
+
+Get it from the GitHub Release **`yathinos-v0.1`**:
+<https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1>
+
+* If there's one file, `yathinos-0.1-amd64.iso`, that's the whole system.
+* If the ISO went over GitHub's 2 GB limit, the release has parts (`….iso.part00`, `….iso.part01`, …). Download every part, then join them:
+  * Linux / macOS: `cat yathinos-0.1-amd64.iso.part* > yathinos-0.1-amd64.iso`
+  * Windows (Command Prompt): `copy /b yathinos-0.1-amd64.iso.part00 + yathinos-0.1-amd64.iso.part01 yathinos-0.1-amd64.iso`
+* To check the download: `sha256sum -c yathinos-0.1-amd64.iso.sha256`
+
+## Put it on a USB stick (8 GB or bigger)
+
+This **erases the USB stick**.
+
+* **balenaEtcher** (Windows, macOS, Linux): Flash from file → pick the ISO → pick the USB → Flash.
+* **Rufus** (Windows): pick the USB, SELECT the ISO, keep the default "ISO image mode" (or "DD mode" if it asks), then START.
+* **dd** (Linux/macOS): `sudo dd if=yathinos-0.1-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`. Replace `/dev/sdX` with your USB stick, and double-check that it's the USB and not your disk.
+
+Then restart the laptop and open the boot menu. The key is usually F12, F9, F2, Esc or Del, depending on the brand. Choose the USB stick, then **Try or Install Yathin OS**.
+The live user is **yathin** and the password is **live** (you'll need it for "Get Google Chrome" in the live session).
+To install, open **Install Yathin OS** from the dock or the app grid.
+
+> Secure Boot: if the USB won't start, turn Secure Boot off in the laptop's firmware settings.
+> Wi-Fi: Yathin OS ships only open-source parts, so it doesn't include closed-source Wi-Fi firmware. Some laptops (many Intel, Broadcom and Realtek cards) need that firmware for Wi-Fi. Use Ethernet or USB tethering once and run `sudo apt install firmware-iwlwifi` (or `firmware-realtek` / `firmware-misc-nonfree`) after adding `non-free-firmware` to `/etc/apt/sources.list`.
+
+## Try it in VirtualBox
+
+1. New → Name "Yathin OS", Type **Linux**, Version **Debian (64-bit)**.
+2. Memory **4096 MB** or more, 2+ CPUs, a disk of **25 GB** or more.
+3. Settings → Display → Graphics Controller **VMSVGA**, Video memory **128 MB**.
+4. Settings → Storage → the empty optical drive → choose `yathinos-0.1-amd64.iso`.
+5. Start it. To install, run **Install Yathin OS**, then remove the ISO when it's done.
+
+(QEMU: `qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom yathinos-0.1-amd64.iso`)
+
+## Google Chrome
+
+Google doesn't allow Chrome to be shipped inside other operating systems, so Yathin OS comes with **Chromium**, the open-source browser Chrome is built from, as the default browser.
+To get the real Chrome, click **Get Google Chrome** in the Welcome app or the app grid. It asks for your password, adds **Google's official apt repository** (`dl.google.com/linux/chrome/deb`), installs `google-chrome-stable`, and makes Chrome your default browser. Chrome then updates itself through normal system updates.
+
+## Magic Cursor: how to use it
+
+1. Press **Super+Shift+M** (Super is the Windows key). You can also use Yathin Settings → Magic Cursor → Try it now, or the Quick Settings toggle.
+2. The screen dims. **Drag a box** around anything: text, a math problem, a chart, an error message, a picture.
+3. A card appears with Yathin AI's explanation. Tap **Explain / Summarize / Translate / Solve**, or type a follow-up. **Esc** closes it.
+
+Settings → Magic Cursor lets you turn it on or off, change the shortcut, pick the card theme (light, dark, or match system), the selection ring (rainbow glow, Material accent, or classic dashed), and the system pointer style.
+
+*How it works:* only the box you draw is sent, to the Yathin AI Worker's free **vision** mode (`https://yathin-ai.yathinlooops.workers.dev`, the same no-login path the Yathin AI web app uses). You don't need an account or API key. Free use has a daily limit, and the card tells you when you reach it.
+
+## Face Cursor: how to use it
+
+1. Yathin Settings → **Face Cursor** → turn on **Use Face Cursor**, or use the Welcome app or the Quick Settings toggle.
+2. Look straight at the screen. Where your head is now becomes the center of the screen (or press **Recenter**).
+3. **Turn or tilt your head** to move the pointer. **Open your mouth** to click, or choose **a long blink** (about 0.4 s) under "Click by".
+4. **Super+Esc** stops it instantly, from anywhere.
+
+The settings cover speed, smoothing, click gesture, mouth sensitivity, blink length, absolute or relative movement, start at login, and a **live camera preview** that shows the tracked nose, mouth and eyes.
+It runs **entirely on the laptop**: OpenCV and Google's open-source MediaPipe Face Mesh model run on the CPU, and nothing is uploaded. The pointer moves through a virtual input device (`/dev/uinput`), so it works on both Xorg and Wayland.
+
+## Notes and limitations (v0.1)
+
+* **Session type:** the login screen uses **GNOME on Xorg** by default, so Magic Cursor can capture the screen right away. Magic Cursor also supports Wayland through the xdg-desktop-portal Screenshot API, but GNOME may ask for permission. To use Wayland, remove `WaylandEnable=false` from `/etc/gdm3/daemon.conf`. Face Cursor works on both.
+* "Linked from GNOME Settings": GNOME Settings doesn't accept third-party panels, so Yathin Settings is its own app, sitting with the settings apps in the app grid and reachable from Quick Settings.
+* Face Cursor needs a webcam and good, even light. Glasses and beards are usually fine. It hasn't been tested on many webcams yet.
+* The ISO is around 2 GB because of GNOME, Chromium and the Face Cursor model.
+
+## Build it yourself
+
+Every push that changes `yathinos/**` runs `.github/workflows/yathinos-iso.yml`. It runs `build.sh` with live-build inside a `debian:bookworm` container, publishes the release, and boots the ISO in QEMU for screenshots.
+Locally (Debian 12, as root): `sudo ./build.sh . /tmp/yos /tmp/yos/out`
+
+```
+yathinos/
+  build.sh                     live-build config + build
+  art/gen_art.py               wallpaper, GRUB, Plymouth, Calamares art (Pillow)
+  config/package-lists/        Debian packages
+  config/hooks/normal/         build-time setup (os-release, adw-gtk3, Face Cursor venv, Plymouth, Calamares branding)
+  config/bootloaders/          live boot menus (GRUB + isolinux)
+  config/includes.chroot/      files placed into the system
+    usr/lib/yathinos/          the apps (Python, GTK4/libadwaita)
+    etc/dconf/db/local.d/      the Android-like GNOME defaults
+  tests/                       unit tests + headless screenshots
+```
+
+Free and open source. Yathin OS is not affiliated with Google, Android or Debian.

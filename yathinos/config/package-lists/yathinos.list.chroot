@@ -1,0 +1,57 @@
+# ---- base / live ----
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+sudo
+curl
+ca-certificates
+gnupg
+xz-utils
+rsync
+# ---- desktop: GNOME tuned like Android ----
+gnome-core
+gdm3
+xserver-xorg
+gnome-terminal
+nautilus
+gnome-text-editor
+gnome-calculator
+cheese
+gnome-screenshot
+gnome-tweaks
+gnome-shell-extension-dashtodock
+gnome-shell-extension-appindicator
+network-manager-gnome
+fonts-roboto
+fonts-noto-color-emoji
+papirus-icon-theme
+dmz-cursor-theme
+plymouth
+plymouth-themes
+# ---- browser (Chrome can't be redistributed; "Get Google Chrome" installs it) ----
+chromium
+xdg-utils
+# ---- Yathin OS apps ----
+python3
+python3-gi
+python3-gi-cairo
+python3-cairo
+gir1.2-gtk-4.0
+gir1.2-adw-1
+python3-pil
+python3-evdev
+python3-venv
+python3-pip
+libnotify-bin
+dconf-cli
+v4l-utils
+# ---- installer (Calamares) + bootloader bits it needs offline ----
+calamares
+calamares-settings-debian
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+efibootmgr
+os-prober

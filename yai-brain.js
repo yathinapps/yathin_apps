@@ -21,11 +21,12 @@
     var url = typeof u === "string" ? u : (u && u.url) || "", m = /generativelanguage\.googleapis\.com\/v1beta\/models\/([^:?\/]+):generateContent/.exec(url);
     if (!m || eng() !== "yathin" || !o || typeof o.body !== "string") return of(u, o);
     var req; try { req = JSON.parse(o.body) } catch (e) { return of(u, o) }
-    return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: o.signal, body: JSON.stringify({ v: 2, mode: "gem", model: m[1], req: req, auth: sess(), plus: plus() }) }).then(function (r) { if (r.status === 429) r.clone().json().then(limitNote).catch(function () { }); return r });
+    return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: o.signal, body: JSON.stringify({ v: 2, mode: "gem", model: m[1], req: req, auth: sess(), plus: plus(), app: window.YAI_APP, kind: window.YAI_KIND, cont: window.YAI_CONT || undefined }) }).then(function (r) { if (r.status === 429) r.clone().json().then(limitNote).catch(function () { }); return r });
   };
 
   // the Worker enforces Yathin AI's usage limits in every app; say so plainly when one is reached
   function limitNote(j) {
+    if (j && j.maker && window.mk3 && window.mk3.limit) return window.mk3.limit(j);
     if (!j || !(j.limit || /limit/.test(typeof j.error === "string" ? j.error : "")) || document.getElementById("yai-lim")) return;
     var t = j.resetAt ? new Date(j.resetAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
     var img = j.error === "img_limit", d = document.createElement("div"); d.id = "yai-lim";

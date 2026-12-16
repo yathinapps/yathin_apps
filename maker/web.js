@@ -65,12 +65,13 @@
       var p = (edit ? "Here is a website's code:\n\n" + cur.slice(0, 30000) + "\n\nChange it like this: " + q + "\nReturn the FULL updated file." : "Write a complete, beautiful, modern, responsive single-file website for: " + q + ".") +
         " Use one HTML file with inline <style> and <script>. Everything must REALLY work, nothing fake or pretend. The page already has a free helper object called Maker (do not define it, do not add any API keys): for AI chat or answers use `const reply = await Maker.ai(text)` (or `await Maker.ai([{role:\"user\",content:\"...\"},{role:\"assistant\",content:\"...\"}])` for a chat with history); for web search use `const results = await Maker.search(query)` which returns [{title,url,snippet}], and show each result as a link (links open in a new tab by themselves); `Maker.open(url)` opens a site. Show a loading message while waiting and catch errors. Use nice colors, big friendly headings, sections, and Google Fonts if you like. Images: use https://picsum.photos/seed/WORD/1200/800 style links. Kid-friendly content only. Reply with ONLY the HTML code, no explanation.";
       p += " Keep it compact (under 300 lines) so it fits in one reply, and always finish with </html>.";
+      window.YAI_KIND = "code"; window.YAI_CONT = false;
       var t0 = Date.now(), tick = setInterval(function () { $("mkws").textContent = "✨ Writing your website… " + Math.round((Date.now() - t0) / 1000) + "s (big websites can take up to a minute)" }, 1000), t;
       function late(ms) { return new Promise(function (_, no) { setTimeout(function () { no(new Error("timeout")) }, ms) }) }
       try { t = await Promise.race([MK().gem(p, false, 12000), late(100000)]) }
       catch (e1) {   /* own Gemini key failed or hung: try Yathin AI's free servers once */
         $("mkws").textContent = "✨ Trying Yathin AI's servers…";
-        var r = await Promise.race([fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "gem", model: "gemini-flash-latest", auth: sess(), req: { contents: [{ role: "user", parts: [{ text: p }] }], generationConfig: { maxOutputTokens: 12000 } } }) }), late(100000)]).catch(function () { return null });
+        var r = await Promise.race([fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "gem", app: "maker", kind: "code", model: "gemini-flash-latest", auth: sess(), req: { contents: [{ role: "user", parts: [{ text: p }] }], generationConfig: { maxOutputTokens: 12000 } } }) }), late(100000)]).catch(function () { return null });
         var j = r ? await r.json().catch(function () { return {} }) : {}, c = ((j.candidates || [])[0] || {}).content;
         t = c && c.parts ? c.parts.map(function (x) { return x.text || "" }).join("") : "";
         if (!t) { clearInterval(tick); throw new Error((j.error && j.error.message) || (e1.message === "timeout" ? "The AI took too long. Try a shorter description." : "The AI is busy. Try again in a minute.")) }
@@ -79,7 +80,7 @@
       t = cleanCode(t);
       for (var k = 0; k < 3 && t && !/<\/html>\s*$/i.test(t); k++) {   /* the AI ran out of room: ask it to keep going */
         $("mkws").textContent = "✨ Still writing… part " + (k + 2);
-        var more = ""; try { more = await Promise.race([MK().gem("You were writing a single-file website and got cut off. Here is the END of what you wrote so far:\n\n" + t.slice(-2500) + "\n\nContinue EXACTLY from the very next character (do not repeat anything, no explanation, no code fences) and finish the whole file, ending with </html>.", false, 8000), late(100000)]) } catch (e) { break }
+        window.YAI_CONT = true; var more = ""; try { more = await Promise.race([MK().gem("You were writing a single-file website and got cut off. Here is the END of what you wrote so far:\n\n" + t.slice(-2500) + "\n\nContinue EXACTLY from the very next character (do not repeat anything, no explanation, no code fences) and finish the whole file, ending with </html>.", false, 8000), late(100000)]) } catch (e) { break }
         more = String(more || "").replace(/^\s*```(?:html)?\s*/i, "").replace(/```\s*$/, ""); if (!more.trim()) break;
         var tail = t.slice(-300), ov = 0; for (var n = Math.min(300, more.length); n > 20; n--) if (tail.endsWith(more.slice(0, n))) { ov = n; break }
         t += more.slice(ov);
@@ -87,7 +88,7 @@
       var i = t.search(/<!doctype|<html/i); if (i > 0) t = t.slice(i); if (!/<\w/.test(t)) throw new Error("The AI didn't send code. Try again.");
       $("mkwc").value = t; preview(); draftSave(); $("mkws").textContent = (/<\/html>\s*$/i.test(t) ? "Done! " : "Done, but it may be cut off at the end. Ask \"finish the website\" to complete it. ") + "Edit the code or ask for changes (e.g. \"make it dark blue\")."; $("mkwq").value = "";
     } catch (e) { $("mkws").textContent = "⚠️ " + (e.message || "The AI is busy. Try again.") }
-    $("mkwg").disabled = false;
+    window.YAI_KIND = undefined; window.YAI_CONT = false; $("mkwg").disabled = false;
   }
   function needSignin() {
     dialog('<h3>Sign in with Google to publish</h3><p>Websites are hosted on Maker 2.0 under your Google account, so only you can edit them (and see private ones).</p><a class="b" href="../yathinai/" target="_blank" rel="noopener">Sign in to Yathin AI</a> <button type="button" data-x style="background:#eee;color:#111">Close</button>');

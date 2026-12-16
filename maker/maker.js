@@ -69,7 +69,7 @@
   /* ---------------- canvas ---------------- */
   var cv = new fabric.Canvas("c", { preserveObjectStacking: true, backgroundColor: "#ffffff", selectionColor: "rgba(139,92,246,.12)", selectionBorderColor: "#8b5cf6" });
   /* AI+ watermark: drawn after everything else, so nothing can cover it (gone for AI+ members) */
-  function wmPlus() { try { return !!(window.yaiBrain && window.yaiBrain.plus && window.yaiBrain.plus()) } catch (e) { return false } }
+  function wmPlus() { try { return !!(window.mk3 && window.mk3.on()) } catch (e) { return false } }
   function watermark(e) {
     var c = this, ctx = e.ctx; if (!ctx || wmPlus()) return; var objs = c.getObjects().filter(function (o) { return o.prem && o.visible !== false }); if (!objs.length) return;
     var v = c.viewportTransform; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); var rs = ctx.getTransform ? null : null; ctx.restore();
@@ -79,7 +79,7 @@
       var m = Math.max(24, Math.min(r.width, r.height) * (o.isBg ? .06 : .16)), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = Math.hypot(r.width, r.height) / 2 + m;
       ctx.translate(cx, cy); ctx.rotate(-Math.PI / 7); ctx.font = "800 " + m + "px Montserrat, Poppins, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.lineWidth = Math.max(1.5, m * .08); ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.fillStyle = "rgba(255,255,255,.55)";
-      var t = "Maker 2.0 ✨ AI+", gx = ctx.measureText(t).width + m * 1.4, gy = m * 2.6;
+      var t = "Maker 3.0 ✨", gx = ctx.measureText(t).width + m * 1.4, gy = m * 2.6;
       for (var y = -R; y <= R; y += gy) for (var x = -R + ((y / gy) % 2 ? gx / 2 : 0); x <= R; x += gx) { ctx.strokeText(t, x, y); ctx.fillText(t, x, y) }
       ctx.restore();
     });
@@ -270,8 +270,8 @@
       buildSpec(t, W, H, sc).then(function () { sc.renderAll(); var u = ""; try { u = sc.toDataURL({ format: "jpeg", quality: .8 }) } catch (e) { } sc.dispose(); ok(u) });
     });
   }
-  function isPlus() { try { return !!(window.yaiBrain && window.yaiBrain.plus && window.yaiBrain.plus()) } catch (e) { return false } }
-  function plusOK(t) { if (t && t.plus && !isPlus()) toast("✨ AI+ template: it has a Maker 2.0 watermark until you get AI+.", 3500); return true }
+  function isPlus() { try { return !!(window.mk3 && window.mk3.on()) } catch (e) { return false } }
+  function plusOK(t) { if (t && t.plus && !isPlus()) { toast("✨ Maker 3.0 template: it has a watermark until you get Maker 3.0.", 3500) }; return true }
   var TH = [], TQ = [], TB = false, TF = -1;
   function thumbQ(i) { if (TH[i] || TQ.indexOf(i) >= 0) return; TQ.push(i); if (!TB) thumbRun() }
   async function thumbRun() { TB = true; try { await document.fonts.ready } catch (e) { } while (TQ.length) { var i = TQ.shift(); if (!TH[i]) TH[i] = await tplThumb(TPL[i]); document.querySelectorAll('img[data-ti="' + i + '"]').forEach(function (im) { im.src = TH[i] }) } TB = false }
@@ -282,7 +282,7 @@
     var cnt = SIZES.map(function (s, k) { return TPL.filter(function (t) { return t.s === k }).length });
     $("tchips").innerHTML = '<button type="button" data-f="-1" class="' + (TF < 0 ? "on" : "") + '">All (' + TPL.length + ')</button>' + SIZES.map(function (s, k) { return cnt[k] ? '<button type="button" data-f="' + k + '" class="' + (TF === k ? "on" : "") + '">' + esc(s[0]) + ' (' + cnt[k] + ')</button>' : "" }).join("");
     $("tchips").querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { TF = +b.dataset.f; tplRender() } });
-    $("tgrid").innerHTML = TPL.map(function (t, i) { return TF >= 0 && t.s !== TF ? "" : '<button class="tcard' + (t.plus ? ' tplus' : '') + '" data-t="' + i + '" type="button"><img data-ti="' + i + '" alt="" loading="lazy"><b>' + esc(t.n) + (t.plus ? ' <i class="pbadge">✨ AI+</i>' : '') + '</b><small>' + SIZES[t.s][0] + '</small></button>' }).join("");
+    $("tgrid").innerHTML = TPL.map(function (t, i) { return TF >= 0 && t.s !== TF ? "" : '<button class="tcard' + (t.plus ? ' tplus' : '') + '" data-t="' + i + '" type="button"><img data-ti="' + i + '" alt="" loading="lazy"><b>' + esc(t.n) + (t.plus ? ' <i class="pbadge">✨ 3.0</i>' : '') + '</b><small>' + SIZES[t.s][0] + '</small></button>' }).join("");
     $("tgrid").querySelectorAll("[data-t]").forEach(function (b) { b.onclick = function () { var t = TPL[+b.dataset.t], s = SIZES[t.s]; if (!plusOK(t)) return; newDesign(t.n, s[1], s[2], t) } });
     lazy($("tgrid"));
   }
@@ -341,7 +341,7 @@
     fabric.loadSVGFromURL(u, function (objs, opts) {
       if (!objs || !objs.length) return toast("Couldn't load that one. Try another.", 2500);
       var g = fabric.util.groupSVGElements(objs, opts), k = M() * .26 / Math.max(g.width || 1, g.height || 1);
-      g.set({ scaleX: k, scaleY: k, nm: id.split(":")[1].replace(/-(fill|bold)$/, "").replace(/-/g, " ") }); if (prem) { g.prem = true; if (!wmPlus()) toast("✨ AI+ sticker: it has a watermark until you get AI+.", 3000) } put(g); changed();
+      g.set({ scaleX: k, scaleY: k, nm: id.split(":")[1].replace(/-(fill|bold)$/, "").replace(/-/g, " ") }); if (prem) { g.prem = true; if (!wmPlus()) toast("✨ Maker 3.0 sticker: it has a watermark until you get Maker 3.0.", 3000) } put(g); changed();
     }, null, { crossOrigin: "anonymous" });
   }
   function elSearch() {
@@ -363,11 +363,11 @@
   var PH = { q: "", items: [] };
   function panel(p) {
     curP = p; document.querySelectorAll("#rail button").forEach(function (b) { b.classList.toggle("on", b.dataset.p === p) }); var P = $("panel"); P.classList.add("open"); var h = "";
-    if (p === "tpl") { var rk = D ? D.w / D.h : 1, ord = TPL.map(function (t, i) { var z = SIZES[t.s]; return [Math.abs(Math.log(z[1] / z[2] / rk)), i] }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1] }); h = '<h4>Templates</h4><p class="muted" style="margin:0 0 10px">Best fits for this page size first.</p><div class="pg2">' + ord.map(function (o) { var i = o[1], t = TPL[i]; return '<button data-tp="' + i + '" title="' + esc(t.n) + (t.plus ? ' (AI+)' : '') + '"' + (t.plus ? ' class="tplus"' : '') + '>' + (t.plus ? '<i class="pbadge pb2">✨</i>' : '') + '<img data-ti="' + i + '" alt="" style="object-fit:contain;background:#f0f0f3"></button>' }).join("") + '</div>' }
+    if (p === "tpl") { var rk = D ? D.w / D.h : 1, ord = TPL.map(function (t, i) { var z = SIZES[t.s]; return [Math.abs(Math.log(z[1] / z[2] / rk)), i] }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1] }); h = '<h4>Templates</h4><p class="muted" style="margin:0 0 10px">Best fits for this page size first.</p><div class="pg2">' + ord.map(function (o) { var i = o[1], t = TPL[i]; return '<button data-tp="' + i + '" title="' + esc(t.n) + (t.plus ? ' (Maker 3.0)' : '') + '"' + (t.plus ? ' class="tplus"' : '') + '>' + (t.plus ? '<i class="pbadge pb2">✨</i>' : '') + '<img data-ti="' + i + '" alt="" style="object-fit:contain;background:#f0f0f3"></button>' }).join("") + '</div>' }
     if (p === "el") h = '<h4>Elements</h4><div style="display:flex;gap:6px"><input class="inp" id="elq" placeholder="Search 100,000+ icons and stickers" style="flex:1;min-width:0"><button class="btn" id="elgo" type="button" style="padding:8px 12px">🔍</button></div><div id="elr" class="pg ico" style="margin-top:8px"></div>' +
       '<h4>Shapes</h4><div class="pg">' + SHAPES.map(function (s, i) { return '<button data-sh="' + i + '" title="' + esc(s[2] || "Shape") + '">' + s[0] + '</button>' }).join("") + '</div>' +
       '<h4>Lines & arrows</h4><div class="pg ico">' + LINES.map(function (s, i) { return '<button data-ln="' + i + '" title="Line">' + s[0] + '</button>' }).join("") + ARROWS.map(function (n) { return '<button data-svg="ph:' + n + '-bold" title="Arrow"><img src="' + ICO + 'ph/' + n + '-bold.svg" alt=""></button>' }).join("") + '</div>' +
-      '<h4>Stickers <span class="muted" style="text-transform:none;font-weight:500">✨ = AI+ (watermark)</span></h4><div class="pg ico">' + STK.map(function (n, i) { var pr = i % 3 === 2; return '<button data-svg="fluent-emoji-flat:' + n + '"' + (pr ? ' data-prem="1" class="tplus"' : '') + ' title="' + n.replace(/-/g, " ") + (pr ? " (AI+)" : "") + '">' + (pr ? '<i class="pbadge pb2">✨</i>' : '') + '<img loading="lazy" src="' + ICO + 'fluent-emoji-flat/' + n + '.svg" alt=""></button>' }).join("") + '</div>' +
+      '<h4>Stickers <span class="muted" style="text-transform:none;font-weight:500">✨ = Maker 3.0 (watermark until you get it)</span></h4><div class="pg ico">' + STK.map(function (n, i) { var pr = i % 3 === 2; return '<button data-svg="fluent-emoji-flat:' + n + '"' + (pr ? ' data-prem="1" class="tplus"' : '') + ' title="' + n.replace(/-/g, " ") + (pr ? " (Maker 3.0)" : "") + '">' + (pr ? '<i class="pbadge pb2">✨</i>' : '') + '<img loading="lazy" src="' + ICO + 'fluent-emoji-flat/' + n + '.svg" alt=""></button>' }).join("") + '</div>' +
       '<h4>Icons</h4><div class="pg ico">' + ICONS.map(function (n) { return '<button data-svg="ph:' + n + '-fill" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" src="' + ICO + 'ph/' + n + '-fill.svg" alt=""></button>' }).join("") + '</div>' +
       '<h4>Emojis</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + EMO.map(function (e) { return '<button data-em="' + e + '" style="font-size:24px">' + e + '</button>' }).join("") + '</div>';
     if (p === "tx") h = '<h4>Text</h4>' + TXS.map(function (t, i) { return '<button class="tbtn" data-tx="' + i + '" style="font:' + (t[1].weight || 400) + ' ' + Math.round(t[1].s * 260) + 'px ' + t[1].font + '">' + t[0] + '</button>' }).join("") + '<h4>Text styles</h4><div class="pg2">' + COMBOS.map(function (c, i) { return '<button data-cb="' + i + '" style="font-size:20px;font-family:\'' + c[1].font + '\';color:' + (c[1].color || "#8b5cf6") + ';aspect-ratio:auto;padding:14px 4px;' + (c[1].fx === "neon" ? "background:#111;text-shadow:0 0 10px " + c[1].color : c[1].fx === "highlight" ? "background:#fef9c3" : "") + '">' + c[0] + '</button>' }).join("") + '</div><p class="muted" style="margin-top:12px">Pick a text box, then use Effects in the top bar for shadow, outline, neon and more.</p>';
@@ -570,6 +570,7 @@
   function needKey() { if (getKey().length >= 20) return false; if (window.yaiBrain) { if (confirm("No Gemini key yet. Use Yathin AI instead? It's free and needs no key.\n\nPress Cancel to paste a Gemini key.")) { yaiBrain.set("yathin", true); try { if (!L.getItem("ya-gemini-key")) L.setItem("ya-gemini-key", "yathin-ai-brain-no-key-needed") } catch (e) { } return false } } var b = $("ya-key-btn"); if (b) b.click(); return getKey().length < 20 }
   function yathin() { return window.yaiBrain && yaiBrain.engine() === "yathin" }
   window.mkMaker = {
+    redraw: function () { try { cv.requestRenderAll() } catch (e) { } },
     gem: function (p, j, m) { return gem(p, j, m) }, toast: function (t, ms) { toast(t, ms) }, gate: function (fn) { return gate(fn) }, design: function () { return D ? { name: $("dname").value || D.name, w: D.w, h: D.h, n: D.pages.length } : null },
     pages: async function () {
       save(); var out = [];

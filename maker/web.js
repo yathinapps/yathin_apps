@@ -91,7 +91,7 @@
     window.YAI_KIND = undefined; window.YAI_CONT = false; $("mkwg").disabled = false;
   }
   function needSignin() {
-    dialog('<h3>Sign in with Google to publish</h3><p>Websites are hosted on Maker 2.0 under your Google account, so only you can edit them (and see private ones).</p><a class="b" href="../yathinai/" target="_blank" rel="noopener">Sign in to Yathin AI</a> <button type="button" data-x style="background:#eee;color:#111">Close</button>');
+    dialog('<h3>Sign in with Google to publish</h3><p>Websites are hosted on Maker 2.0 under your Google account, so only you can edit them (and see private ones).</p><div id="wgs" style="display:flex;flex-direction:column;align-items:center;margin:6px 0 10px"></div><button type="button" data-x style="background:#eee;color:#111">Close</button>'); if (window.mk3 && mk3.gSignIn) mk3.gSignIn(document.getElementById("wgs"), function () { var d = document.getElementById("wgs"); if (d) d.innerHTML = "<p>✅ Signed in. Press Publish again.</p>" });
   }
   function dialog(h) { var o = $("mkwd"); if (o) o.remove(); o = document.createElement("div"); o.id = "mkwd"; o.innerHTML = '<div class="mkwd" role="dialog" aria-modal="true">' + h + '</div>'; document.body.appendChild(o); o.onclick = function (e) { if (e.target === o || e.target.hasAttribute("data-x")) o.remove() }; return o }
   async function publish(html, name, kind, vis) {

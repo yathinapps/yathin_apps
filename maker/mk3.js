@@ -26,16 +26,38 @@
       '<ul><li>🎨 Every Maker 3.0 template and element, no watermark</li><li>🎬 150 Maker 3.0 animations for elements and pages</li><li>✂️ Background remover and 🎯 screen color picker</li><li>🤖 No limits on Maker AI (free: 25, then you wait)</li><li>🌐 No limits on AI website coding (free: 5, then you wait)</li><li>👤 Uses your Yathin AI account</li></ul>' +
       (has ? '<p class="mk3n" style="font-size:15px;color:#111">✅ You have Maker 3.0' + (st && st.admin && !st.mk3Plan ? " (admin)" : "") + '.</p>' :
         '<div class="mk3p"><button type="button" data-p="month"><small>Monthly</small><b>$5.99</b><small>per month</small></button><button type="button" data-p="year" class="sel"><small>Yearly · save 57%</small><b>$30.99</b><small>per year</small></button></div>' +
-        '<p class="mk3n">' + (admin ? "Admin: checkout is in Stripe TEST mode, no real money." : !sess() ? "Sign in with Google in Yathin AI to get Maker 3.0." : "Maker 3.0 is coming soon.") + ' Renews until you cancel. 18+ to buy.</p>') +
+        '<p class="mk3n">' + (admin ? "Admin: checkout is in Stripe TEST mode, no real money." : !sess() ? "Sign in with Google to get Maker 3.0." : "Maker 3.0 is coming soon.") + ' Renews until you cancel. 18+ to buy.</p>') +
       '<div class="mk3f"><button type="button" class="mk3x">' + (has ? "Close" : "Not now") + '</button>' + (has ? "" : '<button type="button" class="mk3go"' + (admin || !sess() ? "" : " disabled") + '>' + (admin ? "Get Maker 3.0" : !sess() ? "Sign in" : "Coming soon") + '</button>') + '</div></div>';
     document.body.appendChild(o);
     o.onclick = function (e) { if (e.target === o || e.target.classList.contains("mk3x")) o.remove() };
     o.querySelectorAll("[data-p]").forEach(function (b) { b.onclick = function () { plan = b.dataset.p; o.querySelectorAll("[data-p]").forEach(function (x) { x.classList.toggle("sel", x === b) }) } });
     var go = o.querySelector(".mk3go"); if (go) go.onclick = function () {
-      if (!sess()) { window.open("../yathinai/", "_blank"); return }
+      if (!sess()) { var f = o.querySelector(".mk3f"); go.remove(); var box = document.createElement("div"); box.style.cssText = "padding:0 22px 18px"; f.parentNode.insertBefore(box, f); signIn(box, function () { open(why) }); return }
       go.disabled = true; go.textContent = "Opening checkout…";
       bill({ op: "maker3", plan: plan }).then(function (j) { if (j.url) location.href = j.url; else { go.textContent = j.error === "maker3_soon" ? "Coming soon" : "Try again"; go.disabled = j.error === "maker3_soon" } }).catch(function () { go.disabled = false; go.textContent = "Try again" });
     };
+  }
+  // ---- Google sign-in right here (same Yathin AI account), no trip to Yathin AI ----
+  var GCID = "148201480683-9894qd6i7mjoqmrujbvq50k0pekqtafs.apps.googleusercontent.com", gisP = null;
+  function gis() { if (window.google && google.accounts && google.accounts.id) return Promise.resolve(); if (!gisP) gisP = new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = ok; sc.onerror = function () { gisP = null; no() }; document.head.appendChild(sc) }); return gisP }
+  function gDone(r, then) {
+    try {
+      var b = r.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"), j = JSON.parse(decodeURIComponent(escape(atob(b)))), em = (j.email || "").toLowerCase(); if (!em) throw 0;
+      return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "auth", credential: r.credential }) }).then(function (x) { return x.json() }).then(function (k) {
+        if (!k.ok || !k.session) throw 0;
+        L.setItem("yai-user", em); L.setItem("yai2-sess", JSON.stringify({ u: k.email || em, t: k.session, x: Date.now() + (k.days || 30) * 864e5 - 36e5 }));
+        L.setItem("yai-name", j.given_name || j.name || em.split("@")[0]); if (j.picture) L.setItem("yai-pic", j.picture);
+        return refresh(true).then(function () { draw(); if (then) then() });
+      });
+    } catch (e) { return Promise.reject(e) }
+  }
+  function signIn(box, then) {
+    box.innerHTML = '<p class="mk3n" style="margin:0 0 8px">Sign in with your Google account. It\'s the same account as Yathin AI.</p><div class="mk3g" style="min-height:44px">Loading Google sign-in…</div><p class="mk3n mk3e" style="color:#b91c1c;margin:6px 0 0"></p>';
+    var g = box.querySelector(".mk3g"), er = box.querySelector(".mk3e");
+    gis().then(function () {
+      google.accounts.id.initialize({ client_id: GCID, ux_mode: "popup", callback: function (r) { g.textContent = "Signing you in…"; gDone(r, then).catch(function () { er.textContent = "Google sign-in didn't work. Try again."; signIn(box, then) }) } });
+      g.textContent = ""; google.accounts.id.renderButton(g, { type: "standard", theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: 280 });
+    }).catch(function () { g.textContent = ""; er.textContent = "Couldn't load Google sign-in. Check your internet and try again." });
   }
   function limit(j) {
     if (document.getElementById("mk3d")) return;
@@ -55,6 +77,6 @@
     else refresh(false);
     addEventListener("storage", function (e) { if (e.key === "yai2-sess") refresh(true) });
   }
-  window.mk3 = { on: on, open: open, limit: limit, refresh: refresh };
+  window.mk3 = { gSignIn: signIn, signIn: function (then) { open("Sign in to use Maker 3.0."); var g = document.querySelector('#mk3d .mk3go'); if (g && !sess()) g.click() }, on: on, open: open, limit: limit, refresh: refresh };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(mount, 0) }); else setTimeout(mount, 0);
 })();

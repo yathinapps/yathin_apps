@@ -39,6 +39,7 @@ html,body{margin:0;height:100%;background:#fff;font-family:Geist,Inter,system-ui
     h = i >= 0 ? h.slice(0, i) + FOOT + h.slice(i) : h + FOOT;
     var f = document.createElement("iframe"); f.id = "f"; f.title = j.name;
     f.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads");
+    var SDK = new URL("../sdk.js?v=2", location.href).href, hm = /<head[^>]*>/i.exec(h), tag = '<script src="' + SDK + '"><\/script>'; h = hm ? h.slice(0, hm.index + hm[0].length) + tag + h.slice(hm.index + hm[0].length) : tag + h;
     f.srcdoc = h; M.remove(); document.body.appendChild(f);
     if (j.own) { var o = document.createElement("div"); o.className = "own"; o.innerHTML = (j.vis === "private" ? "🔒 Private · only you" : "🌍 Public") + ' <a href="../#websites">Edit</a>'; document.body.appendChild(o) }
   }).catch(function () { show("Couldn't load it", "Check your internet and try again.", '<button onclick="location.reload()">Try again</button>') });

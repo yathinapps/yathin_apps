@@ -1,6 +1,8 @@
 /* Maker 2.0 Websites: code a website (or turn a design into one) and host it on Maker, public or private. */
 (function () {
   var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", L = localStorage, $ = function (i) { return document.getElementById(i) }, MK = function () { return window.mkMaker || {} };
+  var SDK = new URL("sdk.js?v=2", location.href).href;
+  function withSdk(h) { h = String(h || ""); var tag = '<script src="' + SDK + '"><\/script>'; var m = /<head[^>]*>/i.exec(h); return m ? h.slice(0, m.index + m[0].length) + tag + h.slice(m.index + m[0].length) : tag + h }
   var SITE = location.href.replace(/[#?].*$/, "").replace(/[^\/]*$/, "") + "site/?id=";
   function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
@@ -31,7 +33,7 @@
       '<span class="mkw-vis" role="group" aria-label="Who can see it"><button type="button" data-v="public">🌍 Public</button><button type="button" data-v="private">🔒 Private</button></span><button type="button" class="pub" id="mkwp">🚀 Publish</button></div>' +
       '<div class="mkw-m" id="mkwm"><div class="mkw-l"><div class="mkw-ai"><input id="mkwq" placeholder="✨ Describe a website and AI codes it, e.g. a page for my lemonade stand"><button type="button" id="mkwg">Write it</button></div>' +
       '<textarea id="mkwc" spellcheck="false" placeholder="Your website code (HTML, CSS, JavaScript) shows up here." aria-label="HTML, CSS and JavaScript code"></textarea><div id="mkws">HTML, CSS and JavaScript. The preview updates as you type.</div></div>' +
-      '<div class="mkw-r"><iframe id="mkwf" title="Preview" sandbox="allow-scripts allow-forms allow-modals"></iframe></div></div>';
+      '<div class="mkw-r"><iframe id="mkwf" title="Preview" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"></iframe></div></div>';
     document.body.appendChild(d);
     $("mkwx").onclick = function () { draftSave(); d.classList.remove("on"); document.documentElement.style.overflow = ""; list() };
     $("mkwtab").onclick = function () { var m = $("mkwm"); m.classList.toggle("pv"); this.textContent = m.classList.contains("pv") ? "‹/› Code" : "👁 Preview" };
@@ -43,7 +45,7 @@
     $("mkwg").onclick = aiWrite; $("mkwq").onkeydown = function (e) { if (e.key === "Enter") aiWrite() };
   }
   function visDraw() { document.querySelectorAll("#mkw .mkw-vis button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === W.vis) }) }
-  function preview() { var c = $("mkwc").value; $("mkwf").srcdoc = c.trim() ? c : EMPTY }
+  function preview() { var c = $("mkwc").value; $("mkwf").srcdoc = c.trim() ? withSdk(c) : EMPTY }
   function openCode(o) {
     mount(); o = o || {}; var dr = null; try { dr = JSON.parse(L.getItem("mk-web-draft") || "null") } catch (e) { }
     if (o.fresh) dr = null; if (o.code != null) dr = { id: o.id || "", name: o.name, vis: o.vis, code: o.code };
@@ -56,7 +58,7 @@
     $("mkwg").disabled = true; $("mkws").textContent = "✨ Writing your website…";
     try {
       var p = (edit ? "Here is a website's code:\n\n" + cur.slice(0, 30000) + "\n\nChange it like this: " + q + "\nReturn the FULL updated file." : "Write a complete, beautiful, modern, responsive single-file website for: " + q + ".") +
-        " Use one HTML file with inline <style> and <script>. Use nice colors, big friendly headings, sections, and Google Fonts if you like. Images: use https://picsum.photos/seed/WORD/1200/800 style links. Kid-friendly content only. Reply with ONLY the HTML code, no explanation.";
+        " Use one HTML file with inline <style> and <script>. Everything must REALLY work, nothing fake or pretend. The page already has a free helper object called Maker (do not define it, do not add any API keys): for AI chat or answers use `const reply = await Maker.ai(text)` (or `await Maker.ai([{role:\"user\",content:\"...\"},{role:\"assistant\",content:\"...\"}])` for a chat with history); for web search use `const results = await Maker.search(query)` which returns [{title,url,snippet}], and show each result as a link (links open in a new tab by themselves); `Maker.open(url)` opens a site. Show a loading message while waiting and catch errors. Use nice colors, big friendly headings, sections, and Google Fonts if you like. Images: use https://picsum.photos/seed/WORD/1200/800 style links. Kid-friendly content only. Reply with ONLY the HTML code, no explanation.";
       p += " Keep it compact (under 300 lines) so it fits in one reply, and always finish with </html>.";
       var t0 = Date.now(), tick = setInterval(function () { $("mkws").textContent = "✨ Writing your website… " + Math.round((Date.now() - t0) / 1000) + "s (big websites can take up to a minute)" }, 1000), t;
       function late(ms) { return new Promise(function (_, no) { setTimeout(function () { no(new Error("timeout")) }, ms) }) }

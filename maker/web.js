@@ -6,7 +6,7 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
   function toast(t, ms) { if (MK().toast) MK().toast(t, ms); else alert(t) }
   function api(body) { return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "site", auth: sess() }, body)) }).then(function (r) { return r.json() }) }
-  var STARTER = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>My website</title>\n<style>\n  body { margin: 0; font-family: system-ui, sans-serif; color: #111; }\n  header { padding: 80px 24px; text-align: center; background: linear-gradient(135deg, #a855f7, #ec4899); color: #fff; }\n  h1 { font-size: 48px; margin: 0 0 10px; }\n  section { max-width: 760px; margin: 0 auto; padding: 48px 24px; line-height: 1.6; }\n  button { background: #111; color: #fff; border: 0; border-radius: 999px; padding: 12px 22px; font-size: 16px; cursor: pointer; }\n</style>\n</head>\n<body>\n<header>\n  <h1>Hello, world!</h1>\n  <p>This is my first website, made with Maker 2.0.</p>\n</header>\n<section>\n  <h2>About me</h2>\n  <p>Write something about yourself here.</p>\n  <button onclick="alert(\'Thanks for visiting!\')">Say hi</button>\n</section>\n</body>\n</html>\n';
+  var STARTER = "", EMPTY = '<!doctype html><html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;color:#888;background:#fafafa;text-align:center"><div><div style="font-size:44px">🌐</div><h2 style="margin:8px 0 4px;color:#333">No site to view</h2><p style="margin:0">Describe a website above and press Write it, or type your code.</p></div></body></html>';
 
   var css = document.createElement("style");
   css.textContent = "#mkw{position:fixed;inset:0;z-index:150;background:#f5f5f7;display:none;flex-direction:column;font-family:Geist,Inter,system-ui,sans-serif;color:#111}#mkw.on{display:flex}" +
@@ -30,7 +30,7 @@
     d.innerHTML = '<div class="mkw-t"><button type="button" id="mkwx">← Back</button><input id="mkwn" aria-label="Website name" value="My website"><button type="button" class="mkw-tab" id="mkwtab">👁 Preview</button><span style="flex:1"></span>' +
       '<span class="mkw-vis" role="group" aria-label="Who can see it"><button type="button" data-v="public">🌍 Public</button><button type="button" data-v="private">🔒 Private</button></span><button type="button" class="pub" id="mkwp">🚀 Publish</button></div>' +
       '<div class="mkw-m" id="mkwm"><div class="mkw-l"><div class="mkw-ai"><input id="mkwq" placeholder="✨ Describe a website and AI codes it, e.g. a page for my lemonade stand"><button type="button" id="mkwg">Write it</button></div>' +
-      '<textarea id="mkwc" spellcheck="false" aria-label="HTML, CSS and JavaScript code"></textarea><div id="mkws">HTML, CSS and JavaScript. The preview updates as you type.</div></div>' +
+      '<textarea id="mkwc" spellcheck="false" placeholder="Your website code (HTML, CSS, JavaScript) shows up here." aria-label="HTML, CSS and JavaScript code"></textarea><div id="mkws">HTML, CSS and JavaScript. The preview updates as you type.</div></div>' +
       '<div class="mkw-r"><iframe id="mkwf" title="Preview" sandbox="allow-scripts allow-forms allow-modals"></iframe></div></div>';
     document.body.appendChild(d);
     $("mkwx").onclick = function () { draftSave(); d.classList.remove("on"); document.documentElement.style.overflow = ""; list() };
@@ -39,27 +39,38 @@
     $("mkwc").onkeydown = function (e) { if (e.key === "Tab") { e.preventDefault(); var t = this, a = t.selectionStart; t.setRangeText("  ", a, t.selectionEnd, "end"); t.oninput() } };
     $("mkwn").oninput = draftSave;
     d.querySelectorAll(".mkw-vis button").forEach(function (b) { b.onclick = function () { W.vis = b.dataset.v; visDraw(); draftSave() } });
-    $("mkwp").onclick = function () { publish($("mkwc").value, $("mkwn").value, "code") };
+    $("mkwp").onclick = function () { if (!$("mkwc").value.trim()) return toast("There's no website yet. Write it or type some code first."); publish($("mkwc").value, $("mkwn").value, "code") };
     $("mkwg").onclick = aiWrite; $("mkwq").onkeydown = function (e) { if (e.key === "Enter") aiWrite() };
   }
   function visDraw() { document.querySelectorAll("#mkw .mkw-vis button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === W.vis) }) }
-  function preview() { $("mkwf").srcdoc = $("mkwc").value }
+  function preview() { var c = $("mkwc").value; $("mkwf").srcdoc = c.trim() ? c : EMPTY }
   function openCode(o) {
     mount(); o = o || {}; var dr = null; try { dr = JSON.parse(L.getItem("mk-web-draft") || "null") } catch (e) { }
     if (o.fresh) dr = null; if (o.code != null) dr = { id: o.id || "", name: o.name, vis: o.vis, code: o.code };
-    W.id = dr && dr.id || ""; W.vis = dr && dr.vis || "public"; $("mkwn").value = dr && dr.name || "My website"; $("mkwc").value = dr && dr.code || STARTER;
+    W.id = dr && dr.id || ""; W.vis = dr && dr.vis || "public"; $("mkwn").value = dr && dr.name || "My website"; $("mkwc").value = dr && dr.code && !/Hello, world!<\/h1>\s*\n\s*<p>This is my first website, made with Maker 2\.0/.test(dr.code) ? dr.code : STARTER;
     visDraw(); preview(); $("mkw").classList.add("on"); document.documentElement.style.overflow = "hidden"; draftSave();
   }
   async function aiWrite() {
     var q = $("mkwq").value.trim(); if (!q) return $("mkwq").focus(); if (!MK().gem) return toast("AI isn't ready yet. Try again.");
-    var cur = $("mkwc").value, edit = cur && cur !== STARTER && /edit|change|add|make it|remove|fix|more/i.test(q);
+    var cur = $("mkwc").value, edit = cur && cur !== STARTER && /edit|change|add|make it|remove|fix|more|finish|complete/i.test(q);
     $("mkwg").disabled = true; $("mkws").textContent = "✨ Writing your website…";
     try {
       var p = (edit ? "Here is a website's code:\n\n" + cur.slice(0, 30000) + "\n\nChange it like this: " + q + "\nReturn the FULL updated file." : "Write a complete, beautiful, modern, responsive single-file website for: " + q + ".") +
         " Use one HTML file with inline <style> and <script>. Use nice colors, big friendly headings, sections, and Google Fonts if you like. Images: use https://picsum.photos/seed/WORD/1200/800 style links. Kid-friendly content only. Reply with ONLY the HTML code, no explanation.";
-      var t = await MK().gem(p, false, 12000); t = String(t || "").replace(/^[\s\S]*?```(?:html)?\s*/i, function (m) { return /```/.test(m) ? "" : m }).replace(/```[\s\S]*$/, "").trim();
+      p += " Keep it compact (under 300 lines) so it fits in one reply, and always finish with </html>.";
+      var t0 = Date.now(), tick = setInterval(function () { $("mkws").textContent = "✨ Writing your website… " + Math.round((Date.now() - t0) / 1000) + "s (big websites can take up to a minute)" }, 1000), t;
+      function late(ms) { return new Promise(function (_, no) { setTimeout(function () { no(new Error("timeout")) }, ms) }) }
+      try { t = await Promise.race([MK().gem(p, false, 12000), late(100000)]) }
+      catch (e1) {   /* own Gemini key failed or hung: try Yathin AI's free servers once */
+        $("mkws").textContent = "✨ Trying Yathin AI's servers…";
+        var r = await Promise.race([fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "gem", model: "gemini-flash-latest", auth: sess(), req: { contents: [{ role: "user", parts: [{ text: p }] }], generationConfig: { maxOutputTokens: 12000 } } }) }), late(100000)]).catch(function () { return null });
+        var j = r ? await r.json().catch(function () { return {} }) : {}, c = ((j.candidates || [])[0] || {}).content;
+        t = c && c.parts ? c.parts.map(function (x) { return x.text || "" }).join("") : "";
+        if (!t) { clearInterval(tick); throw new Error((j.error && j.error.message) || (e1.message === "timeout" ? "The AI took too long. Try a shorter description." : "The AI is busy. Try again in a minute.")) }
+      }
+      clearInterval(tick); t = String(t || "").replace(/^[\s\S]*?```(?:html)?\s*/i, function (m) { return /```/.test(m) ? "" : m }).replace(/```[\s\S]*$/, "").trim();
       var i = t.search(/<!doctype|<html/i); if (i > 0) t = t.slice(i); if (!/<\w/.test(t)) throw new Error("The AI didn't send code. Try again.");
-      $("mkwc").value = t; preview(); draftSave(); $("mkws").textContent = "Done! Edit the code or ask for changes (e.g. \"make it dark blue\")."; $("mkwq").value = "";
+      $("mkwc").value = t; preview(); draftSave(); $("mkws").textContent = (/<\/html>\s*$/i.test(t) ? "Done! " : "Done, but it may be cut off at the end. Ask \"finish the website\" to complete it. ") + "Edit the code or ask for changes (e.g. \"make it dark blue\")."; $("mkwq").value = "";
     } catch (e) { $("mkws").textContent = "⚠️ " + (e.message || "The AI is busy. Try again.") }
     $("mkwg").disabled = false;
   }
@@ -111,7 +122,7 @@
       s.innerHTML = '<h2>🌐 Websites</h2><p class="muted" style="margin:-6px 0 12px">Code a website (or let AI code it) and host it on Maker 2.0. You choose public or private.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="wnew">‹/› Code a website</button><button class="btn ghost" type="button" id="wdes">🎨 Turn a design into a website</button></div><div class="wlist" id="wlist"></div>';
       mine.parentNode.insertBefore(s, mine);
       var g = MK().gate ? MK().gate : function (f) { return f };
-      $("wnew").onclick = g(function () { var dr = null; try { dr = JSON.parse(L.getItem("mk-web-draft") || "null") } catch (e) { } if (dr && dr.code && dr.code !== STARTER && confirm("Keep working on your last website?\n\nOK = keep going, Cancel = start a new one")) openCode(); else openCode({ fresh: true }) });
+      $("wnew").onclick = g(function () { var dr = null; try { dr = JSON.parse(L.getItem("mk-web-draft") || "null") } catch (e) { } if (dr && dr.code && dr.code.trim() && !/Hello, world!<\/h1>/.test(dr.code) && confirm("Keep working on your last website?\n\nOK = keep going, Cancel = start a new one")) openCode(); else openCode({ fresh: true }) });
       $("wdes").onclick = function () { toast("Open or make a design, then press 🌐 Website at the top of the editor.", 4000); scrollTo(0, $("create").offsetTop - 80) };
       var nav = document.querySelector("nav.nav a[href='#mine']"); if (nav) { var a = document.createElement("a"); a.href = "#websites"; a.textContent = "Websites"; nav.parentNode.insertBefore(a, nav.nextSibling) }
     }

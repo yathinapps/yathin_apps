@@ -344,14 +344,28 @@
       g.set({ scaleX: k, scaleY: k, nm: id.split(":")[1].replace(/-(fill|bold)$/, "").replace(/-/g, " ") }); if (prem) { g.prem = true; if (!wmPlus()) toast("✨ Maker 3.0 sticker: it has a watermark until you get Maker 3.0.", 3000) } put(g); changed();
     }, null, { crossOrigin: "anonymous" });
   }
-  function elSearch() {
+  var STOPW = /^(a|an|the|of|and|or|for|to|in|on|with|my|is|at|by)$/i;
+  function icoBtn(n) { var p = /^fluent-emoji:/.test(n); return '<button data-svg="' + esc(n) + '"' + (p ? ' data-prem="1" class="tplus"' : '') + ' title="' + esc(n.split(":")[1]) + '">' + (p ? '<i class="pbadge pb2">✨</i>' : '') + '<img loading="lazy" src="' + ICO + n.replace(":", "/") + '.svg" alt=""></button>' }
+  function icoFind(q, all) { return fetch(ICO + "search?limit=" + (all ? 48 : 64) + (all ? "" : "&prefixes=fluent-emoji-flat,ph,fluent-emoji,noto,material-symbols,game-icons,twemoji,streamline-emojis,openmoji,mdi,tabler,lucide") + "&query=" + encodeURIComponent(q)).then(function (r) { return r.json() }).then(function (j) { return (j.icons || []).filter(function (n) { return !/^ph:/.test(n) || /-fill$/.test(n) }) }).catch(function () { return [] }) }
+  function picFind(q) {
+    return fetch("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=18&gsrsearch=" + encodeURIComponent(q + " filetype:bitmap|drawing") + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=900&iiextmetadatafilter=LicenseShortName|Artist").then(function (r) { return r.json() }).then(function (j) {
+      return Object.values((j.query || {}).pages || {}).sort(function (x, y) { return (x.index || 0) - (y.index || 0) }).map(function (p) { var i = (p.imageinfo || [])[0] || {}, m = i.extmetadata || {}, by = ((m.Artist || {}).value || "").replace(/<[^>]+>/g, "").trim(); return { src: i.thumburl || i.url, nm: (p.title || "").replace(/^File:/, "").replace(/\.\w+$/, ""), lic: (m.LicenseShortName || {}).value || "", by: by.slice(0, 60) } }).filter(function (x) { return x.src && !/\.(tif|pdf|djvu)/i.test(x.src) })
+    }).catch(function () { return [] });
+  }
+  async function elSearch() {
     var q = ($("elq").value || "").trim(), R = $("elr"); if (!q) { R.innerHTML = ""; return }
-    R.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Searching…</p>';
-    fetch(ICO + "search?limit=60&prefixes=fluent-emoji-flat,ph,fluent-emoji,noto,material-symbols,game-icons&query=" + encodeURIComponent(q)).then(function (r) { return r.json() }).then(function (j) {
-      var ic = (j.icons || []).filter(function (n) { return !/^ph:/.test(n) || /-fill$/.test(n) });
-      R.innerHTML = ic.length ? ic.map(function (n) { return '<button data-svg="' + esc(n) + '"' + (/^fluent-emoji:/.test(n) ? ' data-prem="1" class="tplus"' : '') + ' title="' + esc(n.split(":")[1]) + '">' + (/^fluent-emoji:/.test(n) ? '<i class="pbadge pb2">✨</i>' : '') + '<img loading="lazy" src="' + ICO + n.replace(":", "/") + '.svg" alt=""></button>' }).join("") : '<p class="muted" style="grid-column:1/-1;margin:0">Nothing found. Try another word.</p>';
-      R.querySelectorAll("[data-svg]").forEach(function (b) { b.onclick = function () { addSvg(b.dataset.svg, !!b.dataset.prem) } });
-    }).catch(function () { R.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Search needs internet. Try again.</p>' });
+    var tok = elSearch.t = Math.random(); R.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Searching…</p>';
+    var words = q.split(/\s+/).filter(function (w) { return w.length > 1 && !STOPW.test(w) });
+    var picsP = picFind(q), ic = await icoFind(q), seen = {};
+    if (ic.length < 12) { var more = await Promise.all([icoFind(q, true)].concat(words.length > 1 ? words.map(function (w) { return icoFind(w) }) : [])); more.forEach(function (m) { ic = ic.concat(m) }) }
+    ic = ic.filter(function (n) { return seen[n] ? false : (seen[n] = 1) }).slice(0, 72);
+    var pics = await picsP; if (tok !== elSearch.t) return;
+    var H = '<p class="muted" style="grid-column:1/-1;margin:0 0 2px;font-weight:700">Stickers & icons</p>' + (ic.length ? ic.map(icoBtn).join("") : '<p class="muted" style="grid-column:1/-1;margin:0">No icons for that. Try a shorter word.</p>');
+    if (pics.length) H += '<p class="muted" style="grid-column:1/-1;margin:10px 0 2px;font-weight:700">Pictures <span style="font-weight:400">· free from Wikimedia Commons</span></p>' + pics.map(function (x, i) { return '<button data-pic="' + i + '" title="' + esc(x.nm + (x.by ? " · " + x.by : "") + (x.lic ? " · " + x.lic : "")) + '"><img loading="lazy" src="' + esc(x.src) + '" alt="" style="object-fit:cover;width:100%;height:100%"></button>' }).join("");
+    if (!ic.length && !pics.length) H = '<p class="muted" style="grid-column:1/-1;margin:0">Nothing found. Try another word.</p>';
+    R.innerHTML = H;
+    R.querySelectorAll("[data-svg]").forEach(function (b) { b.onclick = function () { addSvg(b.dataset.svg, !!b.dataset.prem) } });
+    R.querySelectorAll("[data-pic]").forEach(function (b) { b.onclick = function () { var x = pics[+b.dataset.pic]; addImg(x.src, x.nm.slice(0, 40)); if (x.lic && !/public domain|cc0|pd/i.test(x.lic)) toast("Free to use with credit: " + (x.by || "Wikimedia Commons") + " · " + x.lic, 4000) } });
   }
   function star(n, R, r, fill) { var p = []; for (var i = 0; i < n * 2; i++) { var a = Math.PI / n * i - Math.PI / 2, d = i % 2 ? r : R; p.push({ x: R + Math.cos(a) * d, y: R + Math.sin(a) * d }) } return new fabric.Polygon(p, { fill: fill, nm: "Star" }) }
   function poly(n, R, fill) { var p = []; for (var i = 0; i < n; i++) { var a = Math.PI * 2 / n * i - Math.PI / 2; p.push({ x: R + Math.cos(a) * R, y: R + Math.sin(a) * R }) } return new fabric.Polygon(p, { fill: fill, nm: "Shape" }) }

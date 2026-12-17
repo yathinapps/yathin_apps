@@ -12,7 +12,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q --no-install-recommends live-build debootstrap squashfs-tools xorriso \
   isolinux syslinux-common grub-efi-amd64-bin grub-pc-bin mtools dosfstools \
-  python3 python3-pil fonts-roboto ca-certificates curl rsync cpio
+  python3 python3-pil python3-cairo fonts-roboto ca-certificates curl rsync cpio
 
 rm -rf "$WORK/lb"; mkdir -p "$WORK/lb" "$OUT"
 cd "$WORK/lb"
@@ -45,15 +45,15 @@ rsync -a "$SRC/config/" config/
 python3 "$SRC/art/gen_art.py" "$WORK/art"
 A="$WORK/art"; I=config/includes.chroot
 mkdir -p "$I/usr/share/backgrounds/yathinos" "$I/usr/share/gnome-background-properties"
-install -m644 "$A"/wall-*.jpg "$A"/thumb-*.png "$I/usr/share/backgrounds/yathinos/"
+install -m644 "$A"/live-*.png "$I/usr/share/backgrounds/yathinos/"
 # the wallpapers also show up in GNOME Settings > Background
 {
   echo '<?xml version="1.0"?>'; echo '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">'; echo '<wallpapers>'
-  for f in "$A"/wall-*-light.jpg; do
-    id=$(basename "$f" -light.jpg); id=${id#wall-}
+  for f in "$A"/live-*-light.png; do
+    id=$(basename "$f" -light.png); id=${id#live-}
     echo "  <wallpaper deleted=\"false\"><name>Yathin OS ${id^}</name>"
-    echo "    <filename>/usr/share/backgrounds/yathinos/wall-$id-light.jpg</filename>"
-    echo "    <filename-dark>/usr/share/backgrounds/yathinos/wall-$id-dark.jpg</filename-dark>"
+    echo "    <filename>/usr/share/backgrounds/yathinos/live-$id-light.png</filename>"
+    echo "    <filename-dark>/usr/share/backgrounds/yathinos/live-$id-dark.png</filename-dark>"
     echo "    <options>zoom</options><shade_type>solid</shade_type></wallpaper>"
   done
   echo '</wallpapers>'

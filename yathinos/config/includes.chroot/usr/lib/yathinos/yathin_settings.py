@@ -22,6 +22,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
 
 import scam_check  # noqa: E402
+import wallanim  # noqa: E402
 
 RUN = yc.RUNTIME_DIR
 FACE_PREVIEW = os.path.join(RUN, "yathin-face-preview.jpg")
@@ -39,7 +40,7 @@ CSS = """
 .yos-stop { border-radius: 999px; padding: 10px 22px; background: #b3261e; color: white; }
 .yos-wall { border-radius: 18px; padding: 6px; border: 3px solid transparent; background: none; }
 .yos-wall-on { border-color: @accent_bg_color; }
-.yos-wall picture { border-radius: 12px; }
+.yos-wall { padding: 4px; }
 .yos-acc { border-radius: 999px; min-width: 40px; min-height: 40px; padding: 0; color: white; }
 .yos-text { border-radius: 10px; background: alpha(@view_fg_color, 0.04); }
 .yos-mono { font-family: monospace; font-size: 9pt; }
@@ -296,36 +297,33 @@ class SettingsWindow(Adw.ApplicationWindow):
                          "Wallpaper, light or dark style, accent color, dock, text size and clock."))
         page.add(g0)
 
-        wg = Adw.PreferencesGroup(title="Wallpaper", description="Each one has a light and a dark version")
-        grid = Gtk.Grid(column_spacing=8, row_spacing=8, halign=Gtk.Align.CENTER, margin_top=4, margin_bottom=8)
-        self.wall_buttons = {}
-        cur = self.s.get("wallpaper", "lilac")
-        n = 0
-        for wid, label in yc.WALLPAPERS:
-            light, dark, thumb = yc.wallpaper_files(wid)
-            if not os.path.exists(light):
-                continue
-            b = Gtk.Button(css_classes=["yos-wall"] + (["yos-wall-on"] if wid == cur else []),
-                           tooltip_text=label)
-            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            pic = Gtk.Picture.new_for_filename(thumb if os.path.exists(thumb) else light)
-            pic.set_can_shrink(True)
-            pic.set_size_request(148, 83)
-            v.append(pic)
-            v.append(Gtk.Label(label=label, css_classes=["caption"]))
-            b.set_child(v)
-            b.connect("clicked", lambda _b, w=wid: self.on_wall(w))
-            grid.attach(b, n % 4, n // 4, 1, 1)
-            self.wall_buttons[wid] = b
-            n += 1
-        if n:
-            wg.add(grid)
-        else:
-            wg.add(arow("Built-in wallpapers aren't on this system", yc.wallpaper_dir()))
+        wg = Adw.PreferencesGroup(title="Wallpaper",
+                                  description="20 animated wallpapers: each design has a light and a dark "
+                                              "version that follows the style. Point at one to preview it")
+        self.wall_tiles = {}
+        self.wall_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        for dark in (False, True):
+            grid = Gtk.Grid(column_spacing=8, row_spacing=8, halign=Gtk.Align.CENTER, margin_top=6,
+                            margin_bottom=8)
+            for n, d in enumerate(wallanim.DESIGNS):
+                grid.attach(self.wall_tile(d[0], d[1], dark), n % 5, n // 5, 1, 1)
+            self.wall_stack.add_titled(grid, "dark" if dark else "light", "Dark" if dark else "Light")
+        sw = Gtk.StackSwitcher(stack=self.wall_stack, halign=Gtk.Align.CENTER, margin_top=4)
+        wg.add(sw)
+        wg.add(self.wall_stack)
+        self.wall_stack.set_visible_child_name("dark" if Adw.StyleManager.get_default().get_dark() else "light")
         page.add(wg)
         og = Adw.PreferencesGroup()
-        own, _ = button_row("Choose your own picture", "Any photo from your Pictures folder", "Choose…",
-                            self.on_own_wall)
+        r, _ = switch_row("Animated wallpaper", "Moves gently; pauses when a window is maximized, when locked or idle",
+                          self.s.get("live_enabled", True), self.on_live)
+        og.add(r)
+        r, _ = switch_row("Pause on battery", "Saves power when the charger is unplugged",
+                          self.s.get("live_pause_battery", True), lambda v: self.set("live_pause_battery", v))
+        og.add(r)
+        og.add(combo_row("Animation speed", None, ["Normal", "Slow"], ["normal", "slow"],
+                         self.s.get("live_speed", "normal"), lambda v: self.set("live_speed", v)))
+        own, _ = button_row("Choose your own picture", "Any photo from your Pictures folder (not animated)",
+                            "Choose…", self.on_own_wall)
         og.add(own)
         page.add(og)
 
@@ -382,13 +380,56 @@ class SettingsWindow(Adw.ApplicationWindow):
         page.add(tg)
         return page
 
-    def on_wall(self, wid):
-        light, dark, _t = yc.wallpaper_files(wid)
-        yc.apply_wallpaper(light, dark)
-        self.set("wallpaper", wid)
-        for k, b in self.wall_buttons.items():
-            (b.add_css_class if k == wid else b.remove_css_class)("yos-wall-on")
-        self.toast("Wallpaper changed")
+    def wall_tile(self, did, name, dark):
+        """A wallpaper thumbnail drawn by the same renderer as the live wallpaper; plays on hover."""
+        scene = wallanim.Scene(did, dark)
+        area = Gtk.DrawingArea(content_width=108, content_height=61)
+        area.t = 0.0
+        area.timer = None
+        area.set_draw_func(lambda a, cr, w, h: scene.render(cr, w, h, a.t))
+        b = Gtk.Button(css_classes=["yos-wall"] + (["yos-wall-on"] if did == self.s.get("wallpaper") else []),
+                       tooltip_text="%s (%s)" % (name, "dark" if dark else "light"))
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        v.append(area)
+        v.append(Gtk.Label(label=name, css_classes=["caption"]))
+        b.set_child(v)
+        b.connect("clicked", lambda *_: self.on_wall(did))
+
+        def step():
+            area.t += 0.05 * 6          # 6x speed so a short hover shows the motion
+            area.queue_draw()
+            return True
+
+        def enter(*_):
+            if area.timer is None:
+                area.timer = GLib.timeout_add(50, step)
+
+        def leave(*_):
+            if area.timer is not None:
+                GLib.source_remove(area.timer)
+                area.timer = None
+        m = Gtk.EventControllerMotion()
+        m.connect("enter", enter)
+        m.connect("leave", leave)
+        b.add_controller(m)
+        self.wall_tiles.setdefault(did, []).append(b)
+        return b
+
+    def on_wall(self, did):
+        yc.apply_design(did)
+        self.s = yc.load_settings()
+        for k, bs in self.wall_tiles.items():
+            for b in bs:
+                (b.add_css_class if k == did else b.remove_css_class)("yos-wall-on")
+        self.toast("Wallpaper: %s" % wallanim.design_name(did))
+
+    def on_live(self, on):
+        self.set("live_enabled", on)
+        if on and self.s.get("wallpaper") in wallanim.BY_ID:
+            yc.spawn(["yathin-live-wallpaper"])
+        elif not on:
+            yc.spawn(["yathin-live-wallpaper", "--stop"])
+        self.toast("Animated wallpaper on" if on else "Animated wallpaper off")
 
     def on_own_wall(self):
         ch = Gtk.FileChooserNative(title="Choose a wallpaper", transient_for=self,
@@ -414,9 +455,10 @@ class SettingsWindow(Adw.ApplicationWindow):
         if f is None or not f.get_path():
             return
         yc.apply_wallpaper(f.get_path(), f.get_path())
-        self.set("wallpaper", "custom")
-        for b in self.wall_buttons.values():
-            b.remove_css_class("yos-wall-on")
+        self.set("wallpaper", "custom")           # the live wallpaper agent stops for a custom picture
+        for bs in self.wall_tiles.values():
+            for b in bs:
+                b.remove_css_class("yos-wall-on")
         self.toast("Wallpaper changed")
 
     def on_style(self, v):

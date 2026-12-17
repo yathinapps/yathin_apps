@@ -1,0 +1,3 @@
+#!/bin/sh
+# Yathin OS live wallpaper (Xorg); GNOME keeps the static PNG as the fallback
+exec /usr/bin/python3 /usr/lib/yathinos/live_wallpaper.py "$@"

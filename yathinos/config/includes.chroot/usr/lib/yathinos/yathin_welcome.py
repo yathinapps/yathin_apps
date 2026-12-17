@@ -94,8 +94,8 @@ class Welcome(Adw.ApplicationWindow):
             ("yathin-face-cursor", "Face Cursor", "Move the pointer with your head using the webcam. Open your "
              "mouth or blink to click. Works offline.",
              "Super+Esc stops it", "Turn it on", self.on_face),
-            ("preferences-desktop-wallpaper", "Personalize", "Pick a wallpaper (each has a light and dark "
-             "version), light or dark style, an accent color, the dock and text size.",
+            ("preferences-desktop-wallpaper", "Personalize", "20 animated wallpapers (light and dark), "
+             "light or dark style, an accent color, the dock and text size.",
              "Yathin Settings", "Personalize", lambda: yc.spawn(["yathin-settings", "--page", "personalize"])),
             ("yathin-game-center", "Game Center", "Free games from Yathin Looops, one click away.",
              "In the dock", "Play", lambda: yc.spawn(["yathin-game-center"])),

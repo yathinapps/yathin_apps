@@ -21,8 +21,8 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 - **Feature tour** on first login (swipe or Next/Back), ending with **Your account**: name, picture,
   "Ask for my password when the laptop starts", and "Add another person". Installed systems never log in
   automatically; the live USB still does.
-- **Personalize** (Yathin Settings): 8 Material You wallpapers with light and dark versions, your own
-  picture, Automatic/Light/Dark style, 9 accent colors, dock position/icon size/autohide, text size,
+- **Personalize** (Yathin Settings): 20 animated Material You wallpapers (10 designs, each light and
+  dark; they pause when a window is maximized, when locked or idle, and on battery), your own picture, Automatic/Light/Dark style, 9 accent colors, dock position/icon size/autohide, text size,
   pointer size and 12/24-hour clock.
 - **Yathin Shield**: firewall (ufw) on, automatic Debian security updates, Safe Browsing policy for
   Chromium and Chrome, optional offline malware/phishing blocklist, and **Scam Guard**, an offline

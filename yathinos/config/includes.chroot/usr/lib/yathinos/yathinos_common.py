@@ -54,7 +54,10 @@ DEFAULTS = {
     # Personalize
     "style": "light",               # auto | light | dark  (auto = dark from 19:00 to 07:00)
     "accent": "purple",
-    "wallpaper": "lilac",
+    "wallpaper": "lilac",           # a live design id (wallanim.DESIGNS) or "custom"
+    "live_enabled": True,           # animated wallpaper
+    "live_pause_battery": True,
+    "live_speed": "normal",         # normal | slow
     # Yathin Shield
     "shield_clipboard": True,       # Scam Guard: check copied links, numbers and messages
     "shield_remote": True,          # Scam Guard: warn about remote-access apps
@@ -454,11 +457,6 @@ IFACE = "org.gnome.desktop.interface"
 BG = "org.gnome.desktop.background"
 DOCK = "org.gnome.shell.extensions.dash-to-dock"
 
-WALLPAPERS = [  # id, label (images: wall-<id>-light.jpg / -dark.jpg / thumb-<id>.png)
-    ("lilac", "Lilac"), ("ocean", "Ocean"), ("forest", "Forest"), ("sunset", "Sunset"),
-    ("rose", "Rose"), ("mint", "Mint"), ("sand", "Sand"), ("graphite", "Graphite"),
-]
-
 ACCENTS = [  # id, label, hex (mid tones so they read on light and dark)
     ("purple", "Purple", "#6750a4"), ("blue", "Blue", "#3584e4"), ("teal", "Teal", "#1f8a9e"),
     ("green", "Green", "#2e8b3e"), ("yellow", "Yellow", "#b98000"), ("orange", "Orange", "#e66100"),
@@ -470,10 +468,22 @@ def wallpaper_dir():
     return os.environ.get("YATHINOS_WALLPAPER_DIR", "/usr/share/backgrounds/yathinos")
 
 
-def wallpaper_files(wid):
+def wallpaper_files(did):
+    """(light PNG, dark PNG) of a live wallpaper design: the static fallback GNOME shows."""
     d = wallpaper_dir()
-    return (os.path.join(d, "wall-%s-light.jpg" % wid), os.path.join(d, "wall-%s-dark.jpg" % wid),
-            os.path.join(d, "thumb-%s.png" % wid))
+    return (os.path.join(d, "live-%s-light.png" % did), os.path.join(d, "live-%s-dark.png" % did))
+
+
+def apply_design(did):
+    """Choose a live wallpaper: GNOME gets the matching static light/dark PNGs (GNOME itself picks
+    light or dark with the style) and the live wallpaper agent animates the same design."""
+    light, dark = wallpaper_files(did)
+    ok = apply_wallpaper(light, dark) if os.path.exists(light) else False
+    update_setting("wallpaper", did)
+    s = load_settings()
+    if s.get("live_enabled", True):
+        spawn(["yathin-live-wallpaper"])
+    return ok
 
 
 def apply_wallpaper(light_path, dark_path=None):

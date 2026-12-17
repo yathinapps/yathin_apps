@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin live wallpaper
+Comment=Animated Material You wallpaper (pauses when covered, locked, idle or on battery)
+Exec=yathin-live-wallpaper
+Icon=yathin-os
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=2

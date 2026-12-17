@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Downloads</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  .dl { display: flex; gap: 16px; align-items: center; padding: 16px 20px; }
+  .dl + .dl { border-top: 1px solid color-mix(in srgb, var(--outline) 35%, transparent); }
+  .dl .ficon { width: 44px; height: 44px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .dl .name { font-weight: 500; }
+  .dl .name.gone { text-decoration: line-through; color: var(--muted); }
+  .dl .meta { color: var(--muted); font-size: 12.5px; }
+  .bar { height: 4px; background: var(--surface2); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--primary); border-radius: 2px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .actions .btn { height: 32px; padding: 0 14px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" id="nav"></nav>
+  <main>
+    <h1>Downloads</h1>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search downloads"><button class="btn" id="clear">Clear list</button></div>
+    <div class="card" id="list"></div>
+  </main>
+</div>
+<script src="/common.js"></script>
+<script>
+document.getElementById('nav').innerHTML = shellNav('downloads');
+const fmt = n => !n ? '0 B' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+let all = [];
+function render() {
+  const q = document.getElementById('q').value.toLowerCase();
+  const list = document.getElementById('list');
+  const items = all.filter(d => !q || d.filename.toLowerCase().includes(q) || d.url.toLowerCase().includes(q));
+  if (!items.length) { list.innerHTML = `<div class="empty">${q ? 'No matching downloads' : 'Files you download will appear here.'}</div>`; return; }
+  list.innerHTML = '';
+  for (const d of items) {
+    const ext = (d.filename.split('.').pop() || '').slice(0, 4);
+    const pct = d.total ? Math.round(d.received / d.total * 100) : 0;
+    let meta, actions = [];
+    if (d.state === 'progressing' || d.state === 'paused') {
+      meta = `${fmt(d.received)} of ${d.total ? fmt(d.total) : '?'}${d.state === 'paused' ? ' · Paused' : ''}`;
+      actions = [d.state === 'paused' ? ['resume', 'Resume'] : ['pause', 'Pause'], ['cancel', 'Cancel']];
+    } else if (d.state === 'completed') {
+      meta = `${fmt(d.total || d.received)} · ${escapeHtml(hostOf(d.url))}${d.exists === false ? ' · Deleted' : ''}`;
+      actions = d.exists === false ? [['retry', 'Download again'], ['remove', 'Remove from list']] : [['open', 'Open'], ['show', 'Show in folder'], ['remove', 'Remove from list']];
+    } else {
+      meta = d.state === 'cancelled' ? 'Cancelled' : 'Failed';
+      actions = [['retry', 'Retry'], ['remove', 'Remove from list']];
+    }
+    const row = document.createElement('div');
+    row.className = 'dl';
+    row.innerHTML = `<div class="ficon">${escapeHtml(ext || 'file')}</div><div style="flex:1;min-width:0"><div class="name ellipsis ${d.exists === false || d.state === 'cancelled' ? 'gone' : ''}">${escapeHtml(d.filename)}</div><div class="meta ellipsis" title="${escapeHtml(d.url)}">${meta}</div>${d.state === 'progressing' || d.state === 'paused' ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}<div class="actions"></div></div>`;
+    const act = row.querySelector('.actions');
+    for (const [a, label] of actions) {
+      const b = document.createElement('button');
+      b.className = 'btn' + (a === 'open' ? ' tonal' : '');
+      b.textContent = label;
+      b.onclick = () => cue.invoke('downloads:action', { id: d.id, action: a });
+      act.appendChild(b);
+    }
+    list.appendChild(row);
+  }
+}
+cue.on('downloads', l => { all = l; render(); });
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('clear').onclick = () => cue.invoke('downloads:action', { action: 'clear' });
+cue.invoke('downloads:list').then(l => { all = l; render(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Tab</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  body { display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
+  .glow { position: fixed; inset: -20vh -10vw auto; height: 70vh; background: radial-gradient(60% 60% at 30% 30%, rgba(124,77,255,.16), transparent 70%), radial-gradient(50% 50% at 75% 20%, rgba(0,188,212,.14), transparent 70%), radial-gradient(40% 40% at 55% 50%, rgba(255,77,0,.07), transparent 70%); pointer-events: none; z-index: 0; }
+  .wrap { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 11vh 24px 24px; }
+  .logo { display: flex; align-items: center; gap: 16px; margin-bottom: 30px; }
+  .logo img { width: 72px; height: 72px; border-radius: 22px; box-shadow: 0 10px 30px rgba(91,75,214,.3); }
+  .logo .word { font-size: 52px; font-weight: 500; letter-spacing: -1px; line-height: 1; }
+  .logo .word span { background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .logo small { display: block; font-size: 14px; color: var(--muted); letter-spacing: .2px; font-weight: 400; margin-top: 6px; }
+  .search { width: min(640px, 100%); height: 56px; border-radius: 28px; background: var(--card); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 18px rgba(60,40,140,.10); border: 1px solid color-mix(in srgb, var(--outline) 60%, transparent); }
+  .search:focus-within { box-shadow: 0 2px 6px rgba(0,0,0,.1), 0 8px 28px rgba(60,40,140,.18); border-color: var(--primary); }
+  .search svg { width: 22px; height: 22px; color: var(--muted); flex: none; }
+  .search input { flex: 1; border: 0; outline: 0; box-shadow: none; background: transparent; font-size: 16px; height: 100%; padding: 0; color: var(--text); }
+  .search input:focus { box-shadow: none; }
+  .engine { font-size: 12px; color: var(--muted); padding: 6px 12px; border-radius: 14px; background: var(--surface); white-space: nowrap; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, 112px); justify-content: center; gap: 8px; width: min(720px, 100%); margin-top: 36px; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 6px 12px; border-radius: 20px; color: var(--text); text-decoration: none !important; position: relative; }
+  .tile:hover { background: var(--hover); }
+  .tile .ic { width: 52px; height: 52px; border-radius: 18px; display: grid; place-items: center; background: var(--surface2); overflow: hidden; color: #fff; font-weight: 700; font-size: 20px; }
+  .tile .ic img { width: 100%; height: 100%; object-fit: cover; }
+  .tile .ic img.small { width: 26px; height: 26px; object-fit: contain; }
+  .tile .ic svg { width: 28px; height: 28px; }
+  .tile .nm { font-size: 13px; max-width: 100px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .section { width: min(720px, 100%); margin-top: 26px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+  .rainbow { width: 120px; height: 4px; border-radius: 2px; background: var(--rainbow); margin: 0 auto 10px; opacity: .8; }
+  footer { position: relative; z-index: 1; text-align: center; padding: 18px; color: var(--muted); font-size: 13px; }
+  footer a { color: var(--muted); }
+  footer a:hover { color: var(--primary); }
+  .tag { font-size: 12px; opacity: .85; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="wrap">
+  <div class="logo">
+    <img src="/icon.png" alt="">
+    <div class="word"><span>Prism</span><small>Cue Prism · by Yathin Looops</small></div>
+  </div>
+  <form class="search" id="f">
+    <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+    <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="Search the web or type a URL">
+    <span class="engine" id="eng"></span>
+  </form>
+  <div class="tiles" id="tiles"></div>
+  <div class="section" id="top-title" hidden><div class="rainbow"></div>Your top sites</div>
+  <div class="tiles" id="top"></div>
+</div>
+<footer>
+  <a href="https://yathinlooops.pages.dev/" id="made">Made by Yathin Pedamallu · Part of Yathin Looops</a>
+  <div class="tag">Cue Prism · by Yathin Looops · Created by Yathin Pedamallu</div>
+</footer>
+<script src="/common.js"></script>
+<script>
+(async () => {
+  const BASE = 'https://yathinlooops.pages.dev/';
+  const { settings, engines } = await cue.invoke('settings:get');
+  document.getElementById('eng').textContent = engines[settings.searchEngine] || 'DuckDuckGo';
+  document.getElementById('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = document.getElementById('q').value.trim();
+    if (v) cue.invoke('nav', { text: v });
+  });
+  const { apps, store } = await cue.invoke('apps:list');
+  const byId = Object.fromEntries(apps.map(a => [a.id, a]));
+  const tiles = [
+    { name: 'Yathin Looops', url: BASE, img: '/looops_logo.png' },
+    { name: 'Yathin AI', url: BASE + 'yathinai/', app: byId.yathinai },
+    { name: 'Game Center', url: BASE + 'games/', app: byId.games },
+    { name: 'Destin Time', url: BASE + 'destin/', app: byId.destin },
+    { name: 'Store', url: store, glyph: 'store', color: '#ff4d00' }
+  ];
+  const box = document.getElementById('tiles');
+  const mk = t => {
+    const a = document.createElement('a');
+    a.className = 'tile';
+    a.href = t.url;
+    a.title = t.url;
+    let ic;
+    const app = t.app;
+    if (t.img) ic = `<img src="${t.img}" alt="">`;
+    else if (app && app.icon) ic = `<img src="${app.icon}" alt="">`;
+    else if (t.glyph || (app && app.glyph)) ic = icon(t.glyph || app.glyph);
+    else if (t.favicon) ic = `<img class="small" src="${escapeHtml(t.favicon)}" alt="">`;
+    else ic = escapeHtml((t.name || '?')[0].toUpperCase());
+    const bg = t.img || (app && app.icon) ? 'var(--surface2)' : (t.color || (app && app.color) || colorFor(t.url));
+    a.innerHTML = `<span class="ic" style="background:${bg}">${ic}</span><span class="nm">${escapeHtml(t.name)}</span>`;
+    return a;
+  };
+  tiles.forEach(t => box.appendChild(mk(t)));
+  const top = await cue.invoke('topsites', { n: 8 });
+  if (top.length) {
+    document.getElementById('top-title').hidden = false;
+    const tb = document.getElementById('top');
+    top.forEach(s => tb.appendChild(mk({ name: s.title || s.host, url: s.url, favicon: `https://${s.host}/favicon.ico` })));
+    tb.querySelectorAll('img.small').forEach(img => img.onerror = () => { const p = img.parentElement; p.textContent = (p.nextElementSibling.textContent || '?')[0].toUpperCase(); });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+shots/
+data/ads.txt
+data/security.txt
+data/lists.json
+pages/apps/icons/

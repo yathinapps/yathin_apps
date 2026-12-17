@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>History</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  .day { margin: 22px 0 8px 6px; font-weight: 500; color: var(--muted); font-size: 13px; }
+  .item { display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 18px; min-height: 56px; }
+  .item + .item { border-top: 1px solid color-mix(in srgb, var(--outline) 35%, transparent); }
+  .item .time { color: var(--muted); font-size: 12px; width: 64px; flex: none; }
+  .item a { color: var(--text); display: block; }
+  .item .h { color: var(--muted); font-size: 12px; }
+  .item .icon-btn { opacity: 0; }
+  .item:hover .icon-btn { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" id="nav"></nav>
+  <main>
+    <h1>History</h1>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search history"><button class="btn danger" id="clear">Clear all</button></div>
+    <div id="list"></div>
+  </main>
+</div>
+<script src="/common.js"></script>
+<script>
+document.getElementById('nav').innerHTML = shellNav('history');
+const list = document.getElementById('list');
+async function load() {
+  const q = document.getElementById('q').value;
+  const items = await cue.invoke('history:list', { q, limit: 1000 });
+  if (!items.length) { list.innerHTML = `<div class="empty">${q ? 'No matching pages' : 'Pages you visit will show up here.'}</div>`; return; }
+  const groups = new Map();
+  const today = new Date().toDateString(), yest = new Date(Date.now() - 864e5).toDateString();
+  for (const it of items) {
+    const d = new Date(it.ts).toDateString();
+    const label = d === today ? 'Today' : d === yest ? 'Yesterday' : new Date(it.ts).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(it);
+  }
+  list.innerHTML = '';
+  for (const [label, its] of groups) {
+    list.insertAdjacentHTML('beforeend', `<div class="day">${label}</div>`);
+    const card = document.createElement('div');
+    card.className = 'card';
+    for (const it of its) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.innerHTML = `<span class="time">${new Date(it.ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>${favHtml(it.url, it.title)}<div class="grow" style="flex:1;min-width:0"><a class="ellipsis" href="${escapeHtml(it.url)}">${escapeHtml(it.title || it.url)}</a><div class="h ellipsis">${escapeHtml(hostOf(it.url))}</div></div><button class="icon-btn" title="Remove from history">${icon('close')}</button>`;
+      row.querySelector('button').onclick = async () => { await cue.invoke('history:delete', { url: it.url, ts: it.ts }); row.remove(); };
+      card.appendChild(row);
+    }
+    list.appendChild(card);
+  }
+}
+let t;
+document.getElementById('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 150); });
+document.getElementById('clear').onclick = async () => { if (confirm('Clear all browsing history?')) { await cue.invoke('history:clear'); load(); } };
+load();
+</script>
+</body>
+</html>

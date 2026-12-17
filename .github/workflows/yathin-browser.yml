@@ -1,0 +1,124 @@
+name: Cue Prism
+on:
+  workflow_dispatch:
+  push:
+    paths: ["browser/**"]
+permissions:
+  contents: write
+concurrency:
+  group: cue-prism-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: browser
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.eb-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: browser/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Fetch protection lists (StevenBlack hosts, phishing and malware lists)
+        run: npm run fetch-lists
+      - name: Fetch Yathin Looops app icons
+        run: node scripts/fetch-app-icons.js
+
+      - name: Build Windows (NSIS installer + portable, unsigned)
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win --publish never
+      - name: Build macOS (universal dmg, unsigned / ad-hoc)
+        if: runner.os == 'macOS'
+        run: |
+          npx electron-builder --mac --publish never
+          codesign -dv "dist/mac-universal/Cue Prism.app" 2>&1 || true
+      - name: Build Linux (AppImage + deb)
+        if: runner.os == 'Linux'
+        run: npx electron-builder --linux --publish never
+
+      - name: Headless smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libnss3 libgbm1 libasound2t64 >/dev/null || sudo apt-get install -y -qq xvfb >/dev/null
+          dpkg-deb -I dist/cue-prism_1.0.0_amd64.deb | head -20
+          dpkg-deb -c dist/cue-prism_1.0.0_amd64.deb | grep -E 'desktop|bin/' || true
+          mkdir -p shots
+          xvfb-run -a -s "-screen 0 1366x900x24" timeout 220 ./dist/linux-unpacked/cue-prism --no-sandbox --smoke="$PWD/shots" 2>&1 | grep -v -E 'bus\.cc|dbus|Fontconfig' || true
+          ls -la shots
+          test -f shots/smoke-report.json
+          node -e "const r=require('./shots/smoke-report.json');console.log(JSON.stringify(r.checks,null,2));const c=r.checks;if(!c.newtabLoaded||!c.scamWarning||!c.malwareBlock)process.exit(1)"
+      - name: Upload screenshots
+        if: runner.os == 'Linux' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cue-prism-screenshots
+          path: browser/shots/
+          if-no-files-found: warn
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: cue-prism-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            browser/dist/*.exe
+            browser/dist/*.dmg
+            browser/dist/*.AppImage
+            browser/dist/*.deb
+
+  release:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG: cue-prism-v1.0.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: browser
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cue-prism-*
+          path: out
+          merge-multiple: true
+      - name: Publish GitHub release
+        run: |
+          set -euo pipefail
+          ls -la out
+          # Remove the release from the browser's old name, if it exists.
+          gh release delete yathin-browser-v1.0.0 -R "$REPO" --yes --cleanup-tag 2>/dev/null || true
+          shopt -s nullglob
+          files=(out/*.exe out/*.dmg out/*.AppImage out/*.deb)
+          if [ ${#files[@]} -eq 0 ]; then echo "No installers were built"; exit 1; fi
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            for a in $(gh release view "$TAG" -R "$REPO" --json assets -q '.assets[].name'); do
+              gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
+            done
+            gh release edit "$TAG" -R "$REPO" --title "Cue Prism 1.0.0" --notes-file browser/RELEASE_NOTES.md
+          else
+            gh release create "$TAG" -R "$REPO" --target "$GITHUB_SHA" --title "Cue Prism 1.0.0" --notes-file browser/RELEASE_NOTES.md --latest=false
+          fi
+          gh release upload "$TAG" "${files[@]}" -R "$REPO" --clobber
+          gh release view "$TAG" -R "$REPO" --json url,assets -q '.url, (.assets[] | "\(.name)\t\(.size)")'
+          # Fail the job (after publishing what we have) if a platform is missing.
+          need=(CuePrism-Setup-1.0.0.exe CuePrism-Portable-1.0.0.exe CuePrism-1.0.0.dmg CuePrism-1.0.0.AppImage cue-prism_1.0.0_amd64.deb)
+          missing=0; for n in "${need[@]}"; do [ -f "out/$n" ] || { echo "missing: $n"; missing=1; }; done
+          exit $missing

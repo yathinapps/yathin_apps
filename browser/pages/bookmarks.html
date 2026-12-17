@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bookmarks</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  .item { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; min-height: 60px; }
+  .item + .item { border-top: 1px solid color-mix(in srgb, var(--outline) 35%, transparent); }
+  .item a { color: var(--text); display: block; }
+  .item .h { color: var(--muted); font-size: 12px; }
+  .add { display: flex; gap: 10px; margin-bottom: 16px; }
+  .add input { flex: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" id="nav"></nav>
+  <main>
+    <h1>Bookmarks</h1>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search bookmarks"></div>
+    <form class="add" id="add"><input type="text" id="title" placeholder="Name"><input type="text" id="url" placeholder="Address (e.g. yathinlooops.pages.dev)"><button class="btn tonal">Add</button></form>
+    <div class="card" id="list"></div>
+  </main>
+</div>
+<script src="/common.js"></script>
+<script>
+document.getElementById('nav').innerHTML = shellNav('bookmarks');
+let all = [];
+function render() {
+  const q = document.getElementById('q').value.toLowerCase();
+  const items = all.filter(b => !q || b.url.toLowerCase().includes(q) || (b.title || '').toLowerCase().includes(q));
+  const list = document.getElementById('list');
+  if (!items.length) { list.innerHTML = `<div class="empty">${q ? 'No matching bookmarks' : 'Click the star in the address bar to bookmark a page.'}</div>`; return; }
+  list.innerHTML = '';
+  for (const b of items) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `${favHtml(b.url, b.title)}<div style="flex:1;min-width:0"><a class="ellipsis" href="${escapeHtml(b.url)}">${escapeHtml(b.title || b.url)}</a><div class="h ellipsis">${escapeHtml(b.url)}</div></div><button class="icon-btn" title="Remove bookmark">${icon('close')}</button>`;
+    row.querySelector('button').onclick = async () => { all = await cue.invoke('bookmarks:remove', { url: b.url }); render(); };
+    list.appendChild(row);
+  }
+}
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('add').addEventListener('submit', async e => {
+  e.preventDefault();
+  const url = document.getElementById('url').value.trim();
+  if (!url) return;
+  all = await cue.invoke('bookmarks:add', { url, title: document.getElementById('title').value.trim() });
+  document.getElementById('url').value = document.getElementById('title').value = '';
+  render();
+});
+cue.invoke('bookmarks:list').then(l => { all = l; render(); });
+</script>
+</body>
+</html>

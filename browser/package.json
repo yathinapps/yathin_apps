@@ -1,0 +1,150 @@
+{
+  "name": "cue-prism",
+  "productName": "Cue Prism",
+  "version": "1.0.0",
+  "description": "Prism by Cue \u00b7 Cue Prism \u00b7 by Yathin Looops \u00b7 Created by Yathin Pedamallu. A fast, private web browser with Yathin AI and Scam Guard built in.",
+  "main": "src/main.js",
+  "homepage": "https://yathinlooops.pages.dev/",
+  "author": {
+    "name": "Yathin Pedamallu",
+    "email": "praveenmarketing26@gmail.com"
+  },
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --no-sandbox --smoke=shots",
+    "fetch-lists": "node scripts/fetch-lists.js",
+    "lint": "node scripts/check.js",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "^5.1.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "org.yathinlooops.cueprism",
+    "productName": "Cue Prism",
+    "copyright": "Created by Yathin Pedamallu \u00b7 Yathin Looops",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**",
+      "ui/**",
+      "pages/**",
+      "data/**",
+      "package.json",
+      "!**/*.map"
+    ],
+    "asarUnpack": [],
+    "protocols": [
+      {
+        "name": "Web URL",
+        "schemes": [
+          "http",
+          "https"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "CuePrism"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Prism",
+      "artifactName": "CuePrism-Setup-${version}.${ext}",
+      "uninstallDisplayName": "Cue Prism"
+    },
+    "portable": {
+      "artifactName": "CuePrism-Portable-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "CuePrism-${version}.${ext}",
+      "extendInfo": {
+        "CFBundleName": "Prism",
+        "CFBundleDisplayName": "Prism"
+      }
+    },
+    "dmg": {
+      "artifactName": "CuePrism-${version}.${ext}",
+      "title": "Cue Prism"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "cue-prism",
+      "icon": "build/icons",
+      "category": "Network;WebBrowser",
+      "synopsis": "Prism web browser (Cue Prism) by Yathin Looops",
+      "maintainer": "Yathin Pedamallu <praveenmarketing26@gmail.com>",
+      "vendor": "Yathin Looops",
+      "mimeTypes": [
+        "text/html",
+        "x-scheme-handler/http",
+        "x-scheme-handler/https"
+      ],
+      "desktop": {
+        "Name": "Prism",
+        "GenericName": "Web Browser",
+        "Comment": "Prism web browser \u00b7 Cue Prism by Yathin Looops \u00b7 Created by Yathin Pedamallu",
+        "StartupWMClass": "cue-prism"
+      }
+    },
+    "appImage": {
+      "artifactName": "CuePrism-${version}.${ext}"
+    },
+    "deb": {
+      "artifactName": "cue-prism_${version}_amd64.${ext}",
+      "packageName": "cue-prism"
+    },
+    "afterPack": "scripts/after-pack.js"
+  }
+}

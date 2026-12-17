@@ -1,0 +1,3 @@
+# Small built-in seed list; the full list is fetched at build time.
+# Test domain used by the smoke test to prove the malware interstitial works.
+malware.testing.cueprism.invalid

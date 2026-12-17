@@ -1,0 +1,19 @@
+# Small built-in seed list; the full list is fetched at build time.
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+adservice.google.com
+ads.yahoo.com
+adnxs.com
+taboola.com
+outbrain.com
+scorecardresearch.com
+criteo.com
+criteo.net
+moatads.com
+pubmatic.com
+rubiconproject.com
+openx.net
+amazon-adsystem.com
+quantserve.com
+zedo.com

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prism settings</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  .about { display: flex; gap: 20px; align-items: center; padding: 24px; }
+  .about img { width: 84px; height: 84px; border-radius: 24px; }
+  .about .t { font-size: 22px; font-weight: 500; }
+  .about .v { color: var(--muted); }
+  .rainbow { height: 4px; background: var(--rainbow); }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; padding: 8px 20px 4px; }
+  .checks label { display: flex; align-items: center; gap: 10px; height: 36px; }
+  .checks input { width: 18px; height: 18px; accent-color: var(--primary); }
+  .kv { color: var(--muted); font-size: 13px; padding: 0 24px 20px; display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; }
+  .kv b { font-weight: 500; color: var(--text); }
+  #home-url { width: 320px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" id="nav"></nav>
+  <main>
+    <h1>Settings</h1>
+
+    <h2>Search engine</h2>
+    <div class="card">
+      <div class="row"><div class="grow"><div class="label">Search engine used in the address bar</div><div class="sub">Also used on the new tab page</div></div>
+        <div class="seg" id="engines"></div></div>
+    </div>
+
+    <h2>On startup and home</h2>
+    <div class="card">
+      <div class="row"><div class="grow"><div class="label">Home page</div><div class="sub">Opens on startup and with the home button</div></div>
+        <div class="seg" id="home-mode"><button data-v="newtab">New Tab page</button><button data-v="custom">Custom</button></div></div>
+      <div class="row" id="home-custom" hidden><div class="grow"><div class="sub">Custom home page address</div></div>
+        <input type="url" id="home-url" placeholder="https://example.com"><button class="btn tonal" id="home-save">Save</button></div>
+    </div>
+
+    <h2>Appearance</h2>
+    <div class="card">
+      <div class="row"><div class="grow"><div class="label">Theme</div><div class="sub">"System" follows your device's light or dark mode</div></div>
+        <div class="seg" id="theme"><button data-v="system">System</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+      <div class="row"><div class="grow"><div class="label">Show bookmarks bar</div></div>
+        <label class="switch"><input type="checkbox" data-key="showBookmarksBar"><span></span></label></div>
+    </div>
+
+    <h2>Privacy and security</h2>
+    <div class="card">
+      <div class="row"><div class="grow"><div class="label">Scam Guard</div><div class="sub">Warns about fake look-alike sites, odd addresses and suspicious login pages. Known malware and phishing sites are always blocked.</div></div>
+        <label class="switch"><input type="checkbox" data-key="scamGuard"><span></span></label></div>
+      <div class="row"><div class="grow"><div class="label">Block ads and trackers</div><div class="sub" id="ad-sub">Uses a built-in list that works offline</div></div>
+        <label class="switch"><input type="checkbox" data-key="adBlock"><span></span></label></div>
+      <div class="row"><div class="grow"><div class="label">Always use secure connections</div><div class="sub">Upgrades sites to HTTPS when they support it</div></div>
+        <label class="switch"><input type="checkbox" data-key="httpsUpgrade"><span></span></label></div>
+      <div class="row" style="flex-wrap:wrap"><div class="grow"><div class="label">Clear browsing data</div><div class="sub">Choose what to delete from this device</div></div>
+        <button class="btn danger" id="clear">Clear data</button>
+        <div class="checks" style="flex-basis:100%">
+          <label><input type="checkbox" id="c-history" checked>Browsing history</label>
+          <label><input type="checkbox" id="c-cookies" checked>Cookies and site data</label>
+          <label><input type="checkbox" id="c-cache" checked>Cached images and files</label>
+          <label><input type="checkbox" id="c-downloads">Download list</label>
+        </div></div>
+    </div>
+
+    <h2>Default browser</h2>
+    <div class="card">
+      <div class="row"><div class="grow"><div class="label" id="def-label">Make Prism your default browser</div><div class="sub" id="def-sub">Links you open from other apps will open in Prism</div></div>
+        <button class="btn filled" id="def">Make default</button></div>
+    </div>
+
+    <h2 id="about">About Prism</h2>
+    <div class="card">
+      <div class="rainbow"></div>
+      <div class="about">
+        <img src="/icon.png" alt="">
+        <div>
+          <div class="t">Prism by Cue · <span id="full">Cue Prism 1.0.0</span></div>
+          <div class="v">Cue Prism · by Yathin Looops · Created by Yathin Pedamallu</div>
+          <div class="v" style="margin-top:6px"><a href="https://yathinlooops.pages.dev/">yathinlooops.pages.dev</a></div>
+        </div>
+      </div>
+      <div class="kv" id="kv"></div>
+    </div>
+  </main>
+</div>
+<script src="/common.js"></script>
+<script>
+(async () => {
+  document.getElementById('nav').innerHTML = shellNav(location.hash === '#about' ? 'settings/#about' : 'settings');
+  let { settings, engines } = await cue.invoke('settings:get');
+  const set = (key, value) => cue.invoke('settings:set', { key, value }).then(s => { settings = s; render(); });
+  const eng = document.getElementById('engines');
+  eng.innerHTML = Object.entries(engines).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('');
+  eng.onclick = e => { const v = e.target.dataset.v; if (v) set('searchEngine', v); };
+  document.getElementById('theme').onclick = e => { const v = e.target.dataset.v; if (v) set('theme', v); };
+  document.getElementById('home-mode').onclick = e => {
+    const v = e.target.dataset.v;
+    if (v === 'newtab') set('homePage', '');
+    if (v === 'custom') { document.getElementById('home-custom').hidden = false; document.getElementById('home-url').focus(); }
+  };
+  document.getElementById('home-save').onclick = () => { set('homePage', document.getElementById('home-url').value); toast('Home page saved'); };
+  document.querySelectorAll('input[data-key]').forEach(i => i.onchange = () => set(i.dataset.key, i.checked));
+  function render() {
+    eng.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.searchEngine));
+    document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.theme));
+    const isNewtab = !settings.homePage || settings.homePage.startsWith('cueprism://newtab');
+    document.querySelectorAll('#home-mode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'newtab') === isNewtab));
+    if (!isNewtab) { document.getElementById('home-custom').hidden = false; document.getElementById('home-url').value = settings.homePage; }
+    document.querySelectorAll('input[data-key]').forEach(i => i.checked = !!settings[i.dataset.key]);
+  }
+  render();
+  cue.on('settings', s => { settings = s; render(); });
+
+  document.getElementById('clear').onclick = async () => {
+    const opts = { history: c('history'), cookies: c('cookies'), cache: c('cache'), downloads: c('downloads') };
+    function c(n) { return document.getElementById('c-' + n).checked; }
+    if (!Object.values(opts).some(Boolean)) return toast('Pick something to clear');
+    await cue.invoke('clear-data', opts);
+    toast('Browsing data cleared');
+  };
+
+  const about = await cue.invoke('about');
+  document.getElementById('full').textContent = `${about.full} ${about.version}`;
+  document.getElementById('ad-sub').textContent = `Built-in offline list · ${about.lists.ads.toLocaleString()} ad/tracker domains, ${about.lists.security.toLocaleString()} malware/phishing domains`;
+  document.getElementById('kv').innerHTML = [
+    ['Version', `${about.full} ${about.version}`], ['Engine', `Chromium ${about.chrome} · Electron ${about.electron}`], ['Platform', about.platform], ['Your data folder', about.userData]
+  ].map(([k, v]) => `<span>${k}</span><b>${escapeHtml(v)}</b>`).join('');
+  const showDefault = d => {
+    if (d) { document.getElementById('def-label').textContent = 'Prism is your default browser'; document.getElementById('def').textContent = 'Default ✓'; }
+  };
+  showDefault(about.isDefault);
+  document.getElementById('def').onclick = async () => {
+    const r = await cue.invoke('default-browser');
+    showDefault(r.isDefault);
+    if (r.platform === 'win32') toast('Choose Prism under "Web browser" in Windows Settings');
+    else if (!r.isDefault) toast(r.platform === 'darwin' ? 'Confirm the change in the macOS prompt' : 'Your system did not accept the change');
+    else toast('Prism is now your default browser');
+  };
+  if (location.hash === '#about') setTimeout(() => document.getElementById('about').scrollIntoView({ behavior: 'smooth' }), 100);
+  addEventListener('hashchange', () => { if (location.hash === '#about') document.getElementById('about').scrollIntoView({ behavior: 'smooth' }); });
+})();
+</script>
+</body>
+</html>

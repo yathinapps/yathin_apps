@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yathin Looops apps</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  html, body { background: transparent; min-height: 0; height: 100%; overflow: hidden; }
+  .pop { position: absolute; inset: 0; background: var(--card); border-radius: 24px; border: 1px solid color-mix(in srgb, var(--outline) 70%, transparent); display: flex; flex-direction: column; overflow: hidden; animation: in .14s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 14px 12px; align-content: start; }
+  .grid::-webkit-scrollbar { width: 8px; } .grid::-webkit-scrollbar-thumb { background: var(--outline); border-radius: 4px; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px 10px; border-radius: 18px; border: 0; background: transparent; color: var(--text); outline: none; }
+  .app:hover, .app:focus-visible { background: var(--hover); }
+  .ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 22px; overflow: hidden; }
+  .ic img { width: 100%; height: 100%; object-fit: cover; }
+  .ic svg { width: 28px; height: 28px; }
+  .nm { font-size: 12.5px; line-height: 1.25; text-align: center; max-width: 100px; }
+  .nm small { display: block; color: var(--muted); font-size: 11px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 20px; border-top: 1px solid color-mix(in srgb, var(--outline) 50%, transparent); background: var(--surface); }
+  .foot .brand2 { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13px; color: var(--text); cursor: pointer; }
+  .foot .brand2 img { width: 22px; height: 22px; border-radius: 6px; }
+  .store { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: var(--primary); color: var(--on-primary); font-weight: 500; font-size: 13px; }
+  .store:hover { filter: brightness(1.08); }
+</style>
+</head>
+<body>
+<div class="pop">
+  <div class="grid" id="grid"></div>
+  <div class="foot">
+    <span class="brand2" id="home"><img src="/looops_logo.png" alt="">Yathin Looops</span>
+    <button class="store" id="store">Store →</button>
+  </div>
+</div>
+<script src="/common.js"></script>
+<script>
+(async () => {
+  const { apps, store, base } = await cue.invoke('apps:list');
+  const grid = document.getElementById('grid');
+  const open = url => cue.invoke('open-url', { url, newTab: true });
+  for (const a of apps) {
+    const b = document.createElement('button');
+    b.className = 'app';
+    b.title = a.url;
+    const ic = a.icon ? `<img src="${a.icon}" alt="">` : a.glyph ? icon(a.glyph) : escapeHtml(a.name[0]);
+    const bg = a.icon ? 'var(--surface2)' : a.color;
+    b.innerHTML = `<span class="ic" style="background:${bg}">${ic}</span><span class="nm">${escapeHtml(a.name)}${a.sub ? `<small>${escapeHtml(a.sub)}</small>` : ''}</span>`;
+    b.onclick = () => open(a.url);
+    grid.appendChild(b);
+  }
+  document.getElementById('store').onclick = () => open(store);
+  document.getElementById('home').onclick = () => open(base);
+  addEventListener('keydown', e => { if (e.key === 'Escape') cue.invoke('overlay:close'); });
+})();
+</script>
+</body>
+</html>

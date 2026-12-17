@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Warning: dangerous site</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  :root { --w-bg: #b3261e; --w-text: #fff; }
+  html.scam { --w-bg: #c2410c; }
+  html, body { background: var(--w-bg); color: var(--w-text); min-height: 100vh; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 14vh 28px 40px; }
+  .badge { width: 72px; height: 72px; border-radius: 24px; background: rgba(255,255,255,.16); display: grid; place-items: center; margin-bottom: 26px; }
+  .badge svg { width: 40px; height: 40px; fill: #fff; }
+  h1 { font-size: 30px; font-weight: 500; margin: 0 0 14px; line-height: 1.25; }
+  p { font-size: 16px; line-height: 1.6; opacity: .95; margin: 0 0 12px; }
+  .url { font-family: ui-monospace, Menlo, Consolas, monospace; background: rgba(0,0,0,.18); padding: 10px 14px; border-radius: 12px; word-break: break-all; font-size: 14px; margin: 18px 0; }
+  .reason { background: rgba(255,255,255,.12); border-radius: 16px; padding: 14px 18px; font-size: 15px; line-height: 1.55; }
+  .actions { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; align-items: center; }
+  .back { height: 48px; padding: 0 28px; border-radius: 24px; border: 0; background: #fff; color: var(--w-bg); font-weight: 500; font-size: 15px; }
+  .back:hover { filter: brightness(.96); }
+  .more { display: none; margin-top: 18px; font-size: 14px; opacity: .92; }
+  .more.show { display: block; }
+  .cont { color: #fff; background: none; border: 1px solid rgba(255,255,255,.6); height: 48px; padding: 0 22px; border-radius: 24px; font-size: 15px; }
+  .cont:hover { background: rgba(255,255,255,.1); }
+  .foot { margin-top: 48px; display: flex; align-items: center; gap: 10px; opacity: .8; font-size: 13px; }
+  .foot img { width: 22px; height: 22px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="badge"><svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></div>
+  <h1 id="title">This site may be trying to trick you</h1>
+  <p id="lead">Prism's Scam Guard stopped this page before it loaded.</p>
+  <div class="url" id="url"></div>
+  <div class="reason" id="reason"></div>
+  <div class="actions">
+    <button class="back" id="back">Go back (recommended)</button>
+    <button class="cont" id="continue">Continue anyway</button>
+  </div>
+  <p class="more show">Only continue if you trust this site. Never enter passwords, card numbers or codes on a site you aren't sure about.</p>
+  <div class="foot"><img src="/icon.png" alt="">Protected by Prism · Cue Prism by Yathin Looops</div>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const url = q.get('u') || '';
+const kind = q.get('k') || 'scam';
+document.documentElement.classList.toggle('scam', kind !== 'malware');
+document.getElementById('url').textContent = url;
+document.getElementById('reason').textContent = q.get('r') || '';
+if (kind === 'malware') {
+  document.getElementById('title').textContent = 'Dangerous site blocked';
+  document.getElementById('lead').textContent = 'This site is on Prism\'s list of known malware and phishing sites. It could steal your information or harm your device.';
+}
+document.getElementById('back').onclick = () => cue.invoke('scam:back');
+document.getElementById('continue').onclick = () => cue.invoke('scam:continue', { url });
+</script>
+</body>
+</html>

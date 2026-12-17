@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http: cueprism:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<title>Prism</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div id="chrome">
+  <div id="strip">
+    <div class="lead-space"></div>
+    <div id="incog-badge" title="Incognito: history, cookies and site data are forgotten when you close this window"></div>
+    <div id="tabs" role="tablist"></div>
+    <button id="newtab-btn" class="icon-btn small" title="New tab (Ctrl+T)"></button>
+    <div class="drag-fill"></div>
+    <div class="trail-space"></div>
+  </div>
+  <div id="toolbar">
+    <button id="back" class="icon-btn" title="Back (Alt+Left)"></button>
+    <button id="forward" class="icon-btn" title="Forward (Alt+Right)"></button>
+    <button id="reload" class="icon-btn" title="Reload (Ctrl+R)"></button>
+    <button id="home" class="icon-btn" title="Home"></button>
+    <div id="omnibox">
+      <span id="sec" class="sec" title=""></span>
+      <input id="url" spellcheck="false" autocomplete="off" placeholder="Search or type a URL">
+      <button id="zoom-badge" class="chip" hidden title="Reset zoom"></button>
+      <button id="shield" class="chip shield" hidden title="Ads and trackers blocked on this page"></button>
+      <button id="star" class="icon-btn mini" title="Bookmark this tab (Ctrl+D)"></button>
+    </div>
+    <button id="ai-btn" class="icon-btn ai" title="Yathin AI (Ctrl+Shift+Y)"></button>
+    <button id="dl-btn" class="icon-btn" title="Downloads (Ctrl+J)" hidden></button>
+    <button id="apps-btn" class="icon-btn" title="Yathin Looops apps"></button>
+    <button id="menu-btn" class="icon-btn" title="Customize and control Prism"></button>
+  </div>
+  <div id="bookmarks-bar"></div>
+  <div id="findbar" hidden>
+    <div class="find-box">
+      <input id="find-input" placeholder="Find in page" spellcheck="false">
+      <span id="find-count"></span>
+      <button id="find-prev" class="icon-btn mini" title="Previous (Shift+Enter)"></button>
+      <button id="find-next" class="icon-btn mini" title="Next (Enter)"></button>
+      <button id="find-close" class="icon-btn mini" title="Close (Esc)"></button>
+    </div>
+  </div>
+</div>
+<aside id="sidebar" hidden>
+  <header>
+    <div class="sb-title"><span class="sb-logo"></span><div><b>Yathin AI</b><small>in Prism</small></div></div>
+    <button id="sb-new" class="icon-btn mini" title="New chat"></button>
+    <button id="sb-close" class="icon-btn mini" title="Close"></button>
+  </header>
+  <div id="sb-msgs">
+    <div class="sb-welcome">
+      <div class="sb-hero"></div>
+      <h3>Hi! I'm Yathin AI.</h3>
+      <p>Ask me anything, or let me read this page or look at your screen.</p>
+    </div>
+  </div>
+  <div class="sb-actions">
+    <button id="sb-page" class="pill"><i></i>Ask about this page</button>
+    <button id="sb-shot" class="pill"><i></i>Explain screenshot</button>
+  </div>
+  <div class="sb-input">
+    <textarea id="sb-q" rows="1" placeholder="Ask Yathin AI…"></textarea>
+    <button id="sb-send" class="icon-btn send" title="Send"></button>
+  </div>
+  <div class="sb-foot">Free daily limit · Answers can be wrong</div>
+</aside>
+<script src="ui.js"></script>
+</body>
+</html>

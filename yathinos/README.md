@@ -29,7 +29,7 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
   agent that warns about scam links, fake support numbers, crypto/gift-card requests and remote-access
   apps (AnyDesk, TeamViewer...). Yathin AI has an "Is this a scam?" button.
 - **Feedback & Help**: send ideas, or report a problem with optional system info and error log.
-- **Destin Time** (maps) and **Cue Prism** (built-in browser, when its release is available).
+- **Destin Time** (maps) and **Prism** by Cue (built-in browser, when its release is available).
 
 ## Download
 

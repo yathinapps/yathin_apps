@@ -124,10 +124,10 @@ class Welcome(Adw.ApplicationWindow):
         bb = yc.builtin_browser()
         if bb:
             icon = os.path.splitext(bb["desktop"])[0]
-            return (icon, "Cue Prism, your built-in browser",
-                    "Fast, private browsing made by Yathin Looops, ready to go. Prefer Google Chrome? "
+            return (icon, "Prism, your built-in browser",
+                    "Fast, private browsing by Cue, ready to go. Prefer Google Chrome? "
                     "Add it in one tap from the tiles after the tour.",
-                    "Default browser", "Open Cue Prism", lambda: yc.open_browser())
+                    "Default browser", "Open Prism", lambda: yc.open_browser())
         return ("yathin-get-chrome", "Chrome or Chromium", "Chromium is ready now. Want Google Chrome? "
                 "It installs in one tap from Google's official site and becomes your browser.",
                 "Your choice", "Get Chrome" if not yc.chrome_installed() else "Open Chrome", self.on_chrome)
@@ -141,17 +141,16 @@ class Welcome(Adw.ApplicationWindow):
         self.carousel.connect("page-changed", self.on_page)
         box.append(self.carousel)
         box.append(Adw.CarouselIndicatorDots(carousel=self.carousel, margin_top=4))
-        nav = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=10, margin_bottom=22)
+        nav = Gtk.CenterBox(margin_start=28, margin_end=28, margin_top=10, margin_bottom=22)
         self.back = Gtk.Button(label="Back", css_classes=["wl-nav"], sensitive=False)
         self.back.connect("clicked", lambda *_: self.go(-1))
-        self.skip = Gtk.Button(label="Skip to your account", css_classes=["flat", "wl-nav"], hexpand=True,
-                               halign=Gtk.Align.CENTER)
+        self.skip = Gtk.Button(label="Skip to your account", css_classes=["flat", "wl-nav"])
         self.skip.connect("clicked", lambda *_: self.go_to(self.carousel.get_n_pages() - 1))
         self.next = Gtk.Button(label="Next", css_classes=["wl-done"])
         self.next.connect("clicked", lambda *_: self.go(1))
-        nav.append(self.back)
-        nav.append(self.skip)
-        nav.append(self.next)
+        nav.set_start_widget(self.back)
+        nav.set_center_widget(self.skip)
+        nav.set_end_widget(self.next)
         box.append(nav)
         return box
 
@@ -230,7 +229,7 @@ class Welcome(Adw.ApplicationWindow):
         body.append(Gtk.Label(label="Welcome to Yathin OS", css_classes=["wl-title"]))
         body.append(Gtk.Label(label="Your laptop, Android-style. Built by Yathin Pedamallu · Part of Yathin Looops",
                               css_classes=["wl-sub"], wrap=True, justify=Gtk.Justification.CENTER, margin_bottom=16))
-        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=2,
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=3,
                            column_spacing=16, row_spacing=16, homogeneous=True)
         chrome_sub = ("Installed. Open it" if yc.chrome_installed() else
                       "Optional: add Chrome in one tap" if yc.builtin_browser() else
@@ -239,8 +238,8 @@ class Welcome(Adw.ApplicationWindow):
         bb = yc.builtin_browser()
         tiles = []
         if bb:
-            tiles.append(self.tile(os.path.splitext(bb["desktop"])[0], "Cue Prism",
-                                   "Your built-in browser by Yathin Looops", lambda *_: yc.open_browser()))
+            tiles.append(self.tile(os.path.splitext(bb["desktop"])[0], "Prism",
+                                   "Your built-in browser, by Cue", lambda *_: yc.open_browser()))
         for t in tiles + [self.chrome_tile,
                   self.tile("yathin-ai", "Open Yathin AI", "Chat, share your screen, check for scams",
                             lambda *_: yc.spawn(["yathin-ai"])),

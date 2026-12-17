@@ -41,7 +41,7 @@ CSS = """
 .yos-wall-on { border-color: @accent_bg_color; }
 .yos-wall picture { border-radius: 12px; }
 .yos-acc { border-radius: 999px; min-width: 40px; min-height: 40px; padding: 0; color: white; }
-.yos-text { border-radius: 14px; padding: 6px; }
+.yos-text { border-radius: 10px; background: alpha(@view_fg_color, 0.04); }
 .yos-mono { font-family: monospace; font-size: 9pt; }
 .yos-sidebar { background: alpha(@window_fg_color, 0.03); }
 """
@@ -134,13 +134,19 @@ def button_row(title, subtitle, label, cb, suggested=False):
     return row, b
 
 
-def text_box(placeholder_rows=4):
-    tv = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=8, bottom_margin=8, left_margin=10,
-                      right_margin=10, accepts_tab=False)
-    sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=22 * placeholder_rows,
-                            child=tv)
-    fr = Gtk.Frame(child=sc, css_classes=["yos-text"], margin_top=6, margin_bottom=6)
-    return fr, tv
+def text_box(title, rows=4):
+    """A multi-line text field as a list row (libadwaita 1.2 groups put plain widgets after all rows,
+    so the field has to be a row to stay in order)."""
+    tv = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=6, bottom_margin=6, left_margin=8,
+                      right_margin=8, accepts_tab=False, css_classes=["yos-text"])
+    sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=22 * rows, child=tv)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=10, margin_bottom=10,
+                  margin_start=12, margin_end=12)
+    box.append(Gtk.Label(label=title, xalign=0, css_classes=["dim-label", "caption"]))
+    box.append(sc)
+    row = Adw.PreferencesRow(title=esc(title), activatable=False)
+    row.set_child(box)
+    return row, tv
 
 
 def tv_text(tv):
@@ -316,10 +322,12 @@ class SettingsWindow(Adw.ApplicationWindow):
             wg.add(grid)
         else:
             wg.add(arow("Built-in wallpapers aren't on this system", yc.wallpaper_dir()))
+        page.add(wg)
+        og = Adw.PreferencesGroup()
         own, _ = button_row("Choose your own picture", "Any photo from your Pictures folder", "Choose…",
                             self.on_own_wall)
-        wg.add(own)
-        page.add(wg)
+        og.add(own)
+        page.add(og)
 
         sg = Adw.PreferencesGroup(title="Style")
         sg.add(combo_row("Light or dark", "Automatic is light by day and dark from 7 pm to 7 am",
@@ -485,7 +493,7 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         cg = Adw.PreferencesGroup(title="Is this a scam?",
                                   description="Paste a message, link or phone number to check it offline")
-        fr, self.scam_tv = text_box(3)
+        fr, self.scam_tv = text_box("Message, link or phone number", 3)
         cg.add(fr)
         bx = Gtk.Box(spacing=8)
         cb = Gtk.Button(label="Check", css_classes=["suggested-action", "yos-pill"])
@@ -759,7 +767,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         fg = Adw.PreferencesGroup(title="Send feedback", description="Ideas and likes go to the Yathin OS team")
         self.fb_cat = combo_row("Type", None, FB_CATEGORIES, FB_CATEGORIES, FB_CATEGORIES[0], lambda v: None)
         fg.add(self.fb_cat)
-        fr, self.fb_tv = text_box(4)
+        fr, self.fb_tv = text_box("Your message", 4)
         fg.add(fr)
         self.fb_email = Adw.EntryRow(title="Email (optional, so we can reply)")
         fg.add(self.fb_email)
@@ -773,8 +781,7 @@ class SettingsWindow(Adw.ApplicationWindow):
                                   description="Goes to the developer to fix (checked by the owner first)")
         self.rp_app = combo_row("App", None, REPORT_APPS, REPORT_APPS, REPORT_APPS[0], lambda v: self.update_preview())
         rg.add(self.rp_app)
-        rg.add(Gtk.Label(label="What went wrong?", xalign=0, margin_top=10, css_classes=["heading"]))
-        fr, self.rp_tv = text_box(4)
+        fr, self.rp_tv = text_box("What went wrong?", 4)
         self.rp_tv.get_buffer().connect("changed", lambda *_: self.update_preview(light=True))
         rg.add(fr)
         inc_row = arow("Include system info and recent error log", "Helps fix it faster. You can see it below")

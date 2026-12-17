@@ -156,7 +156,8 @@ if [ -n "$CP_DEB" ] && apt-get install -y -q "$CP_DEB"; then
   CP_ID=$(basename "$CP_DESKTOP")
   CP_BIN=$(command -v cue-prism || dpkg -L "$CP_PKG" | grep -E '/(cue-prism|cue_prism|Cue Prism)$' | head -1)
   if [ -n "$CP_ID" ]; then
-    printf 'DESKTOP=%s\nBIN=%s\nNAME=Cue Prism\n' "$CP_ID" "$CP_BIN" > /etc/yathinos/browser.conf
+    printf 'DESKTOP=%s\nBIN=%s\nNAME=Prism\n' "$CP_ID" "$CP_BIN" > /etc/yathinos/browser.conf
+    sed -i 's/^Name=Cue Prism$/Name=Prism/' "$CP_DESKTOP" || true      # short name in the dock and app grid
     for f in /etc/xdg/mimeapps.list /etc/xdg/gnome-mimeapps.list; do
       printf '[Default Applications]\nx-scheme-handler/http=%s\nx-scheme-handler/https=%s\ntext/html=%s\napplication/xhtml+xml=%s\n' \
         "$CP_ID" "$CP_ID" "$CP_ID" "$CP_ID" > "$f"

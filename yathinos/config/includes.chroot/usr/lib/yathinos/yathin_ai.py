@@ -27,7 +27,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 APPS = {   # name the AI may use -> command
     "chrome": ["yathin-browser"], "browser": ["yathin-browser"], "chromium": ["yathin-browser"],
-    "cue prism": ["yathin-browser"], "web browser": ["yathin-browser"],
+    "prism": ["yathin-browser"], "cue prism": ["yathin-browser"], "web browser": ["yathin-browser"],
     "files": ["nautilus"], "terminal": ["gnome-terminal"], "text editor": ["gnome-text-editor"],
     "calculator": ["gnome-calculator"], "camera": ["cheese"], "settings": ["yathin-settings"],
     "system settings": ["gnome-control-center"], "game center": ["yathin-game-center"],

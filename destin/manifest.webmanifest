@@ -1,0 +1,19 @@
+{
+  "name": "Destin Time",
+  "short_name": "Destin Time",
+  "description": "Free maps, directions, turn-by-turn navigation and offline areas. Part of Yathin Looops.",
+  "id": "/destin/",
+  "start_url": "/destin/",
+  "scope": "/destin/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "categories": ["navigation", "travel", "utilities"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png"}
+  ]
+}

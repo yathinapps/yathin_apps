@@ -16,6 +16,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -108,9 +109,13 @@ jobs:
           shopt -s nullglob
           files=(out/*.exe out/*.dmg out/*.AppImage out/*.deb)
           if [ ${#files[@]} -eq 0 ]; then echo "No installers were built"; exit 1; fi
+          need=(CuePrism-Setup-1.0.0.exe CuePrism-Portable-1.0.0.exe CuePrism-1.0.0.dmg CuePrism-1.0.0.AppImage cue-prism_1.0.0_amd64.deb)
           if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            # Remove only stale assets (old names). Current ones are replaced in place by --clobber,
+            # so a platform whose build failed keeps its previous good file.
             for a in $(gh release view "$TAG" -R "$REPO" --json assets -q '.assets[].name'); do
-              gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
+              keep=0; for n in "${need[@]}"; do [ "$a" = "$n" ] && keep=1; done
+              [ $keep = 1 ] || gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
             done
             gh release edit "$TAG" -R "$REPO" --title "Cue Prism 1.0.0" --notes-file browser/RELEASE_NOTES.md
           else
@@ -118,7 +123,6 @@ jobs:
           fi
           gh release upload "$TAG" "${files[@]}" -R "$REPO" --clobber
           gh release view "$TAG" -R "$REPO" --json url,assets -q '.url, (.assets[] | "\(.name)\t\(.size)")'
-          # Fail the job (after publishing what we have) if a platform is missing.
-          need=(CuePrism-Setup-1.0.0.exe CuePrism-Portable-1.0.0.exe CuePrism-1.0.0.dmg CuePrism-1.0.0.AppImage cue-prism_1.0.0_amd64.deb)
+          # Fail the job (after publishing what we have) if a platform is missing from this run.
           missing=0; for n in "${need[@]}"; do [ -f "out/$n" ] || { echo "missing: $n"; missing=1; }; done
           exit $missing

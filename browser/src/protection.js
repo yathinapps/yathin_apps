@@ -164,7 +164,7 @@ function checkNavigation(url, opts) {
   const host = url.hostname.toLowerCase().replace(/\.$/, '');
   if (!host) return null;
   if (inSet(lists.security, host)) {
-    return { kind: 'malware', reason: `${host} is on Cue Prism's list of known malware and phishing sites.` };
+    return { kind: 'malware', reason: `${host} is on Prism's list of known malware and phishing sites.` };
   }
   if (!opts.scamGuard) return null;
   const bare = host.replace(/^\[|\]$/g, '');

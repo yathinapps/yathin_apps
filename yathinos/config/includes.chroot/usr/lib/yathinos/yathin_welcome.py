@@ -61,7 +61,7 @@ class Welcome(Adw.ApplicationWindow):
                             "Super+Shift+M, then draw a box around anything", self.on_magic),
                   self.tile("yathin-face-cursor", "Turn on Face Cursor",
                             "Move the pointer with your head. Super+Esc stops it", self.on_face),
-                  self.tile("yathin-game-center", "Game Center", "13 free games from Yathin Looops",
+                  self.tile("yathin-game-center", "Game Center", "Free games from Yathin Looops",
                             lambda *_: yc.open_url(yc.GAMES_URL)),
                   self.tile("yathin-settings", "Yathin Settings", "Shortcuts, styles, speed and more",
                             lambda *_: yc.spawn(["yathin-settings"]))):

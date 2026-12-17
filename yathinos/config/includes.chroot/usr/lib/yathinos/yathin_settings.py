@@ -2,7 +2,7 @@
 """Yathin Settings: Magic Cursor, Face Cursor and About Yathin OS.
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page magic|face|about] [--magic on|off]
+  yathin-settings [--page magic|face|ai|about] [--magic on|off]
 """
 import json
 import os
@@ -130,6 +130,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.set_content(self.toasts)
         self.stack.add_titled_with_icon(self.magic_page(), "magic", "Magic Cursor", "yathin-magic-cursor-symbolic")
         self.stack.add_titled_with_icon(self.face_page(), "face", "Face Cursor", "yathin-face-cursor-symbolic")
+        self.stack.add_titled_with_icon(self.ai_page(), "ai", "Yathin AI", "yathin-ai-symbolic")
         self.stack.add_titled_with_icon(self.about_page(), "about", "About", "help-about-symbolic")
         self.stack.set_visible_child_name(page)
         self.stack.connect("notify::visible-child-name", lambda *_: self.on_page())
@@ -318,6 +319,48 @@ class SettingsWindow(Adw.ApplicationWindow):
             except Exception:
                 self.face_status.set_subtitle("Starting the camera…")
         return True
+
+    # ---------------------------------------------------------------- Yathin AI
+    def ai_page(self):
+        page = Adw.PreferencesPage()
+        g0 = Adw.PreferencesGroup()
+        g0.add(self.hero("yathin-ai", "Yathin AI",
+                         "Chat with Yathin AI, share your screen so it can see what you see, "
+                         "and let it do things on this laptop."))
+        page.add(g0)
+        g = Adw.PreferencesGroup(title="Share screen")
+        r, _ = switch_row("Share screen button", "Shows the screen button in the Yathin AI app",
+                          self.s["ai_share_button"], lambda v: self.set("ai_share_button", v))
+        g.add(r)
+        r, _ = switch_row("Start with sharing on", "Every question sends a screenshot of your screen",
+                          self.s["ai_share_auto"], lambda v: self.set("ai_share_auto", v))
+        g.add(r)
+        open_row = Adw.ActionRow(title="Open Yathin AI", subtitle="Also in the dock and Quick Settings")
+        b = Gtk.Button(label="Open", valign=Gtk.Align.CENTER, css_classes=["suggested-action", "yos-pill"])
+        b.connect("clicked", lambda *_: yc.spawn(["yathin-ai"]))
+        open_row.add_suffix(b)
+        g.add(open_row)
+        page.add(g)
+        t = Adw.PreferencesGroup(title="Tools", description="Things Yathin AI may do for you when you ask")
+        for key, title, sub in (("ai_tool_apps", "Open apps", "Chrome, Files, Terminal, Calculator, Camera and more"),
+                                ("ai_tool_web", "Open websites", "Opens links in your browser"),
+                                ("ai_tool_cursor", "Magic Cursor & Face Cursor", "Turn them on or off for you"),
+                                ("ai_tool_games", "Game Center", "Opens the free Yathin Looops games")):
+            r, _ = switch_row(title, sub, self.s[key], lambda v, k=key: self.set(k, v))
+            t.add(r)
+        page.add(t)
+        p = Adw.PreferencesGroup(title="Privacy")
+        p.add(Adw.ActionRow(title="Screenshots are only sent when sharing is on",
+                            subtitle="They go to Yathin AI's free mode with your question. No account needed."))
+        page.add(p)
+        lg = Adw.PreferencesGroup(title="Yathin Looops")
+        lr = Adw.ActionRow(title="More free apps and games", subtitle=yc.HOME_URL)
+        lb = Gtk.Button(label="Visit", valign=Gtk.Align.CENTER, css_classes=["yos-pill"])
+        lb.connect("clicked", lambda *_: yc.open_url(yc.HOME_URL))
+        lr.add_suffix(lb)
+        lg.add(lr)
+        page.add(lg)
+        return page
 
     # ---------------------------------------------------------------- About
     def about_page(self):

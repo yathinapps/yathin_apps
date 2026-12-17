@@ -6,5 +6,14 @@ Exec=yathin-ai
 Icon=yathin-ai
 Categories=Network;Utility;
 Keywords=ai;chat;assistant;yathin;
-StartupWMClass=YathinAI
+StartupWMClass=org.yathinos.YathinAI
+Actions=share;web;
+
+[Desktop Action share]
+Name=Ask about my screen
+Exec=yathin-ai --share
+
+[Desktop Action web]
+Name=Open the web version
+Exec=yathin-ai --web
 StartupNotify=true

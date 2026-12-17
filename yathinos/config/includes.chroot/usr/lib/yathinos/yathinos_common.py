@@ -38,6 +38,13 @@ DEFAULTS = {
     "face_camera": 0,
     "face_motion": "absolute",      # absolute | relative
     "face_stop_hotkey": "<Super>Escape",
+    # Yathin AI app
+    "ai_share_button": True,        # show the Share screen button
+    "ai_share_auto": False,         # start with Share screen on
+    "ai_tool_apps": True,           # tool: open apps
+    "ai_tool_web": True,            # tool: open websites
+    "ai_tool_cursor": True,         # tool: Magic Cursor / Face Cursor on/off
+    "ai_tool_games": True,          # tool: open Game Center
 }
 
 MC_KEY_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yathin-magic/"

@@ -28,6 +28,8 @@ snap() {  # name, seconds, command...
 snap 02_settings_magic 6 "$PY" "$LIB/yathin_settings.py" --page magic
 snap 02b_settings_face 6 "$PY" "$LIB/yathin_settings.py" --page face
 snap 02c_settings_about 6 "$PY" "$LIB/yathin_settings.py" --page about
+snap 02d_settings_ai 6 "$PY" "$LIB/yathin_settings.py" --page ai
+snap 10_yathin_ai 6 "$PY" "$LIB/yathin_ai.py"
 snap 06_welcome 6 "$PY" "$LIB/yathin_welcome.py" --force
 if [ -f "$HERE/tests/sample_screen.png" ]; then
   TRIM=0 snap 07_magic_overlay 6 "$PY" "$LIB/magic_cursor.py" --image "$HERE/tests/sample_screen.png" --select 420,250,860,520

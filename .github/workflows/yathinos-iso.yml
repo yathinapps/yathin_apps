@@ -103,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd $WORK/out
-          SIZE_MB=$(( $(stat -c %s $ISO) / 1048576 ))
+          SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
             echo "## Yathin OS 0.2 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."

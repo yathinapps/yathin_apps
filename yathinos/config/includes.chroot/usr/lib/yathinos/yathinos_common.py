@@ -5,15 +5,20 @@ Yathin OS · Created by Yathin Pedamallu · Part of Yathin Looops
 import base64
 import json
 import os
+import platform
 import shutil
 import subprocess
+import sys
+import time
+import traceback
 import urllib.error
 import urllib.request
 
-VERSION = "0.1"
+VERSION = "0.2"
 HOME_URL = "https://yathinlooops.pages.dev/"
 YATHIN_AI_URL = "https://yathinlooops.pages.dev/yathinai/"
 GAMES_URL = "https://yathinlooops.pages.dev/games/"
+DESTIN_URL = "https://yathinlooops.pages.dev/destin/"
 WORKER_URL = "https://yathin-ai.yathinlooops.workers.dev"
 
 CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "yathinos")
@@ -45,6 +50,15 @@ DEFAULTS = {
     "ai_tool_web": True,            # tool: open websites
     "ai_tool_cursor": True,         # tool: Magic Cursor / Face Cursor on/off
     "ai_tool_games": True,          # tool: open Game Center
+    "ai_tool_scam": True,           # tool: offline Scam Guard check
+    # Personalize
+    "style": "light",               # auto | light | dark  (auto = dark from 19:00 to 07:00)
+    "accent": "purple",
+    "wallpaper": "lilac",
+    # Yathin Shield
+    "shield_clipboard": True,       # Scam Guard: check copied links, numbers and messages
+    "shield_remote": True,          # Scam Guard: warn about remote-access apps
+    "sent_reports": [],             # [{"id", "kind", "when", "text"}]
 }
 
 MC_KEY_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yathin-magic/"
@@ -148,7 +162,37 @@ def chrome_installed():
     return bool(shutil.which("google-chrome-stable") or shutil.which("google-chrome"))
 
 
+BROWSER_CONF = "/etc/yathinos/browser.conf"
+
+
+def builtin_browser():
+    """Cue Prism when the ISO bundled it: {"desktop", "bin", "name"}, else None."""
+    d = {}
+    for ln in _read(BROWSER_CONF).splitlines():
+        if "=" in ln:
+            k, v = ln.split("=", 1)
+            d[k.strip().lower()] = v.strip()
+    if d.get("desktop") and os.path.exists(os.path.join("/usr/share/applications", d["desktop"])):
+        return d
+    return None
+
+
+def open_browser(url=None):
+    """Opens the default browser (Cue Prism when installed, else Chrome/Chromium)."""
+    bb = builtin_browser()
+    if bb and bb.get("bin") and os.path.exists(bb["bin"]):
+        return spawn([bb["bin"]] + ([url] if url else []))
+    b = browser_cmd()
+    if b:
+        return spawn([b] + ([url] if url else []))
+    if url:
+        open_url(url)
+    return True
+
+
 def browser_cmd():
+    """A Chromium-family browser for --app windows. Cue Prism is Electron and has no --app mode,
+    so --app windows (Yathin AI web, Destin Time) keep using Chrome or Chromium."""
     for b in ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser"):
         p = shutil.which(b)
         if p:
@@ -161,6 +205,15 @@ def open_url(url):
         subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
+
+
+def open_app_window(url, wm_class="yathin-web"):
+    """Opens url as a Chrome/Chromium --app window (no tabs or address bar), else in the browser."""
+    b = browser_cmd()
+    if b:
+        return spawn([b, "--app=" + url, "--class=" + wm_class])
+    open_url(url)
+    return True
 
 
 def spawn(argv):
@@ -267,3 +320,347 @@ def md_to_pango(md):
             t = re.sub(r"^(\s*)[-*•]\s+", lambda k: k.group(1) + "  •  ", t)
         out.append(t)
     return "\n".join(out).strip()
+
+
+# ------------------------------------------------------------- app setup / logs
+CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "yathinos")
+
+
+def setup_app(name):
+    """Name the process (so GNOME matches the window to its .desktop file and dock icon)
+    and log uncaught exceptions to ~/.cache/yathinos/<name>.log."""
+    try:
+        from gi.repository import GLib
+        GLib.set_prgname(name)
+        GLib.set_application_name(name.replace("-", " ").title())
+    except Exception:
+        pass
+    log = os.path.join(CACHE_DIR, name + ".log")
+
+    def write(kind, etype, value, tb):
+        try:
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            if os.path.exists(log) and os.path.getsize(log) > 256 * 1024:
+                os.replace(log, log + ".old")
+            with open(log, "a", encoding="utf-8") as f:
+                f.write("%s %s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), kind, VERSION))
+                f.write("".join(traceback.format_exception(etype, value, tb)))
+        except Exception:
+            pass
+
+    def hook(etype, value, tb):
+        write("ERROR", etype, value, tb)
+        sys.__excepthook__(etype, value, tb)
+
+    def thook(args):
+        write("ERROR(thread)", args.exc_type, args.exc_value, args.exc_traceback)
+    sys.excepthook = hook
+    try:
+        import threading
+        threading.excepthook = thook
+    except Exception:
+        pass
+    return log
+
+
+def live_session():
+    """True when running from the live USB (the installer is offered there)."""
+    try:
+        if os.path.isdir("/run/live/medium"):
+            return True
+        return "boot=live" in open("/proc/cmdline").read()
+    except Exception:
+        return False
+
+
+def launch_desktop(desktop_id, fallback=None):
+    try:
+        from gi.repository import Gio
+        info = Gio.DesktopAppInfo.new(desktop_id)
+        if info is not None:
+            info.launch([], None)
+            return True
+    except Exception:
+        pass
+    return spawn(fallback) if fallback else False
+
+
+# ------------------------------------------------------------- gsettings
+_DTD_DIRS = ("/usr/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/schemas",
+             os.path.expanduser("~/.local/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/schemas"))
+
+
+def gs(schema):
+    """Gio.Settings for schema, or None when it isn't installed (never aborts the app)."""
+    try:
+        from gi.repository import Gio
+        src = Gio.SettingsSchemaSource.get_default()
+        sch = src.lookup(schema, True) if src else None
+        if sch is None and schema.startswith("org.gnome.shell.extensions.dash-to-dock"):
+            for d in _DTD_DIRS:
+                if os.path.exists(os.path.join(d, "gschemas.compiled")):
+                    s2 = Gio.SettingsSchemaSource.new_from_directory(d, src, False)
+                    sch = s2.lookup(schema, False)
+                    if sch:
+                        break
+        if sch is None:
+            return None
+        return Gio.Settings.new_full(sch, None, None)
+    except Exception:
+        return None
+
+
+def gs_has(settings, key):
+    try:
+        return settings is not None and settings.props.settings_schema.has_key(key)
+    except Exception:
+        return False
+
+
+def gs_set(schema, key, value):
+    """Set one key; value type picks the setter. Returns True on success."""
+    s = gs(schema)
+    if not gs_has(s, key):
+        return False
+    try:
+        if isinstance(value, bool):
+            s.set_boolean(key, value)
+        elif isinstance(value, int):
+            s.set_int(key, value)
+        elif isinstance(value, float):
+            s.set_double(key, value)
+        elif s.props.settings_schema.get_key(key).get_range().unpack()[0] == "enum":
+            s.set_enum(key, [v for v in s.props.settings_schema.get_key(key).get_range().unpack()[1]].index(value)) \
+                if False else s.set_string(key, value)
+        else:
+            s.set_string(key, value)
+        return True
+    except Exception:
+        return False
+
+
+def gs_get(schema, key, default=None):
+    s = gs(schema)
+    if not gs_has(s, key):
+        return default
+    try:
+        return s.get_value(key).unpack()
+    except Exception:
+        return default
+
+
+# ------------------------------------------------------------- personalize
+IFACE = "org.gnome.desktop.interface"
+BG = "org.gnome.desktop.background"
+DOCK = "org.gnome.shell.extensions.dash-to-dock"
+
+WALLPAPERS = [  # id, label (images: wall-<id>-light.jpg / -dark.jpg / thumb-<id>.png)
+    ("lilac", "Lilac"), ("ocean", "Ocean"), ("forest", "Forest"), ("sunset", "Sunset"),
+    ("rose", "Rose"), ("mint", "Mint"), ("sand", "Sand"), ("graphite", "Graphite"),
+]
+
+ACCENTS = [  # id, label, hex (mid tones so they read on light and dark)
+    ("purple", "Purple", "#6750a4"), ("blue", "Blue", "#3584e4"), ("teal", "Teal", "#1f8a9e"),
+    ("green", "Green", "#2e8b3e"), ("yellow", "Yellow", "#b98000"), ("orange", "Orange", "#e66100"),
+    ("red", "Red", "#d1293d"), ("pink", "Pink", "#c64f8d"), ("slate", "Slate", "#5e7186"),
+]
+
+
+def wallpaper_dir():
+    return os.environ.get("YATHINOS_WALLPAPER_DIR", "/usr/share/backgrounds/yathinos")
+
+
+def wallpaper_files(wid):
+    d = wallpaper_dir()
+    return (os.path.join(d, "wall-%s-light.jpg" % wid), os.path.join(d, "wall-%s-dark.jpg" % wid),
+            os.path.join(d, "thumb-%s.png" % wid))
+
+
+def apply_wallpaper(light_path, dark_path=None):
+    from gi.repository import Gio
+    lu = Gio.File.new_for_path(light_path).get_uri()
+    du = Gio.File.new_for_path(dark_path or light_path).get_uri()
+    ok = gs_set(BG, "picture-uri", lu)
+    gs_set(BG, "picture-uri-dark", du)
+    gs_set(BG, "picture-options", "zoom")
+    sv = "org.gnome.desktop.screensaver"
+    gs_set(sv, "picture-uri", du)
+    return ok
+
+
+def accent_css(hexcol, gtk3=False):
+    return ("/* Yathin OS accent (Yathin Settings > Personalize). Delete this file to reset. */\n"
+            "@define-color accent_color %s;\n@define-color accent_bg_color %s;\n"
+            "@define-color accent_fg_color #ffffff;\n"
+            "button.pill, button.suggested-action { border-radius: 999px; }\n"
+            "list.boxed-list, .card { border-radius: 24px; }\n") % (hexcol, hexcol)
+
+
+def apply_accent(hexcol):
+    """Writes the accent to ~/.config/gtk-4.0/gtk.css and gtk-3.0/gtk.css. Only accent colours are
+    set, so light and dark styles both keep working. Apps pick it up when reopened."""
+    base = os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
+    for sub, g3 in (("gtk-4.0", False), ("gtk-3.0", True)):
+        d = os.path.join(base, sub)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "gtk.css"), "w") as f:
+            f.write(accent_css(hexcol, g3))
+    return True
+
+
+def night_now(t=None):
+    h = time.localtime(t).tm_hour
+    return h >= 19 or h < 7
+
+
+def apply_style(style):
+    """style: auto | light | dark. GNOME 43 has no schedule, so auto picks by the hour and the
+    Scam Guard agent re-checks it every few minutes."""
+    dark = style == "dark" or (style == "auto" and night_now())
+    gs_set(IFACE, "color-scheme", "prefer-dark" if dark else "default")
+    gs_set(IFACE, "gtk-theme", "adw-gtk3-dark" if dark else "adw-gtk3")
+    return dark
+
+
+# ------------------------------------------------------------- Yathin Shield
+SHIELD_ROOT = "/usr/lib/yathinos/shield-root"
+SAFE_POLICY = "/etc/chromium/policies/managed/yathinos-shield.json"
+HOSTS_MARK = "# >>> Yathin Shield blocklist"
+
+
+def _read(p):
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except Exception:
+        return ""
+
+
+def shield_state():
+    """What is on, read without root. Keys: firewall, updates, safebrowsing, blocklist, guard."""
+    import re
+    s = load_settings()
+    fw = re.search(r"^\s*ENABLED\s*=\s*yes", _read("/etc/ufw/ufw.conf"), re.M) is not None
+    up = re.search(r'Unattended-Upgrade\s+"1"', _read("/etc/apt/apt.conf.d/20auto-upgrades")) is not None
+    return {
+        "firewall": fw,
+        "updates": up,
+        "safebrowsing": os.path.exists(SAFE_POLICY),
+        "blocklist": HOSTS_MARK in _read("/etc/hosts"),
+        "guard": bool(s.get("shield_clipboard", True) or s.get("shield_remote", True)),
+        "guard_running": guard_running(),
+    }
+
+
+def shield_summary(st=None):
+    st = st or shield_state()
+    names = {"firewall": "Firewall", "updates": "Security updates", "safebrowsing": "Safe Browsing",
+             "guard": "Scam Guard"}
+    off = [n for k, n in names.items() if not st.get(k)]
+    return (not off), off
+
+
+def guard_running():
+    try:
+        pid = int(_read(os.path.join(RUNTIME_DIR, "yathin-scam-guard.pid")).strip())
+        os.kill(pid, 0)
+        return True
+    except Exception:
+        return False
+
+
+def shield_root(*args):
+    """Runs the root helper through pkexec (asks for the password). Returns (ok, message)."""
+    try:
+        p = subprocess.run(["pkexec", SHIELD_ROOT] + list(args), capture_output=True, text=True, timeout=600)
+        return p.returncode == 0, (p.stdout + p.stderr).strip()[-300:]
+    except Exception as e:
+        return False, str(e)
+
+
+# ------------------------------------------------------------- Feedback & Help
+class SendError(Exception):
+    pass
+
+
+def post_osfb(kind, text, category="", email="", sysinfo="", log="", timeout=30, opener=None):
+    """POSTs feedback ("feedback") or a problem report ("report") to the Yathin OS feedback
+    endpoint. Returns the id. Raises SendError with a friendly message."""
+    if not (text or "").strip():
+        raise SendError("Please write a few words first.")
+    if os.environ.get("YATHINOS_NO_NETWORK") and opener is None:
+        raise SendError("Sending is turned off here (test mode).")
+    body = {"mode": "osfb", "kind": kind, "text": text.strip()[:6000], "category": category,
+            "email": (email or "").strip()[:200], "sys": sysinfo[:4000], "log": log[:16000]}
+    req = urllib.request.Request(WORKER_URL, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json",
+                                          "User-Agent": "YathinOS/%s Settings" % VERSION})
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+            j = json.loads(r.read().decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            raise SendError("Too many messages from this network today. Please try again in a few hours.")
+        if e.code == 400:
+            raise SendError("Please write a few words first.")
+        raise SendError("The feedback service is busy (%s). Try again later." % e.code)
+    except SendError:
+        raise
+    except Exception as e:
+        raise SendError("Can't reach the feedback service. Check your internet connection. (%s)" % e)
+    if not j.get("ok") or not j.get("id"):
+        raise SendError("The feedback service didn't confirm it. Try again later.")
+    return str(j["id"])
+
+
+def remember_report(kind, rid, text):
+    s = load_settings()
+    lst = list(s.get("sent_reports") or [])
+    lst.insert(0, {"id": rid, "kind": kind, "when": time.strftime("%Y-%m-%d %H:%M"), "text": text.strip()[:80]})
+    s["sent_reports"] = lst[:30]
+    save_settings(s)
+    return s["sent_reports"]
+
+
+def _cmd(argv, timeout=5):
+    try:
+        if not shutil.which(argv[0]):
+            return ""
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout).stdout
+    except Exception:
+        return ""
+
+
+def system_info():
+    pretty = ""
+    for ln in _read("/etc/os-release").splitlines():
+        if ln.startswith("PRETTY_NAME="):
+            pretty = ln.split("=", 1)[1].strip().strip('"')
+    gpu = [ln.split(": ", 1)[-1] for ln in _cmd(["lspci"]).splitlines()
+           if any(k in ln for k in ("VGA", "3D controller", "Display controller"))]
+    return "\n".join([
+        "System: %s" % (pretty or "unknown"),
+        "Yathin OS apps: %s" % VERSION,
+        "Kernel: %s" % platform.release(),
+        "Session: %s" % (os.environ.get("XDG_SESSION_TYPE") or "unknown"),
+        "Desktop: %s" % (os.environ.get("XDG_CURRENT_DESKTOP") or "unknown"),
+        "GPU: %s" % ("; ".join(gpu) if gpu else "unknown"),
+        "Live session: %s" % ("yes" if live_session() else "no"),
+    ])
+
+
+def recent_logs(max_chars=15000):
+    parts = []
+    j = _cmd(["journalctl", "--user", "-p", "warning", "-n", "80", "--no-pager"], timeout=8).strip()
+    if j:
+        parts.append("== journalctl --user -p warning (last 80) ==\n" + j)
+    try:
+        import glob
+        for p in sorted(glob.glob(os.path.join(CACHE_DIR, "*.log"))):
+            lines = _read(p).splitlines()[-40:]
+            if lines:
+                parts.append("== %s ==\n%s" % (os.path.basename(p), "\n".join(lines)))
+    except Exception:
+        pass
+    out = "\n\n".join(parts)
+    return out[-max_chars:]

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Destin Time (maps by Yathin Looops) in its own app window
+URL="https://yathinlooops.pages.dev/destin/"
+for b in google-chrome-stable google-chrome chromium chromium-browser; do
+  if command -v "$b" >/dev/null 2>&1; then
+    exec "$b" --app="$URL" --class=yathin-destin --user-data-dir="${XDG_CONFIG_HOME:-$HOME/.config}/yathin-destin"
+  fi
+done
+exec xdg-open "$URL"

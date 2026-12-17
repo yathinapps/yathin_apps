@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Shield
+Comment=Firewall, security updates, Safe Browsing and Scam Guard
+Exec=yathin-settings --page shield
+Icon=yathin-shield
+Categories=Settings;Security;
+Keywords=security;scam;firewall;antivirus;safe;protect;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Shield Scam Guard
+Comment=Warns about scam links, numbers and remote-access apps (offline)
+Exec=yathin-scam-guard
+Icon=yathin-shield
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=8

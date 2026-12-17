@@ -46,7 +46,7 @@ class YathinIndicator extends QuickSettings.SystemIndicator {
         this.face = makeToggle('Face Cursor', 'yathin-face-cursor-symbolic', true);
         this.face.checked = faceRunning();
         this.face.connect('clicked', () => run(['yathin-face-cursor', this.face.checked ? '--start' : '--stop']));
-        this.ai = makeToggle('Yathin AI', 'starred-symbolic', false);
+        this.ai = makeToggle('Yathin AI', 'yathin-ai-symbolic', false);
         this.ai.connect('clicked', () => { run(['yathin-ai']); QuickSettingsMenu.menu.close(); });
         this.quickSettingsItems.push(this.magic, this.face, this.ai);
         this._openId = QuickSettingsMenu.menu.connect('open-state-changed', (m, open) => {

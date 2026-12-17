@@ -44,6 +44,10 @@ python3-evdev
 python3-venv
 python3-pip
 libnotify-bin
+pciutils
+# ---- Yathin Shield ----
+ufw
+unattended-upgrades
 dconf-cli
 v4l-utils
 # ---- installer (Calamares) + bootloader bits it needs offline ----

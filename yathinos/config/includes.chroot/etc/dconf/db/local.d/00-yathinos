@@ -10,19 +10,21 @@ enable-hot-corners=false
 show-battery-percentage=true
 clock-show-weekday=true
 enable-animations=true
+clock-format='24h'
+text-scaling-factor=1.0
 
 [org/gnome/desktop/wm/preferences]
 titlebar-font='Roboto Bold 11'
 button-layout='appmenu:minimize,maximize,close'
 
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/yathinos/yathinos-light.png'
-picture-uri-dark='file:///usr/share/backgrounds/yathinos/yathinos-dark.png'
+picture-uri='file:///usr/share/backgrounds/yathinos/wall-lilac-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/yathinos/wall-lilac-dark.jpg'
 picture-options='zoom'
 primary-color='#f8f5fd'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///usr/share/backgrounds/yathinos/yathinos-dark.png'
+picture-uri='file:///usr/share/backgrounds/yathinos/wall-lilac-dark.jpg'
 picture-options='zoom'
 
 [org/gnome/desktop/peripherals/touchpad]
@@ -30,7 +32,7 @@ tap-to-click=true
 natural-scroll=true
 
 [org/gnome/shell]
-favorite-apps=['yathin-ai.desktop', 'chromium.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Cheese.desktop', 'yathin-game-center.desktop', 'yathin-settings.desktop', 'install-debian.desktop']
+favorite-apps=['yathin-ai.desktop', 'chromium.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Cheese.desktop', 'yathin-destin.desktop', 'yathin-game-center.desktop', 'yathin-settings.desktop', 'yathin-shield.desktop', 'install-debian.desktop']
 enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com', 'yathinos-quick@yathinlooops']
 disable-user-extensions=false
 welcome-dialog-last-shown-version='999'

@@ -5,10 +5,10 @@ echo "== Yathin OS hook =="
 
 # ---- identity: os-release / issue / lsb ----
 cat > /usr/lib/os-release <<'OSR'
-PRETTY_NAME="Yathin OS 0.1"
+PRETTY_NAME="Yathin OS 0.2"
 NAME="Yathin OS"
-VERSION_ID="0.1"
-VERSION="0.1 (bookworm)"
+VERSION_ID="0.2"
+VERSION="0.2 (bookworm)"
 VERSION_CODENAME=bookworm
 ID=yathinos
 ID_LIKE=debian
@@ -18,13 +18,13 @@ BUG_REPORT_URL="https://github.com/yathinapps/yathin_apps/issues"
 LOGO=yathin-os
 OSR
 ln -sf ../usr/lib/os-release /etc/os-release
-echo 'Yathin OS 0.1 \n \l' > /etc/issue
-echo 'Yathin OS 0.1' > /etc/issue.net
+echo 'Yathin OS 0.2 \n \l' > /etc/issue
+echo 'Yathin OS 0.2' > /etc/issue.net
 cat > /etc/lsb-release <<'LSB'
 DISTRIB_ID=YathinOS
-DISTRIB_RELEASE=0.1
+DISTRIB_RELEASE=0.2
 DISTRIB_CODENAME=bookworm
-DISTRIB_DESCRIPTION="Yathin OS 0.1"
+DISTRIB_DESCRIPTION="Yathin OS 0.2"
 LSB
 
 # ---- adw-gtk3 theme (rounded libadwaita look for GTK3 apps), not packaged in bookworm ----
@@ -59,6 +59,47 @@ if [ -f /etc/gdm3/daemon.conf ]; then
   grep -q '^WaylandEnable' /etc/gdm3/daemon.conf || sed -i 's/^\[daemon\]/[daemon]\nWaylandEnable=false/' /etc/gdm3/daemon.conf
 fi
 
+# ---- GDM: no automatic login on the installed system (live-config turns it on only for the live USB) ----
+if [ -f /etc/gdm3/daemon.conf ]; then
+  sed -i -e 's/^AutomaticLoginEnable.*/AutomaticLoginEnable = false/' -e 's/^AutomaticLogin *=.*/# AutomaticLogin =/' \
+    /etc/gdm3/daemon.conf
+fi
+# login screen: Yathin OS logo, fonts and icons (GNOME 43 greeter dconf)
+if [ -f /etc/gdm3/greeter.dconf-defaults ]; then
+  cat >> /etc/gdm3/greeter.dconf-defaults <<'GDM'
+
+# ---- Yathin OS login screen ----
+[org/gnome/login-screen]
+logo='/usr/share/pixmaps/yathin-os-gdm.png'
+disable-user-list=false
+
+[org/gnome/desktop/interface]
+font-name='Roboto 11'
+icon-theme='Papirus'
+cursor-theme='Adwaita'
+clock-show-weekday=true
+show-battery-percentage=true
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+GDM
+  [ -x /usr/share/gdm/generate-config ] && /usr/share/gdm/generate-config || true
+fi
+
+# ---- Yathin Shield: firewall on (deny incoming, allow outgoing) + automatic security updates ----
+if [ -f /etc/ufw/ufw.conf ]; then
+  sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+  sed -i -e 's/^DEFAULT_INPUT_POLICY=.*/DEFAULT_INPUT_POLICY="DROP"/' \
+         -e 's/^DEFAULT_OUTPUT_POLICY=.*/DEFAULT_OUTPUT_POLICY="ACCEPT"/' /etc/default/ufw
+  systemctl enable ufw.service 2>/dev/null || true
+  echo "ufw: enabled at boot"
+else
+  echo "WARN: ufw missing"
+fi
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
+  > /etc/apt/apt.conf.d/20auto-upgrades
+chmod 755 /usr/lib/yathinos/shield-root
+
 # ---- GRUB fonts for the installed-system theme ----
 RF=$(find /usr/share/fonts -name 'Roboto-Regular.ttf' | head -1)
 RB=$(find /usr/share/fonts -name 'Roboto-Bold.ttf' | head -1)
@@ -78,10 +119,10 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i -e 's/^componentName:.*/componentName:   yathinos/' \
          -e 's/productName: .*/productName:         Yathin OS/' \
          -e 's/shortProductName: .*/shortProductName:    Yathin OS/' \
-         -e 's/  version: .*/  version:             0.1/' \
-         -e 's/shortVersion: .*/shortVersion:        0.1/' \
-         -e 's/versionedName: .*/versionedName:       Yathin OS 0.1/' \
-         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.1/' \
+         -e 's/  version: .*/  version:             0.2/' \
+         -e 's/shortVersion: .*/shortVersion:        0.2/' \
+         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2/' \
+         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2/' \
          -e 's/bootloaderEntryName: .*/bootloaderEntryName: Yathin OS/' \
          -e 's#productUrl: .*#productUrl:          https://yathinlooops.pages.dev/#' \
          -e 's#supportUrl: .*#supportUrl:          https://yathinlooops.pages.dev/#' \
@@ -94,7 +135,40 @@ for f in /usr/share/applications/install-debian.desktop; do
 done
 install -m 755 /usr/lib/yathinos/bootloader-config /usr/sbin/bootloader-config
 mkdir -p /usr/share/yathinos/debs
+chown _apt /usr/share/yathinos/debs 2>/dev/null || true      # apt-get download runs as _apt
 ( cd /usr/share/yathinos/debs && apt-get download grub-pc grub-efi-amd64 ) || echo "WARN: could not cache grub debs"
+chown -R root:root /usr/share/yathinos/debs
+# installed system: never log in automatically (each person uses their own login)
+if [ -f /etc/calamares/modules/users.conf ]; then
+  if grep -q '^doAutologin' /etc/calamares/modules/users.conf; then
+    sed -i 's/^doAutologin:.*/doAutologin: false/' /etc/calamares/modules/users.conf
+  else
+    echo 'doAutologin: false' >> /etc/calamares/modules/users.conf
+  fi
+fi
+
+# ---- Cue Prism: the built-in browser, when its .deb was bundled (else Chromium stays default) ----
+mkdir -p /etc/yathinos
+CP_DEB=$(ls /usr/share/yathinos/debs-extra/cue-prism_*_amd64.deb 2>/dev/null | head -1 || true)
+if [ -n "$CP_DEB" ] && apt-get install -y -q "$CP_DEB"; then
+  CP_PKG=$(dpkg-deb -f "$CP_DEB" Package)
+  CP_DESKTOP=$(dpkg -L "$CP_PKG" | grep '/usr/share/applications/.*\.desktop$' | head -1)
+  CP_ID=$(basename "$CP_DESKTOP")
+  CP_BIN=$(command -v cue-prism || dpkg -L "$CP_PKG" | grep -E '/(cue-prism|cue_prism|Cue Prism)$' | head -1)
+  if [ -n "$CP_ID" ]; then
+    printf 'DESKTOP=%s\nBIN=%s\nNAME=Cue Prism\n' "$CP_ID" "$CP_BIN" > /etc/yathinos/browser.conf
+    for f in /etc/xdg/mimeapps.list /etc/xdg/gnome-mimeapps.list; do
+      printf '[Default Applications]\nx-scheme-handler/http=%s\nx-scheme-handler/https=%s\ntext/html=%s\napplication/xhtml+xml=%s\n' \
+        "$CP_ID" "$CP_ID" "$CP_ID" "$CP_ID" > "$f"
+    done
+    sed -i "s/'chromium.desktop'/'$CP_ID'/" /etc/dconf/db/local.d/00-yathinos
+    [ -n "$CP_BIN" ] && update-alternatives --install /usr/bin/x-www-browser x-www-browser "$CP_BIN" 210 || true
+    echo "Cue Prism installed as the default browser ($CP_ID, $CP_BIN)"
+  fi
+else
+  echo "Cue Prism not bundled; Chromium is the default browser"
+fi
+rm -rf /usr/share/yathinos/debs-extra
 
 # ---- dconf defaults, icons, schemas ----
 dconf update
@@ -108,7 +182,7 @@ mkdir -p /etc/live/config.conf.d
 echo 'LIVE_USER_DEFAULT_GROUPS="audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth input"' > /etc/live/config.conf.d/yathinos.conf
 
 # ---- default browser = Chromium until Chrome is installed ----
-update-alternatives --set x-www-browser /usr/bin/chromium 2>/dev/null || true
+[ -f /etc/yathinos/browser.conf ] || update-alternatives --set x-www-browser /usr/bin/chromium 2>/dev/null || true
 
 # ---- the kernel/initramfs need the new splash ----
 update-initramfs -u -k all || true

@@ -4,4 +4,5 @@ Name=Magic Cursor
 Comment=Draw a box around anything and get an AI explanation (Super+Shift+M)
 Exec=yathin-magic-cursor
 Icon=yathin-magic-cursor
+StartupWMClass=yathin-magic-cursor
 Categories=Utility;Accessibility;

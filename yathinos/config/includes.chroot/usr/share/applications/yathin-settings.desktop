@@ -1,9 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Yathin Settings
-Comment=Magic Cursor, Face Cursor and About Yathin OS
+Comment=Personalize, Yathin Shield, Magic Cursor, Face Cursor, Feedback and About
 Exec=yathin-settings
 Icon=yathin-settings
+StartupWMClass=yathin-settings
 Categories=GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;
-Keywords=magic;cursor;face;head;mouse;webcam;yathin;about;
+Keywords=magic;cursor;face;head;mouse;webcam;yathin;about;wallpaper;accent;dark;dock;security;shield;feedback;bug;
 StartupNotify=true

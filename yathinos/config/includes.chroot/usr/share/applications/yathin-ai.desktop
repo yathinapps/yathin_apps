@@ -6,7 +6,7 @@ Exec=yathin-ai
 Icon=yathin-ai
 Categories=Network;Utility;
 Keywords=ai;chat;assistant;yathin;
-StartupWMClass=org.yathinos.YathinAI
+StartupWMClass=yathin-ai
 Actions=share;web;
 
 [Desktop Action share]

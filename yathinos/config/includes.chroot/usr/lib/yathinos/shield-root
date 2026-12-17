@@ -1,0 +1,45 @@
+#!/bin/sh
+# Yathin Shield root helper (run through pkexec from Yathin Settings).
+#   shield-root firewall on|off | updates on|off | safebrowsing on|off | blocklist on|off
+set -e
+what="$1"; state="$2"
+case "$state" in on|off) ;; *) echo "usage: shield-root firewall|updates|safebrowsing|blocklist on|off"; exit 2;; esac
+MARK_B="# >>> Yathin Shield blocklist"
+MARK_E="# <<< Yathin Shield blocklist"
+LIST=/usr/share/yathinos/shield/blocklist.hosts
+POLICY='{
+  "SafeBrowsingProtectionLevel": 1,
+  "DownloadRestrictions": 1,
+  "SafeBrowsingForTrustedSourcesEnabled": false
+}'
+case "$what" in
+  firewall)
+    command -v ufw >/dev/null || { echo "ufw is not installed"; exit 1; }
+    if [ "$state" = on ]; then
+      ufw default deny incoming >/dev/null; ufw default allow outgoing >/dev/null
+      ufw --force enable
+    else
+      ufw disable
+    fi ;;
+  updates)
+    v=0; [ "$state" = on ] && v=1
+    printf 'APT::Periodic::Update-Package-Lists "%s";\nAPT::Periodic::Unattended-Upgrade "%s";\n' $v $v \
+      > /etc/apt/apt.conf.d/20auto-upgrades
+    echo "automatic security updates $state" ;;
+  safebrowsing)
+    for d in /etc/chromium/policies/managed /etc/opt/chrome/policies/managed; do
+      if [ "$state" = on ]; then mkdir -p "$d"; printf '%s\n' "$POLICY" > "$d/yathinos-shield.json"
+      else rm -f "$d/yathinos-shield.json"; fi
+    done
+    echo "safe browsing policy $state" ;;
+  blocklist)
+    tmp=$(mktemp)
+    sed "/^$MARK_B/,/^$MARK_E/d" /etc/hosts > "$tmp"
+    if [ "$state" = on ]; then
+      [ -s "$LIST" ] || { rm -f "$tmp"; echo "The blocklist is not on this system"; exit 1; }
+      { echo "$MARK_B (from $LIST; turn off in Yathin Settings > Shield)"; cat "$LIST"; echo "$MARK_E"; } >> "$tmp"
+    fi
+    cat "$tmp" > /etc/hosts; rm -f "$tmp"
+    echo "blocklist $state" ;;
+  *) echo "unknown: $what"; exit 2 ;;
+esac

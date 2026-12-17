@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Yathin Settings: Magic Cursor, Face Cursor and About Yathin OS.
+"""Yathin Settings: Personalize, Yathin Shield, Magic Cursor, Face Cursor, Yathin AI,
+Feedback & Help and About Yathin OS.
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page magic|face|ai|about] [--magic on|off]
+  yathin-settings [--page personalize|shield|magic|face|ai|feedback|about|account]
+  yathin-settings --magic on|off|toggle      (Quick Settings toggle)
+  yathin-settings --apply                    (login: push saved shortcuts + style into GNOME)
 """
 import json
 import os
 import platform
 import sys
+import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import yathinos_common as yc  # noqa: E402
@@ -17,6 +21,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
 
+import scam_check  # noqa: E402
+
 RUN = yc.RUNTIME_DIR
 FACE_PREVIEW = os.path.join(RUN, "yathin-face-preview.jpg")
 FACE_FLAG = os.path.join(RUN, "yathin-face-preview.on")
@@ -25,11 +31,38 @@ FACE_PID = os.path.join(RUN, "yathin-face-cursor.pid")
 
 CSS = """
 .yos-hero { border-radius: 28px; padding: 22px; background: alpha(@accent_bg_color, 0.12); }
+.yos-hero-ok { background: alpha(#2e8b3e, 0.14); }
+.yos-hero-warn { background: alpha(#e66100, 0.14); }
 .yos-hero-title { font-size: 20pt; font-weight: 700; }
 .yos-preview { border-radius: 24px; background: #1c1b1f; }
 .yos-pill { border-radius: 999px; padding: 10px 22px; }
 .yos-stop { border-radius: 999px; padding: 10px 22px; background: #b3261e; color: white; }
+.yos-wall { border-radius: 18px; padding: 6px; border: 3px solid transparent; background: none; }
+.yos-wall-on { border-color: @accent_bg_color; }
+.yos-wall picture { border-radius: 12px; }
+.yos-acc { border-radius: 999px; min-width: 40px; min-height: 40px; padding: 0; color: white; }
+.yos-text { border-radius: 14px; padding: 6px; }
+.yos-mono { font-family: monospace; font-size: 9pt; }
+.yos-sidebar { background: alpha(@window_fg_color, 0.03); }
 """
+
+PAGES = [  # name, title, icon
+    ("personalize", "Personalize", "preferences-desktop-wallpaper-symbolic"),
+    ("shield", "Yathin Shield", "yathin-shield-symbolic"),
+    ("magic", "Magic Cursor", "yathin-magic-cursor-symbolic"),
+    ("face", "Face Cursor", "yathin-face-cursor-symbolic"),
+    ("ai", "Yathin AI", "yathin-ai-symbolic"),
+    ("feedback", "Feedback & Help", "mail-send-symbolic"),
+    ("about", "About", "help-about-symbolic"),
+]
+
+FB_CATEGORIES = ["Idea", "Something I like", "Something I don't like", "Other"]
+REPORT_APPS = ["Yathin AI", "Magic Cursor", "Face Cursor", "Settings", "Welcome", "Scam Guard/Shield",
+               "Installer", "Other"]
+
+
+def esc(t):
+    return GLib.markup_escape_text(t) if t else t
 
 
 def face_running():
@@ -50,8 +83,16 @@ def os_pretty():
     return "Yathin OS %s" % yc.VERSION
 
 
+def arow(title, subtitle=None):
+    """Adw.ActionRow with escaped text (titles/subtitles are Pango markup in libadwaita 1.2)."""
+    r = Adw.ActionRow(title=esc(title))
+    if subtitle:
+        r.set_subtitle(esc(subtitle))
+    return r
+
+
 def switch_row(title, subtitle, active, cb):
-    row = Adw.ActionRow(title=title, subtitle=subtitle)
+    row = arow(title, subtitle)
     sw = Gtk.Switch(active=active, valign=Gtk.Align.CENTER)
     sw.connect("notify::active", lambda s, _p: cb(s.get_active()))
     row.add_suffix(sw)
@@ -60,7 +101,9 @@ def switch_row(title, subtitle, active, cb):
 
 
 def combo_row(title, subtitle, labels, values, current, cb):
-    row = Adw.ComboRow(title=title, subtitle=subtitle, model=Gtk.StringList.new(labels))
+    row = Adw.ComboRow(title=esc(title), model=Gtk.StringList.new(labels))
+    if subtitle:
+        row.set_subtitle(esc(subtitle))
     try:
         row.set_selected(values.index(current))
     except ValueError:
@@ -70,7 +113,7 @@ def combo_row(title, subtitle, labels, values, current, cb):
 
 
 def scale_row(title, subtitle, lo, hi, step, value, cb, digits=1):
-    row = Adw.ActionRow(title=title, subtitle=subtitle)
+    row = arow(title, subtitle)
     sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step)
     sc.set_value(value)
     sc.set_digits(digits)
@@ -80,6 +123,29 @@ def scale_row(title, subtitle, lo, hi, step, value, cb, digits=1):
     sc.connect("value-changed", lambda s: cb(round(s.get_value(), 2)))
     row.add_suffix(sc)
     return row
+
+
+def button_row(title, subtitle, label, cb, suggested=False):
+    row = arow(title, subtitle)
+    b = Gtk.Button(label=label, valign=Gtk.Align.CENTER,
+                   css_classes=(["suggested-action", "yos-pill"] if suggested else ["yos-pill"]))
+    b.connect("clicked", lambda *_: cb())
+    row.add_suffix(b)
+    return row, b
+
+
+def text_box(placeholder_rows=4):
+    tv = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=8, bottom_margin=8, left_margin=10,
+                      right_margin=10, accepts_tab=False)
+    sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=22 * placeholder_rows,
+                            child=tv)
+    fr = Gtk.Frame(child=sc, css_classes=["yos-text"], margin_top=6, margin_bottom=6)
+    return fr, tv
+
+
+def tv_text(tv):
+    b = tv.get_buffer()
+    return b.get_text(b.get_start_iter(), b.get_end_iter(), False)
 
 
 class ShortcutDialog(Gtk.Window):
@@ -113,34 +179,90 @@ class ShortcutDialog(Gtk.Window):
         return True
 
 
-class SettingsWindow(Adw.ApplicationWindow):
-    def __init__(self, app, page="magic"):
-        super().__init__(application=app, title="Yathin Settings")
-        self.set_default_size(860, 760)
-        self.s = yc.load_settings()
+class AccountWindow(Adw.Window):
+    def __init__(self, parent):
+        super().__init__(transient_for=parent, modal=True, title="Your account", default_width=560,
+                         default_height=620)
+        from yathin_account import AccountEditor
         self.toasts = Adw.ToastOverlay()
-        self.stack = Adw.ViewStack()
-        hb = Adw.HeaderBar()
-        sw = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
-        hb.set_title_widget(sw)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(hb)
-        box.append(self.stack)
+        box.append(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Your account", subtitle="")))
+        clamp = Adw.Clamp(maximum_size=480, margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
+        clamp.set_child(AccountEditor(lambda t: self.toasts.add_toast(Adw.Toast(title=esc(t), timeout=3)), self))
+        sc = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER, child=clamp)
+        box.append(sc)
         self.toasts.set_child(box)
         self.set_content(self.toasts)
-        self.stack.add_titled_with_icon(self.magic_page(), "magic", "Magic Cursor", "yathin-magic-cursor-symbolic")
-        self.stack.add_titled_with_icon(self.face_page(), "face", "Face Cursor", "yathin-face-cursor-symbolic")
-        self.stack.add_titled_with_icon(self.ai_page(), "ai", "Yathin AI", "yathin-ai-symbolic")
-        self.stack.add_titled_with_icon(self.about_page(), "about", "About", "help-about-symbolic")
-        self.stack.set_visible_child_name(page)
-        self.stack.connect("notify::visible-child-name", lambda *_: self.on_page())
-        self.preview_timer = GLib.timeout_add(150, self.refresh_preview)
+
+
+class SettingsWindow(Adw.ApplicationWindow):
+    def __init__(self, app, page="personalize"):
+        super().__init__(application=app, title="Yathin Settings")
+        self.set_default_size(1040, 780)
+        self.s = yc.load_settings()
+        self.app = app
+        self.toasts = Adw.ToastOverlay()
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True)
+        self.wtitle = Adw.WindowTitle(title="Yathin Settings", subtitle="")
+        hb = Adw.HeaderBar(title_widget=self.wtitle)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        root.append(hb)
+        main = Gtk.Box(vexpand=True)
+        self.side = Gtk.ListBox(css_classes=["navigation-sidebar"], selection_mode=Gtk.SelectionMode.SINGLE)
+        sscroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=self.side,
+                                     css_classes=["yos-sidebar"])
+        sscroll.set_size_request(230, -1)
+        main.append(sscroll)
+        main.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        main.append(self.stack)
+        root.append(main)
+        self.toasts.set_child(root)
+        self.set_content(self.toasts)
+
+        builders = {"personalize": self.personalize_page, "shield": self.shield_page, "magic": self.magic_page,
+                    "face": self.face_page, "ai": self.ai_page, "feedback": self.feedback_page,
+                    "about": self.about_page}
+        self.rows = {}
+        for name, title, icon in PAGES:
+            w = builders[name]()
+            self.stack.add_named(w, name)
+            row = Gtk.ListBoxRow()
+            rb = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6)
+            rb.append(Gtk.Image(icon_name=icon))
+            rb.append(Gtk.Label(label=title, xalign=0))
+            row.set_child(rb)
+            row.page = name
+            self.side.append(row)
+            self.rows[name] = row
+        self.side.connect("row-selected", self.on_side)
+        open_account = page == "account"
+        if page not in self.rows:
+            page = "about" if open_account else "personalize"
+        self.side.select_row(self.rows[page])
+        self.show_page(page)
+        self.preview_timer = GLib.timeout_add(400, self.refresh_preview)
+        self.refresh_shield()
+        if open_account:
+            GLib.timeout_add(300, lambda: (self.open_account(), False)[1])
 
     # ---------------------------------------------------------------- helpers
-    def toast(self, text):
-        self.toasts.add_toast(Adw.Toast(title=text, timeout=2))
+    def on_side(self, _lb, row):
+        if row is not None:
+            self.show_page(row.page)
+
+    def show_page(self, name):
+        self.stack.set_visible_child_name(name)
+        self.wtitle.set_title(dict((n, t) for n, t, _i in PAGES).get(name, "Yathin Settings"))
+        if name != "face" and getattr(self, "preview_switch", None) and self.preview_switch.get_active():
+            self.preview_switch.set_active(False)
+        if name == "shield":
+            self.refresh_shield()
+
+    def toast(self, text, timeout=3):
+        self.toasts.add_toast(Adw.Toast(title=esc(text), timeout=timeout))
 
     def set(self, key, value, apply_keys=False):
+        self.s = yc.load_settings()
         self.s[key] = value
         yc.save_settings(self.s)
         if apply_keys:
@@ -150,10 +272,286 @@ class SettingsWindow(Adw.ApplicationWindow):
         b = Gtk.Box(spacing=18, css_classes=["yos-hero"], margin_bottom=6)
         b.append(Gtk.Image(icon_name=icon, pixel_size=64))
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
-        v.append(Gtk.Label(label=title, xalign=0, css_classes=["yos-hero-title"]))
-        v.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim-label"]))
+        b.title_label = Gtk.Label(label=title, xalign=0, css_classes=["yos-hero-title"])
+        b.text_label = Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim-label"])
+        v.append(b.title_label)
+        v.append(b.text_label)
         b.append(v)
         return b
+
+    def open_account(self):
+        AccountWindow(self).present()
+
+    # ---------------------------------------------------------------- Personalize
+    def personalize_page(self):
+        page = Adw.PreferencesPage()
+        g0 = Adw.PreferencesGroup()
+        g0.add(self.hero("preferences-desktop-wallpaper", "Personalize",
+                         "Wallpaper, light or dark style, accent color, dock, text size and clock."))
+        page.add(g0)
+
+        wg = Adw.PreferencesGroup(title="Wallpaper", description="Each one has a light and a dark version")
+        grid = Gtk.Grid(column_spacing=8, row_spacing=8, halign=Gtk.Align.CENTER, margin_top=4, margin_bottom=8)
+        self.wall_buttons = {}
+        cur = self.s.get("wallpaper", "lilac")
+        n = 0
+        for wid, label in yc.WALLPAPERS:
+            light, dark, thumb = yc.wallpaper_files(wid)
+            if not os.path.exists(light):
+                continue
+            b = Gtk.Button(css_classes=["yos-wall"] + (["yos-wall-on"] if wid == cur else []),
+                           tooltip_text=label)
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            pic = Gtk.Picture.new_for_filename(thumb if os.path.exists(thumb) else light)
+            pic.set_can_shrink(True)
+            pic.set_size_request(148, 83)
+            v.append(pic)
+            v.append(Gtk.Label(label=label, css_classes=["caption"]))
+            b.set_child(v)
+            b.connect("clicked", lambda _b, w=wid: self.on_wall(w))
+            grid.attach(b, n % 4, n // 4, 1, 1)
+            self.wall_buttons[wid] = b
+            n += 1
+        if n:
+            wg.add(grid)
+        else:
+            wg.add(arow("Built-in wallpapers aren't on this system", yc.wallpaper_dir()))
+        own, _ = button_row("Choose your own picture", "Any photo from your Pictures folder", "Choose…",
+                            self.on_own_wall)
+        wg.add(own)
+        page.add(wg)
+
+        sg = Adw.PreferencesGroup(title="Style")
+        sg.add(combo_row("Light or dark", "Automatic is light by day and dark from 7 pm to 7 am",
+                         ["Automatic", "Light", "Dark"], ["auto", "light", "dark"], self.s.get("style", "light"),
+                         self.on_style))
+        acc_row = arow("Accent color", "Buttons, switches and highlights. Apps may need a reopen")
+        acc_box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+        self.acc_buttons = {}
+        for aid, label, hexcol in yc.ACCENTS:
+            b = Gtk.Button(css_classes=["yos-acc", "yos-acc-" + aid], tooltip_text=label, valign=Gtk.Align.CENTER)
+            if aid == self.s.get("accent", "purple"):
+                b.set_icon_name("object-select-symbolic")
+            b.connect("clicked", lambda _b, a=aid, h=hexcol, lb=label: self.on_accent(a, h, lb))
+            acc_box.append(b)
+            self.acc_buttons[aid] = b
+        acc_row.add_suffix(acc_box)
+        sg.add(acc_row)
+        page.add(sg)
+
+        dg = Adw.PreferencesGroup(title="Dock")
+        dock = yc.gs(yc.DOCK)
+        if dock is None:
+            dg.add(arow("Dock settings", "Available in the Yathin OS desktop (Dash to Dock)"))
+        else:
+            pos = (yc.gs_get(yc.DOCK, "dock-position", "BOTTOM") or "BOTTOM").upper()
+            dg.add(combo_row("Position", None, ["Bottom", "Left", "Right"], ["BOTTOM", "LEFT", "RIGHT"], pos,
+                             lambda v: yc.gs_set(yc.DOCK, "dock-position", v)))
+            dg.add(scale_row("Icon size", "Pixels", 24, 64, 4, yc.gs_get(yc.DOCK, "dash-max-icon-size", 48),
+                             lambda v: yc.gs_set(yc.DOCK, "dash-max-icon-size", int(v)), 0))
+            r, _ = switch_row("Hide the dock automatically", "It comes back when you move to the edge",
+                              not yc.gs_get(yc.DOCK, "dock-fixed", True), self.on_autohide)
+            dg.add(r)
+        page.add(dg)
+
+        tg = Adw.PreferencesGroup(title="Text, pointer and clock")
+        tsf = yc.gs_get(yc.IFACE, "text-scaling-factor", 1.0) or 1.0
+        sizes = [0.9, 1.0, 1.15, 1.3, 1.5]
+        cur = min(sizes, key=lambda x: abs(x - tsf))
+        tg.add(combo_row("Text size", None, ["Small", "Default", "Large", "Larger", "Largest"], sizes, cur,
+                         lambda v: yc.gs_set(yc.IFACE, "text-scaling-factor", float(v))))
+        cs = yc.gs_get(yc.IFACE, "cursor-size", 24) or 24
+        psizes = [24, 32, 48, 64]
+        tg.add(combo_row("Pointer size", None, ["Default", "Medium", "Large", "Larger"], psizes,
+                         min(psizes, key=lambda x: abs(x - cs)),
+                         lambda v: yc.gs_set(yc.IFACE, "cursor-size", int(v))))
+        tg.add(combo_row("Pointer style", "The mouse pointer for the whole system",
+                         ["Adwaita", "DMZ White", "DMZ Black"], ["Adwaita", "DMZ-White", "DMZ-Black"],
+                         self.s["pointer_theme"], self.on_pointer))
+        tg.add(combo_row("Clock", None, ["24-hour", "12-hour (AM/PM)"], ["24h", "12h"],
+                         yc.gs_get(yc.IFACE, "clock-format", "24h") or "24h",
+                         lambda v: yc.gs_set(yc.IFACE, "clock-format", v)))
+        page.add(tg)
+        return page
+
+    def on_wall(self, wid):
+        light, dark, _t = yc.wallpaper_files(wid)
+        yc.apply_wallpaper(light, dark)
+        self.set("wallpaper", wid)
+        for k, b in self.wall_buttons.items():
+            (b.add_css_class if k == wid else b.remove_css_class)("yos-wall-on")
+        self.toast("Wallpaper changed")
+
+    def on_own_wall(self):
+        ch = Gtk.FileChooserNative(title="Choose a wallpaper", transient_for=self,
+                                   action=Gtk.FileChooserAction.OPEN, accept_label="Set wallpaper")
+        f = Gtk.FileFilter()
+        f.set_name("Pictures")
+        for m in ("image/png", "image/jpeg", "image/webp", "image/svg+xml"):
+            f.add_mime_type(m)
+        ch.add_filter(f)
+        pics = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if pics and os.path.isdir(pics):
+            try:
+                ch.set_current_folder(Gio.File.new_for_path(pics))
+            except Exception:
+                pass
+        ch.connect("response", self._own_wall_done)
+        self._chooser = ch          # keep a reference while it is open
+        ch.show()
+
+    def _own_wall_done(self, ch, resp):
+        f = ch.get_file() if resp == Gtk.ResponseType.ACCEPT else None
+        self._chooser = None
+        if f is None or not f.get_path():
+            return
+        yc.apply_wallpaper(f.get_path(), f.get_path())
+        self.set("wallpaper", "custom")
+        for b in self.wall_buttons.values():
+            b.remove_css_class("yos-wall-on")
+        self.toast("Wallpaper changed")
+
+    def on_style(self, v):
+        self.set("style", v)
+        dark = yc.apply_style(v)
+        Adw.StyleManager.get_default().set_color_scheme(
+            Adw.ColorScheme.FORCE_DARK if dark else Adw.ColorScheme.FORCE_LIGHT if v == "light"
+            else Adw.ColorScheme.DEFAULT)
+        self.toast({"auto": "Automatic: light by day, dark at night", "light": "Light style",
+                    "dark": "Dark style"}[v])
+
+    def on_accent(self, aid, hexcol, label):
+        try:
+            yc.apply_accent(hexcol)
+        except OSError as e:
+            self.toast("Couldn't save the accent: %s" % e)
+            return
+        self.set("accent", aid)
+        for k, b in self.acc_buttons.items():
+            if k == aid:
+                b.set_icon_name("object-select-symbolic")
+            else:
+                b.set_child(None)
+        self.app.set_accent(hexcol)
+        self.toast("%s accent saved. Reopen apps to see it everywhere" % label)
+
+    def on_autohide(self, on):
+        yc.gs_set(yc.DOCK, "dock-fixed", not on)
+        yc.gs_set(yc.DOCK, "autohide", on)
+        yc.gs_set(yc.DOCK, "intellihide", on)
+
+    def on_pointer(self, v):
+        self.set("pointer_theme", v)
+        yc.apply_pointer_theme(v)
+
+    # ---------------------------------------------------------------- Yathin Shield
+    def shield_page(self):
+        page = Adw.PreferencesPage()
+        g0 = Adw.PreferencesGroup()
+        self.shield_hero = self.hero("yathin-shield", "Protected", "")
+        g0.add(self.shield_hero)
+        page.add(g0)
+        st = yc.shield_state()
+        self.shield_sw = {}
+        g = Adw.PreferencesGroup(title="System protection",
+                                 description="Free and built in. Changes ask for your password")
+        for key, title, sub in (
+                ("firewall", "Firewall", "Blocks incoming connections; apps can still go online"),
+                ("updates", "Automatic security updates", "Installs Debian security fixes in the background"),
+                ("safebrowsing", "Safe Browsing in Chromium and Chrome", "Warns about dangerous sites and downloads"),
+                ("blocklist", "Block known malware and phishing sites",
+                 "Offline blocklist (StevenBlack hosts). Also blocks many ad sites")):
+            r, sw = switch_row(title, sub, st.get(key, False), lambda v, k=key: self.on_shield(k, v))
+            if key == "blocklist" and not os.path.exists("/usr/share/yathinos/shield/blocklist.hosts"):
+                r.set_sensitive(False)
+                r.set_subtitle(esc("The blocklist isn't on this system"))
+            g.add(r)
+            self.shield_sw[key] = sw
+        page.add(g)
+
+        sg = Adw.PreferencesGroup(title="Scam Guard",
+                                  description="Runs quietly in the background and works offline")
+        r, _ = switch_row("Check what I copy", "Links, phone numbers, crypto wallets and pushy messages",
+                          self.s.get("shield_clipboard", True), lambda v: (self.set("shield_clipboard", v),
+                                                                           self.refresh_shield()))
+        sg.add(r)
+        r, _ = switch_row("Warn about remote-access apps", "AnyDesk, TeamViewer, RustDesk, UltraViewer and others",
+                          self.s.get("shield_remote", True), lambda v: (self.set("shield_remote", v),
+                                                                        self.refresh_shield()))
+        sg.add(r)
+        self.guard_row, self.guard_btn = button_row("Scam Guard agent", "Checking…", "Start", self.start_guard)
+        sg.add(self.guard_row)
+        page.add(sg)
+
+        cg = Adw.PreferencesGroup(title="Is this a scam?",
+                                  description="Paste a message, link or phone number to check it offline")
+        fr, self.scam_tv = text_box(3)
+        cg.add(fr)
+        bx = Gtk.Box(spacing=8)
+        cb = Gtk.Button(label="Check", css_classes=["suggested-action", "yos-pill"])
+        cb.connect("clicked", self.on_scam_check)
+        ab = Gtk.Button(label="Ask Yathin AI", css_classes=["yos-pill"])
+        ab.connect("clicked", lambda *_: yc.spawn(["yathin-ai", "--ask", "Is this a scam? Give a scam risk of "
+                                                   "Low, Medium or High with reasons:\n" + tv_text(self.scam_tv)]))
+        bx.append(cb)
+        bx.append(ab)
+        cg.add(bx)
+        self.scam_result = Gtk.Label(xalign=0, wrap=True, selectable=True, margin_top=8, visible=False)
+        cg.add(self.scam_result)
+        page.add(cg)
+        return page
+
+    def refresh_shield(self):
+        if not hasattr(self, "shield_hero"):
+            return
+        st = yc.shield_state()
+        ok, off = yc.shield_summary(st)
+        h = self.shield_hero
+        h.title_label.set_label("Protected" if ok else "Needs attention")
+        h.text_label.set_label("Firewall, security updates, Safe Browsing and Scam Guard are on."
+                               if ok else "Turned off: %s." % ", ".join(off))
+        for c in ("yos-hero-ok", "yos-hero-warn"):
+            h.remove_css_class(c)
+        h.add_css_class("yos-hero-ok" if ok else "yos-hero-warn")
+        run = st.get("guard_running")
+        self.guard_row.set_subtitle(esc("Running" if run else "Not running"))
+        self.guard_btn.set_visible(not run)
+
+    def start_guard(self):
+        yc.spawn(["yathin-scam-guard"])
+        GLib.timeout_add(1500, lambda: (self.refresh_shield(), False)[1])
+
+    def on_shield(self, key, on):
+        sw = self.shield_sw[key]
+        if getattr(sw, "_guard", False):
+            return
+        sw.set_sensitive(False)
+
+        def work():
+            ok, msg = yc.shield_root(key, "on" if on else "off")
+            GLib.idle_add(done, ok, msg)
+
+        def done(ok, msg):
+            sw.set_sensitive(True)
+            if not ok:
+                sw._guard = True
+                sw.set_active(not on)
+                sw._guard = False
+                self.toast("Not changed. %s" % (msg.splitlines()[-1] if msg else "Password needed"))
+            else:
+                self.toast("Done")
+            self.refresh_shield()
+            return False
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_scam_check(self, *_):
+        r = scam_check.analyze(tv_text(self.scam_tv))
+        col = {"low": "#2e8b3e", "medium": "#c66a00", "high": "#c01c28"}[r["level"]]
+        lines = ['<span size="large" weight="bold" foreground="%s">Scam risk: %s</span>' % (col, r["level"].title())]
+        lines += ["•  " + esc(x) for x in r["reasons"]] or ["Nothing suspicious found offline. Still be careful "
+                                                           "with anyone who asks for money or codes."]
+        self.scam_result.set_markup("\n".join(lines))
+        self.scam_result.set_visible(True)
 
     # ---------------------------------------------------------------- Magic Cursor
     def magic_page(self):
@@ -168,7 +566,7 @@ class SettingsWindow(Adw.ApplicationWindow):
                             lambda v: (self.set("magic_enabled", v, True),
                                        self.toast("Magic Cursor on" if v else "Magic Cursor off")))
         g.add(row)
-        self.mc_key_row = Adw.ActionRow(title="Shortcut", subtitle="Press it anywhere to start drawing a box")
+        self.mc_key_row = arow("Shortcut", "Press it anywhere to start drawing a box")
         self.mc_key_label = Gtk.ShortcutLabel(accelerator=self.s["magic_hotkey"], valign=Gtk.Align.CENTER,
                                               disabled_text="Off")
         self.mc_key_row.add_suffix(self.mc_key_label)
@@ -176,37 +574,33 @@ class SettingsWindow(Adw.ApplicationWindow):
         ch.connect("clicked", lambda *_: ShortcutDialog(self, "Magic Cursor shortcut", self.on_mc_key).present())
         self.mc_key_row.add_suffix(ch)
         g.add(self.mc_key_row)
-        try_row = Adw.ActionRow(title="Try it now", subtitle="Opens the box-drawing overlay")
-        tb = Gtk.Button(label="Start", valign=Gtk.Align.CENTER, css_classes=["suggested-action", "yos-pill"])
-        tb.connect("clicked", lambda *_: (self.minimize(), GLib.timeout_add(450, lambda: yc.spawn(["yathin-magic-cursor"]) and False)))
-        try_row.add_suffix(tb)
+        try_row, _ = button_row("Try it now", "Opens the box-drawing overlay", "Start", self.try_magic, True)
         g.add(try_row)
         page.add(g)
 
-        st = Adw.PreferencesGroup(title="Look", description="Same light and dark themes and glowing selection ring as the Windows Magic Pointer")
+        st = Adw.PreferencesGroup(title="Look",
+                                  description="Same light and dark themes and glowing selection ring as the "
+                                              "Windows Magic Pointer")
         st.add(combo_row("Card theme", None, ["Match system", "Light", "Dark"], ["auto", "light", "dark"],
                          self.s["magic_theme"], lambda v: self.set("magic_theme", v)))
         st.add(combo_row("Selection ring", None, ["Rainbow glow", "Material accent", "Classic dashed"],
                          ["rainbow", "material", "classic"], self.s["magic_ring"], lambda v: self.set("magic_ring", v)))
-        st.add(combo_row("Pointer style", "The mouse pointer for the whole system",
-                         ["Adwaita", "DMZ White", "DMZ Black"], ["Adwaita", "DMZ-White", "DMZ-Black"],
-                         self.s["pointer_theme"], self.on_pointer))
         page.add(st)
 
         info = Adw.PreferencesGroup(title="Privacy")
-        info.add(Adw.ActionRow(title="Only the box you draw is sent",
-                               subtitle="It goes to Yathin AI's free mode to get the answer. No account needed."))
+        info.add(arow("Only the box you draw is sent",
+                      "It goes to Yathin AI's free mode to get the answer. No account needed."))
         page.add(info)
         return page
+
+    def try_magic(self):
+        self.minimize()
+        GLib.timeout_add(450, lambda: (yc.spawn(["yathin-magic-cursor"]), False)[1])
 
     def on_mc_key(self, accel):
         self.set("magic_hotkey", accel or "<Super><Shift>m", True)
         self.mc_key_label.set_accelerator(self.s["magic_hotkey"])
         self.toast("Shortcut saved")
-
-    def on_pointer(self, v):
-        self.set("pointer_theme", v)
-        yc.apply_pointer_theme(v)
 
     # ---------------------------------------------------------------- Face Cursor
     def face_page(self):
@@ -221,7 +615,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         row, self.face_switch = switch_row("Use Face Cursor", "Super+Esc stops it at any time",
                                            face_running(), self.on_face_toggle)
         g.add(row)
-        self.face_status = Adw.ActionRow(title="Status", subtitle="Off")
+        self.face_status = arow("Status", "Off")
         g.add(self.face_status)
         row2, _ = switch_row("Start when I log in", None, self.s["face_autostart"],
                              lambda v: (self.set("face_autostart", v), yc.set_face_autostart(v)))
@@ -238,11 +632,9 @@ class SettingsWindow(Adw.ApplicationWindow):
         prow, self.preview_switch = switch_row("Show preview", "Shows the tracked nose, mouth and eyes", False,
                                                self.on_preview_toggle)
         pv.add(prow)
-        brow = Adw.ActionRow(title="Center the pointer", subtitle="Look straight at the screen, then press")
-        rb = Gtk.Button(label="Recenter", valign=Gtk.Align.CENTER, css_classes=["yos-pill"])
-        rb.connect("clicked", lambda *_: (self.set("face_recenter_at", GLib.get_real_time() / 1e6),
-                                          self.toast("Recentered")))
-        brow.add_suffix(rb)
+        brow, _ = button_row("Center the pointer", "Look straight at the screen, then press", "Recenter",
+                             lambda: (self.set("face_recenter_at", GLib.get_real_time() / 1e6),
+                                      self.toast("Recentered")))
         pv.add(brow)
         page.add(pv)
 
@@ -260,7 +652,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         tune.add(combo_row("Pointer movement", "Absolute follows your head exactly; relative feels like a mouse",
                            ["Absolute", "Relative"], ["absolute", "relative"], self.s["face_motion"],
                            lambda v: self.set("face_motion", v)))
-        stop = Adw.ActionRow(title="Emergency stop", subtitle="Press this anywhere to stop Face Cursor")
+        stop = arow("Emergency stop", "Press this anywhere to stop Face Cursor")
         stop.add_suffix(Gtk.ShortcutLabel(accelerator=self.s["face_stop_hotkey"], valign=Gtk.Align.CENTER))
         sb = Gtk.Button(label="Stop now", valign=Gtk.Align.CENTER, css_classes=["yos-stop"])
         sb.connect("clicked", lambda *_: (yc.spawn(["yathin-face-cursor", "--stop"]), self.face_switch.set_active(False)))
@@ -294,18 +686,16 @@ class SettingsWindow(Adw.ApplicationWindow):
         except OSError:
             pass
 
-    def on_page(self):
-        if self.stack.get_visible_child_name() != "face" and self.preview_switch.get_active():
-            self.preview_switch.set_active(False)
-
     def refresh_preview(self):
+        if self.stack.get_visible_child_name() != "face":
+            return True
         try:
             st = json.load(open(FACE_STATUS))
         except Exception:
             st = {}
         run = face_running()
         if st.get("error"):
-            self.face_status.set_subtitle(st["error"])
+            self.face_status.set_subtitle(esc(st["error"]))
         elif run:
             self.face_status.set_subtitle(("Watching your face · %.0f fps" % st.get("fps", 0)) if st.get("face")
                                           else "On · looking for your face")
@@ -335,32 +725,162 @@ class SettingsWindow(Adw.ApplicationWindow):
         r, _ = switch_row("Start with sharing on", "Every question sends a screenshot of your screen",
                           self.s["ai_share_auto"], lambda v: self.set("ai_share_auto", v))
         g.add(r)
-        open_row = Adw.ActionRow(title="Open Yathin AI", subtitle="Also in the dock and Quick Settings")
-        b = Gtk.Button(label="Open", valign=Gtk.Align.CENTER, css_classes=["suggested-action", "yos-pill"])
-        b.connect("clicked", lambda *_: yc.spawn(["yathin-ai"]))
-        open_row.add_suffix(b)
+        open_row, _ = button_row("Open Yathin AI", "Also in the dock and Quick Settings", "Open",
+                                 lambda: yc.spawn(["yathin-ai"]), True)
         g.add(open_row)
         page.add(g)
         t = Adw.PreferencesGroup(title="Tools", description="Things Yathin AI may do for you when you ask")
         for key, title, sub in (("ai_tool_apps", "Open apps", "Chrome, Files, Terminal, Calculator, Camera and more"),
                                 ("ai_tool_web", "Open websites", "Opens links in your browser"),
                                 ("ai_tool_cursor", "Magic Cursor & Face Cursor", "Turn them on or off for you"),
-                                ("ai_tool_games", "Game Center", "Opens the free Yathin Looops games")):
-            r, _ = switch_row(title, sub, self.s[key], lambda v, k=key: self.set(k, v))
+                                ("ai_tool_games", "Game Center", "Opens the free Yathin Looops games"),
+                                ("ai_tool_scam", "Scam check", "Checks messages and links with Scam Guard, offline")):
+            r, _ = switch_row(title, sub, self.s.get(key, True), lambda v, k=key: self.set(k, v))
             t.add(r)
         page.add(t)
         p = Adw.PreferencesGroup(title="Privacy")
-        p.add(Adw.ActionRow(title="Screenshots are only sent when sharing is on",
-                            subtitle="They go to Yathin AI's free mode with your question. No account needed."))
+        p.add(arow("Screenshots are only sent when sharing is on",
+                   "They go to Yathin AI's free mode with your question. No account needed."))
         page.add(p)
         lg = Adw.PreferencesGroup(title="Yathin Looops")
-        lr = Adw.ActionRow(title="More free apps and games", subtitle=yc.HOME_URL)
-        lb = Gtk.Button(label="Visit", valign=Gtk.Align.CENTER, css_classes=["yos-pill"])
-        lb.connect("clicked", lambda *_: yc.open_url(yc.HOME_URL))
-        lr.add_suffix(lb)
+        lr, _ = button_row("More free apps and games", yc.HOME_URL, "Visit", lambda: yc.open_url(yc.HOME_URL))
         lg.add(lr)
         page.add(lg)
         return page
+
+    # ---------------------------------------------------------------- Feedback & Help
+    def feedback_page(self):
+        page = Adw.PreferencesPage()
+        g0 = Adw.PreferencesGroup()
+        g0.add(self.hero("help-browser", "Feedback & Help",
+                         "Tell us what you'd like, or report a problem so it gets fixed in a Yathin OS update."))
+        page.add(g0)
+
+        fg = Adw.PreferencesGroup(title="Send feedback", description="Ideas and likes go to the Yathin OS team")
+        self.fb_cat = combo_row("Type", None, FB_CATEGORIES, FB_CATEGORIES, FB_CATEGORIES[0], lambda v: None)
+        fg.add(self.fb_cat)
+        fr, self.fb_tv = text_box(4)
+        fg.add(fr)
+        self.fb_email = Adw.EntryRow(title="Email (optional, so we can reply)")
+        fg.add(self.fb_email)
+        self.fb_send = Gtk.Button(label="Send feedback", halign=Gtk.Align.END, margin_top=8,
+                                  css_classes=["suggested-action", "yos-pill"])
+        self.fb_send.connect("clicked", lambda *_: self.send_form("feedback"))
+        fg.add(self.fb_send)
+        page.add(fg)
+
+        rg = Adw.PreferencesGroup(title="Report a problem",
+                                  description="Goes to the developer to fix (checked by the owner first)")
+        self.rp_app = combo_row("App", None, REPORT_APPS, REPORT_APPS, REPORT_APPS[0], lambda v: self.update_preview())
+        rg.add(self.rp_app)
+        rg.add(Gtk.Label(label="What went wrong?", xalign=0, margin_top=10, css_classes=["heading"]))
+        fr, self.rp_tv = text_box(4)
+        self.rp_tv.get_buffer().connect("changed", lambda *_: self.update_preview(light=True))
+        rg.add(fr)
+        inc_row = arow("Include system info and recent error log", "Helps fix it faster. You can see it below")
+        self.rp_inc = Gtk.CheckButton(active=True, valign=Gtk.Align.CENTER)
+        self.rp_inc.connect("toggled", lambda *_: self.update_preview())
+        inc_row.add_prefix(self.rp_inc)
+        inc_row.set_activatable_widget(self.rp_inc)
+        rg.add(inc_row)
+        self.rp_exp = Adw.ExpanderRow(title=esc("Preview what's sent"))
+        self.rp_preview = Gtk.Label(xalign=0, wrap=True, selectable=True, css_classes=["yos-mono"],
+                                    margin_top=8, margin_bottom=8, margin_start=12, margin_end=12,
+                                    label="(open to load)")
+        self.rp_exp.add_row(self.rp_preview)
+        self.rp_exp.connect("notify::expanded", lambda *_: self.update_preview())
+        rg.add(self.rp_exp)
+        self.rp_send = Gtk.Button(label="Send report", halign=Gtk.Align.END, margin_top=8,
+                                  css_classes=["suggested-action", "yos-pill"])
+        self.rp_send.connect("clicked", lambda *_: self.send_form("report"))
+        rg.add(self.rp_send)
+        page.add(rg)
+
+        self.reports_group = Adw.PreferencesGroup(title="Your reports")
+        self.report_rows = []
+        page.add(self.reports_group)
+        self.fill_reports()
+        self._sys_cache = None
+        return page
+
+    def fill_reports(self):
+        for r in self.report_rows:
+            self.reports_group.remove(r)
+        self.report_rows = []
+        lst = yc.load_settings().get("sent_reports") or []
+        if not lst:
+            r = arow("Nothing sent yet", "Feedback and reports you send show up here with their number")
+            self.reports_group.add(r)
+            self.report_rows.append(r)
+        for it in lst[:10]:
+            kind = "Report" if it.get("kind") == "report" else "Feedback"
+            r = arow("%s #%s" % (kind, it.get("id", "?")), "%s · %s" % (it.get("when", ""), it.get("text", "")))
+            self.reports_group.add(r)
+            self.report_rows.append(r)
+
+    def update_preview(self, light=False):
+        if not getattr(self, "rp_exp", None) or not self.rp_exp.get_expanded():
+            return
+        text = tv_text(self.rp_tv)
+        app = REPORT_APPS[self.rp_app.get_selected()]
+        inc = self.rp_inc.get_active()
+        if inc and self._sys_cache is None:
+            if light:
+                return
+            self.rp_preview.set_label("Collecting system info…")
+
+            def work():
+                data = (yc.system_info(), yc.recent_logs())
+                GLib.idle_add(done, data)
+
+            def done(data):
+                self._sys_cache = data
+                self.update_preview()
+                return False
+            threading.Thread(target=work, daemon=True).start()
+            return
+        sysinfo, log = self._sys_cache if (inc and self._sys_cache) else ("", "")
+        prev = {"kind": "report", "category": app, "text": text, "sys": sysinfo, "log": log}
+        s = json.dumps(prev, indent=1, ensure_ascii=False)
+        self.rp_preview.set_label(s if len(s) < 6000 else s[:6000] + "\n… (%d more characters)" % (len(s) - 6000))
+
+    def send_form(self, kind):
+        if kind == "feedback":
+            text, cat, email = tv_text(self.fb_tv), FB_CATEGORIES[self.fb_cat.get_selected()], self.fb_email.get_text()
+            btn, inc = self.fb_send, False
+        else:
+            text, cat, email = tv_text(self.rp_tv), REPORT_APPS[self.rp_app.get_selected()], ""
+            btn, inc = self.rp_send, self.rp_inc.get_active()
+        if not text.strip():
+            self.toast("Please write a few words first")
+            return
+        btn.set_sensitive(False)
+        btn.set_label("Sending…")
+        cache = self._sys_cache
+
+        def work():
+            try:
+                sysinfo, log = ("", "")
+                if inc:
+                    sysinfo, log = cache or (yc.system_info(), yc.recent_logs())
+                rid = yc.post_osfb(kind, text, cat, email, sysinfo, log)
+                GLib.idle_add(done, rid, None)
+            except Exception as e:
+                GLib.idle_add(done, None, str(e))
+
+        def done(rid, err):
+            btn.set_sensitive(True)
+            btn.set_label("Send feedback" if kind == "feedback" else "Send report")
+            if err:
+                self.toast(err, 5)
+                return False
+            yc.remember_report(kind, rid, text)
+            (self.fb_tv if kind == "feedback" else self.rp_tv).get_buffer().set_text("")
+            self.fill_reports()
+            self.toast("Thanks! Report #%s sent. Fixes come in a Yathin OS update." % rid if kind == "report"
+                       else "Thanks! Feedback #%s sent." % rid, 5)
+            return False
+        threading.Thread(target=work, daemon=True).start()
 
     # ---------------------------------------------------------------- About
     def about_page(self):
@@ -374,15 +894,27 @@ class SettingsWindow(Adw.ApplicationWindow):
         sp.set_child(btn)
         g.add(sp)
         page.add(g)
+        ag = Adw.PreferencesGroup(title="Accounts")
+        try:
+            import pwd
+            pw = pwd.getpwuid(os.getuid())
+            who = (pw.pw_gecos or "").split(",")[0] or pw.pw_name
+        except Exception:
+            who = os.environ.get("USER", "")
+        ar, _ = button_row("Your account", "%s · name, picture and login" % who, "Edit…", self.open_account)
+        ag.add(ar)
+        page.add(ag)
         d = Adw.PreferencesGroup(title="This laptop")
         for t, v in (("System", os_pretty()),
                      ("Based on", "Debian 12 (bookworm)"),
                      ("Kernel", platform.release()),
                      ("Desktop", "GNOME · %s session" % (os.environ.get("XDG_SESSION_TYPE") or "x11").capitalize()),
-                     ("Web browser", "Google Chrome" if yc.chrome_installed() else "Chromium"),
+                     ("Web browser", (yc.builtin_browser() or {}).get("name") or
+                      ("Google Chrome" if yc.chrome_installed() else "Chromium")),
                      ("Website", yc.HOME_URL)):
-            r = Adw.ActionRow(title=t, subtitle=v)
-            r.set_subtitle_selectable(True) if hasattr(r, "set_subtitle_selectable") else None
+            r = arow(t, v)
+            if hasattr(r, "set_subtitle_selectable"):
+                r.set_subtitle_selectable(True)
             d.add(r)
         page.add(d)
         return page
@@ -392,16 +924,31 @@ class App(Adw.Application):
     def __init__(self, page):
         super().__init__(application_id="org.yathinos.Settings", flags=Gio.ApplicationFlags.FLAGS_NONE)
         self.page = page
+        self.acc_css = None
 
     def do_startup(self):
         Adw.Application.do_startup(self)
         css = Gtk.CssProvider()
+        extra = "".join(".yos-acc-%s { background: %s; }\n" % (a, h) for a, _l, h in yc.ACCENTS)
+        data = CSS + extra
         try:
-            css.load_from_data(CSS, -1)
+            css.load_from_data(data, -1)
         except TypeError:
-            css.load_from_data(CSS.encode())
+            css.load_from_data(data.encode())
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def set_accent(self, hexcol):
+        """Show the new accent in this window right away."""
+        if self.acc_css is None:
+            self.acc_css = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.acc_css,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+        data = yc.accent_css(hexcol)
+        try:
+            self.acc_css.load_from_data(data, -1)
+        except TypeError:
+            self.acc_css.load_from_data(data.encode())
 
     def do_activate(self):
         w = self.props.active_window or SettingsWindow(self, self.page)
@@ -409,7 +956,8 @@ class App(Adw.Application):
 
 
 def main(argv):
-    page = "magic"
+    yc.setup_app("yathin-settings")
+    page = "personalize"
     if "--magic" in argv:
         v = argv[argv.index("--magic") + 1] if len(argv) > argv.index("--magic") + 1 else "toggle"
         s = yc.load_settings()
@@ -418,8 +966,11 @@ def main(argv):
         yc.apply_shortcuts(s)
         yc.notify("Magic Cursor " + ("on" if s["magic_enabled"] else "off"), "", "yathin-magic-cursor")
         return 0
-    if "--apply" in argv:            # called at login: push saved shortcuts into GNOME
-        yc.apply_shortcuts()
+    if "--apply" in argv:            # called at login: push saved shortcuts + style into GNOME
+        s = yc.load_settings()
+        yc.apply_shortcuts(s)
+        if s.get("style") == "auto":
+            yc.apply_style("auto")
         return 0
     if "--page" in argv and len(argv) > argv.index("--page") + 1:
         page = argv[argv.index("--page") + 1]

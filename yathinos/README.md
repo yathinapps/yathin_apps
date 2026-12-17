@@ -1,4 +1,4 @@
-# Yathin OS 0.1
+# Yathin OS 0.2
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -17,16 +17,30 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
 | **Apps** | Chromium (the default browser), Files, Terminal, Text Editor, Calculator, and Camera (Cheese). No LibreOffice, to keep the download small. |
 
+## New in 0.2
+- **Feature tour** on first login (swipe or Next/Back), ending with **Your account**: name, picture,
+  "Ask for my password when the laptop starts", and "Add another person". Installed systems never log in
+  automatically; the live USB still does.
+- **Personalize** (Yathin Settings): 8 Material You wallpapers with light and dark versions, your own
+  picture, Automatic/Light/Dark style, 9 accent colors, dock position/icon size/autohide, text size,
+  pointer size and 12/24-hour clock.
+- **Yathin Shield**: firewall (ufw) on, automatic Debian security updates, Safe Browsing policy for
+  Chromium and Chrome, optional offline malware/phishing blocklist, and **Scam Guard**, an offline
+  agent that warns about scam links, fake support numbers, crypto/gift-card requests and remote-access
+  apps (AnyDesk, TeamViewer...). Yathin AI has an "Is this a scam?" button.
+- **Feedback & Help**: send ideas, or report a problem with optional system info and error log.
+- **Destin Time** (maps) and **Cue Prism** (built-in browser, when its release is available).
+
 ## Download
 
 Get it from the GitHub Release **`yathinos-v0.1`**:
 <https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1>
 
-* If there's one file, `yathinos-0.1-amd64.iso`, that's the whole system.
+* If there's one file, `yathinos-0.2-amd64.iso`, that's the whole system.
 * If the ISO went over GitHub's 2 GB limit, the release has parts (`….iso.part00`, `….iso.part01`, …). Download every part, then join them:
-  * Linux / macOS: `cat yathinos-0.1-amd64.iso.part* > yathinos-0.1-amd64.iso`
-  * Windows (Command Prompt): `copy /b yathinos-0.1-amd64.iso.part00 + yathinos-0.1-amd64.iso.part01 yathinos-0.1-amd64.iso`
-* To check the download: `sha256sum -c yathinos-0.1-amd64.iso.sha256`
+  * Linux / macOS: `cat yathinos-0.2-amd64.iso.part* > yathinos-0.2-amd64.iso`
+  * Windows (Command Prompt): `copy /b yathinos-0.2-amd64.iso.part00 + yathinos-0.2-amd64.iso.part01 yathinos-0.2-amd64.iso`
+* To check the download: `sha256sum -c yathinos-0.2-amd64.iso.sha256`
 
 ## Put it on a USB stick (8 GB or bigger)
 
@@ -34,7 +48,7 @@ This **erases the USB stick**.
 
 * **balenaEtcher** (Windows, macOS, Linux): Flash from file → pick the ISO → pick the USB → Flash.
 * **Rufus** (Windows): pick the USB, SELECT the ISO, keep the default "ISO image mode" (or "DD mode" if it asks), then START.
-* **dd** (Linux/macOS): `sudo dd if=yathinos-0.1-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`. Replace `/dev/sdX` with your USB stick, and double-check that it's the USB and not your disk.
+* **dd** (Linux/macOS): `sudo dd if=yathinos-0.2-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`. Replace `/dev/sdX` with your USB stick, and double-check that it's the USB and not your disk.
 
 Then restart the laptop and open the boot menu. The key is usually F12, F9, F2, Esc or Del, depending on the brand. Choose the USB stick, then **Try or Install Yathin OS**.
 The live user is **yathin** and the password is **live** (you'll need it for "Get Google Chrome" in the live session).
@@ -48,10 +62,10 @@ To install, open **Install Yathin OS** from the dock or the app grid.
 1. New → Name "Yathin OS", Type **Linux**, Version **Debian (64-bit)**.
 2. Memory **4096 MB** or more, 2+ CPUs, a disk of **25 GB** or more.
 3. Settings → Display → Graphics Controller **VMSVGA**, Video memory **128 MB**.
-4. Settings → Storage → the empty optical drive → choose `yathinos-0.1-amd64.iso`.
+4. Settings → Storage → the empty optical drive → choose `yathinos-0.2-amd64.iso`.
 5. Start it. To install, run **Install Yathin OS**, then remove the ISO when it's done.
 
-(QEMU: `qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom yathinos-0.1-amd64.iso`)
+(QEMU: `qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom yathinos-0.2-amd64.iso`)
 
 ## Google Chrome
 
@@ -78,7 +92,7 @@ Settings → Magic Cursor lets you turn it on or off, change the shortcut, pick 
 The settings cover speed, smoothing, click gesture, mouth sensitivity, blink length, absolute or relative movement, start at login, and a **live camera preview** that shows the tracked nose, mouth and eyes.
 It runs **entirely on the laptop**: OpenCV and Google's open-source MediaPipe Face Mesh model run on the CPU, and nothing is uploaded. The pointer moves through a virtual input device (`/dev/uinput`), so it works on both Xorg and Wayland.
 
-## Notes and limitations (v0.1)
+## Notes and limitations
 
 * **Session type:** the login screen uses **GNOME on Xorg** by default, so Magic Cursor can capture the screen right away. Magic Cursor also supports Wayland through the xdg-desktop-portal Screenshot API, but GNOME may ask for permission. To use Wayland, remove `WaylandEnable=false` from `/etc/gdm3/daemon.conf`. Face Cursor works on both.
 * "Linked from GNOME Settings": GNOME Settings doesn't accept third-party panels, so Yathin Settings is its own app, sitting with the settings apps in the app grid and reachable from Quick Settings.

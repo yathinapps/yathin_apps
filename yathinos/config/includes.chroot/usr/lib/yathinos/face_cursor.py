@@ -273,6 +273,7 @@ def _write_preview(cv2, frame, res, pos, face, mouth, eyes):
 
 
 def main(argv):
+    yc.setup_app("yathin-face-cursor")
     a = argv[1] if len(argv) > 1 else "--start"
     if a == "--stop":
         return stop()

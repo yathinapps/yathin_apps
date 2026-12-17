@@ -1,11 +1,6 @@
-/* Yathin OS: Material You accent (#6750A4) for GTK3 (adw-gtk3) apps */
+/* Yathin OS accent (Yathin Settings > Personalize). Delete this file to reset. */
 @define-color accent_color #6750a4;
 @define-color accent_bg_color #6750a4;
 @define-color accent_fg_color #ffffff;
-@define-color window_bg_color #fdf8fd;
-@define-color view_bg_color #fffbfe;
-@define-color headerbar_bg_color #f3edf7;
-@define-color card_bg_color #f7f2fa;
-@define-color popover_bg_color #fffbfe;
 button.pill, button.suggested-action { border-radius: 999px; }
 list.boxed-list, .card { border-radius: 24px; }

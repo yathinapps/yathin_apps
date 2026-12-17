@@ -447,7 +447,9 @@ class Card(Adw.ApplicationWindow):
 
     def on_copy(self, *_):
         if self.last_answer:
-            self.get_display().get_clipboard().set(self.last_answer)
+            data = GLib.Bytes.new(self.last_answer.encode("utf-8"))
+            self.get_display().get_clipboard().set_content(
+                Gdk.ContentProvider.new_for_bytes("text/plain;charset=utf-8", data))
 
 
 # ------------------------------------------------------------------ app
@@ -457,6 +459,11 @@ class MagicCursor(Adw.Application):
                          flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.args = args
         self.settings = yc.load_settings()
+        self.theme = "light"
+
+    def do_startup(self):
+        # libadwaita is only initialised here; StyleManager must not be touched before
+        Adw.Application.do_startup(self)
         th = self.settings.get("magic_theme", "auto")
         if th == "auto":
             th = "dark" if Adw.StyleManager.get_default().get_dark() else "light"
@@ -506,6 +513,7 @@ def parse_args(argv):
 
 
 def main(argv):
+    yc.setup_app("yathin-magic-cursor")
     args = parse_args(argv)
     if not yc.load_settings().get("magic_enabled", True) and "image" not in args:
         yc.notify("Magic Cursor is off", "Turn it on in Yathin Settings.", "yathin-magic-cursor")

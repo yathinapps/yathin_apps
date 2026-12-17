@@ -1,0 +1,3 @@
+#!/bin/sh
+# Yathin Shield Scam Guard agent (starts at login)
+exec /usr/bin/python3 /usr/lib/yathinos/scam_guard.py "$@"

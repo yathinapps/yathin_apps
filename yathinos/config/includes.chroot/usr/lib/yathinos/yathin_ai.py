@@ -17,6 +17,7 @@ import sys
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scam_check  # noqa: E402
 import yathinos_common as yc  # noqa: E402
 
 import gi  # noqa: E402
@@ -26,13 +27,17 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 APPS = {   # name the AI may use -> command
     "chrome": ["yathin-browser"], "browser": ["yathin-browser"], "chromium": ["yathin-browser"],
+    "cue prism": ["yathin-browser"], "web browser": ["yathin-browser"],
     "files": ["nautilus"], "terminal": ["gnome-terminal"], "text editor": ["gnome-text-editor"],
     "calculator": ["gnome-calculator"], "camera": ["cheese"], "settings": ["yathin-settings"],
     "system settings": ["gnome-control-center"], "game center": ["yathin-game-center"],
-    "magic cursor": ["yathin-magic-cursor"],
+    "magic cursor": ["yathin-magic-cursor"], "maps": ["yathin-destin"], "destin time": ["yathin-destin"],
 }
 
-TOOL_RE = re.compile(r"\[\[(open_app|open_url|magic_cursor|face_cursor|game_center)(?::([^\]]*))?\]\]", re.I)
+TOOL_RE = re.compile(r"\[\[(open_app|open_url|magic_cursor|face_cursor|game_center|scam_check)(?::([^\]]*))?\]\]",
+                     re.I)
+SCAM_Q = ("Is this a scam? Look at what's on my screen and give me a scam risk of Low, Medium or High, "
+          "the reasons, and what I should do.")
 
 CSS = """
 .yai-me { background: @accent_bg_color; color: @accent_fg_color; border-radius: 22px 22px 6px 22px; padding: 10px 16px; }
@@ -56,11 +61,19 @@ def system_prompt(s):
         tools.append("[[magic_cursor:on]] / [[magic_cursor:off]] and [[face_cursor:on]] / [[face_cursor:off]]")
     if s.get("ai_tool_games", True):
         tools.append("[[game_center]] opens the free Yathin Looops Game Center")
+    if s.get("ai_tool_scam", True):
+        tools.append("[[scam_check:TEXT]] runs the offline Yathin Shield scam check on a link, phone number "
+                     "or message (put the exact text after the colon)")
     p = ("You are Yathin AI, the built-in assistant of Yathin OS, an Android-style Linux for laptops "
          "made by Yathin Pedamallu (part of Yathin Looops, https://yathinlooops.pages.dev/). "
          "Be friendly, clear and short. Use simple Markdown (short headings, bullets, bold). "
          "When the user shares their screen, a screenshot of their whole screen is attached: "
-         "look at it carefully and refer to what is actually visible.")
+         "look at it carefully and refer to what is actually visible. "
+         "When the user asks whether something is a scam (a message, email, website, pop-up, phone number "
+         "or payment request), start your answer with a line '**Scam risk: Low**', '**Scam risk: Medium**' or "
+         "'**Scam risk: High**', then the reasons as bullets (look-alike web addresses, pressure or threats, "
+         "requests for gift cards, crypto, codes or remote access, fake support numbers), then what to do. "
+         "Never tell the user to share passwords, one-time codes or remote access.")
     if tools:
         p += ("\n\nYou can do things on this laptop by writing a tool tag on its own line. Only use a tool when "
               "the user asks for that action. Available tools:\n- " + "\n- ".join(tools))
@@ -75,7 +88,8 @@ def run_tool(name, arg, s):
     if name == "open_app" and s.get("ai_tool_apps", True):
         cmd = APPS.get(arg.lower())
         if cmd == ["yathin-browser"]:
-            cmd = [yc.browser_cmd() or "xdg-open"] + ([] if yc.browser_cmd() else [yc.HOME_URL])
+            yc.open_browser()
+            return "Opened " + arg.title()
         if cmd:
             yc.spawn(cmd)
             return "Opened " + arg.title()
@@ -95,6 +109,10 @@ def run_tool(name, arg, s):
     if name == "game_center" and s.get("ai_tool_games", True):
         yc.spawn(["yathin-game-center"])
         return "Opened Game Center"
+    if name == "scam_check" and s.get("ai_tool_scam", True):
+        r = scam_check.analyze(arg)
+        return "Offline scam check: %s risk%s" % (r["level"].title(),
+                                                  (" (" + r["reasons"][0] + ")") if r["reasons"] else "")
     return None
 
 
@@ -127,12 +145,14 @@ class ChatWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append("New chat", "win.new")
         menu.append("Yathin AI settings & tools", "win.settings")
+        menu.append("Report a problem", "win.report")
         menu.append("Open the web version", "win.web")
         menu.append("Visit Yathin Looops", "win.looops")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu))
         for name, cb in (("new", self.new_chat),
                          ("settings", lambda *_: yc.spawn(["yathin-settings", "--page", "ai"])),
-                         ("web", lambda *_: yc.open_url(yc.YATHIN_AI_URL)),
+                         ("report", lambda *_: yc.spawn(["yathin-settings", "--page", "feedback"])),
+                         ("web", lambda *_: yc.open_app_window(yc.YATHIN_AI_URL, "yathin-ai-web")),
                          ("looops", lambda *_: yc.open_url(yc.HOME_URL))):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", cb)
@@ -171,8 +191,6 @@ class ChatWindow(Adw.ApplicationWindow):
         self.new_chat()
         if share or self.s.get("ai_share_auto", False):
             self.share_btn.set_active(True)
-        if app.ask_text:
-            GLib.timeout_add(500, lambda: (self.ask(app.ask_text), False)[1])
 
     # ------------------------------------------------------------ chat
     def new_chat(self, *_):
@@ -182,15 +200,17 @@ class ChatWindow(Adw.ApplicationWindow):
             self.list.remove(c)
         sp = Adw.StatusPage(icon_name="yathin-ai", title="Hi, I'm Yathin AI",
                             description="Ask me anything. Turn on Share screen and I can see what you see.")
-        chips = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=2,
-                            column_spacing=8, row_spacing=8, halign=Gtk.Align.CENTER)
-        for label, q in (("What's on my screen?", "Explain what's on my screen right now."),
-                         ("Open Chrome", "Open the web browser."),
-                         ("Turn on Magic Cursor", "Turn on Magic Cursor."),
-                         ("Play a game", "Open Game Center.")):
+        # a plain Grid: FlowBox inside a StatusPage overlapped the link below it on GTK 4.8
+        chips = Gtk.Grid(column_spacing=8, row_spacing=8, halign=Gtk.Align.CENTER, column_homogeneous=True)
+        for i, (label, q, share) in enumerate((
+                ("What's on my screen?", "Explain what's on my screen right now.", True),
+                ("Is this a scam?", SCAM_Q, True),
+                ("Open Chrome", "Open the web browser.", False),
+                ("Turn on Magic Cursor", "Turn on Magic Cursor.", False),
+                ("Play a game", "Open Game Center.", False))):
             b = Gtk.Button(label=label, css_classes=["yai-chip"])
-            b.connect("clicked", lambda _b, q=q, l=label: self.ask(q, force_share=l.startswith("What")))
-            chips.append(b)
+            b.connect("clicked", lambda _b, q=q, sh=share: self.ask(q, force_share=sh))
+            chips.attach(b, i % 2, i // 2, 1, 1)
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         v.append(chips)
         lk = Gtk.Button(label="Explore more free apps on Yathin Looops", css_classes=["flat"],
@@ -243,7 +263,12 @@ class ChatWindow(Adw.ApplicationWindow):
         self.busy = True
         self.send_btn.set_sensitive(False)
         self.bubble(("🖥  " if share else "") + q, True)
-        self.msgs.append({"role": "user", "content": q})
+        content = q
+        if self.s.get("ai_tool_scam", True):
+            r = scam_check.analyze(q)
+            if r["level"] != "low":
+                content += "\n\n(Yathin Shield offline check of this text: %s)" % scam_check.summary(r)
+        self.msgs.append({"role": "user", "content": content})
         thinking = self.bubble("Thinking…", False)
         if share:
             # hide ourselves so the screenshot shows the user's screen, not this chat
@@ -295,10 +320,34 @@ class ChatWindow(Adw.ApplicationWindow):
 
 
 class App(Adw.Application):
-    def __init__(self, share):
-        super().__init__(application_id="org.yathinos.YathinAI", flags=Gio.ApplicationFlags.FLAGS_NONE)
-        self.share = share
+    def __init__(self):
+        super().__init__(application_id="org.yathinos.YathinAI",
+                         flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.share = False
         self.ask_text = None
+        # registered options are parsed by GApplication and forwarded to the running window
+        self.add_main_option("share", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
+                             "Open with Share screen on", None)
+        self.add_main_option("ask", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
+                             "Ask this question right away", "QUESTION")
+
+    def do_command_line(self, cmdline):
+        opts = cmdline.get_options_dict()
+        share = opts.contains("share")
+        ask = None
+        v = opts.lookup_value("ask", GLib.VariantType.new("s"))
+        if v is not None:
+            ask = v.get_string()
+        w = self.props.active_window
+        if w is None:
+            self.share = share
+            w = ChatWindow(self, share)
+        elif share:
+            w.share_btn.set_active(True)
+        w.present()
+        if ask:
+            GLib.timeout_add(500, lambda: (w.ask(ask), False)[1])
+        return 0
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -317,12 +366,10 @@ class App(Adw.Application):
 
 def main(argv):
     if "--web" in argv:
-        yc.open_url(yc.YATHIN_AI_URL)
+        yc.open_app_window(yc.YATHIN_AI_URL, "yathin-ai-web")
         return 0
-    app = App("--share" in argv)
-    if "--ask" in argv and len(argv) > argv.index("--ask") + 1:
-        app.ask_text = argv[argv.index("--ask") + 1]
-    return app.run([argv[0]])
+    yc.setup_app("yathin-ai")
+    return App().run(argv)
 
 
 if __name__ == "__main__":

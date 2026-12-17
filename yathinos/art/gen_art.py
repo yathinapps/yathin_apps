@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generates all Yathin OS artwork (Material You style) with Pillow.
 
-usage: gen_art.py OUTDIR   -> writes wallpapers, GRUB / isolinux / Plymouth / Calamares art
+usage: gen_art.py OUTDIR                -> wallpapers, GRUB / isolinux / Plymouth / Calamares / GDM art
+       gen_art.py OUTDIR --walls-only   -> only the wallpapers + thumbnails, small (for tests)
 """
 import glob
 import math
@@ -14,6 +15,39 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 LIGHT = dict(bg=(248, 245, 253), blobs=[(196, 170, 255), (255, 196, 214), (160, 212, 255), (255, 214, 160), (182, 232, 202)])
 DARK = dict(bg=(20, 18, 30), blobs=[(79, 55, 139), (125, 82, 96), (38, 84, 130), (110, 80, 40), (40, 100, 80)])
 ACCENT = (103, 80, 164)       # Material You primary (#6750A4)
+
+# Wallpaper set: id -> (light palette, dark palette). Each becomes wall-<id>-light.jpg / -dark.jpg.
+WALLS = {
+    "lilac": (LIGHT, DARK),
+    "ocean": (dict(bg=(240, 247, 253), blobs=[(150, 200, 255), (120, 220, 230), (190, 180, 255), (160, 235, 255), (200, 230, 250)]),
+              dict(bg=(10, 20, 34), blobs=[(20, 70, 140), (10, 100, 120), (60, 50, 140), (20, 90, 150), (30, 60, 100)])),
+    "forest": (dict(bg=(243, 250, 244), blobs=[(170, 225, 180), (200, 235, 160), (140, 210, 200), (230, 240, 180), (180, 220, 200)]),
+               dict(bg=(12, 24, 18), blobs=[(30, 90, 60), (60, 100, 40), (20, 80, 80), (80, 90, 40), (40, 70, 60)])),
+    "sunset": (dict(bg=(255, 246, 240), blobs=[(255, 190, 150), (255, 160, 170), (255, 220, 150), (220, 170, 255), (255, 200, 190)]),
+               dict(bg=(30, 16, 20), blobs=[(140, 60, 40), (130, 40, 70), (150, 100, 30), (90, 40, 120), (110, 50, 50)])),
+    "rose": (dict(bg=(253, 243, 247), blobs=[(255, 180, 210), (240, 190, 255), (255, 205, 200), (250, 170, 190), (230, 200, 240)]),
+             dict(bg=(28, 14, 22), blobs=[(130, 40, 80), (100, 50, 130), (140, 60, 70), (120, 30, 60), (90, 50, 100)])),
+    "mint": (dict(bg=(240, 252, 249), blobs=[(160, 240, 215), (170, 225, 255), (200, 250, 200), (150, 230, 230), (220, 245, 220)]),
+             dict(bg=(10, 26, 24), blobs=[(20, 110, 90), (20, 80, 120), (40, 110, 60), (20, 100, 100), (40, 80, 70)])),
+    "sand": (dict(bg=(252, 248, 240), blobs=[(250, 220, 170), (240, 200, 160), (255, 235, 190), (220, 210, 180), (250, 210, 190)]),
+             dict(bg=(28, 24, 16), blobs=[(120, 90, 40), (110, 70, 40), (140, 110, 50), (90, 80, 50), (120, 80, 60)])),
+    "graphite": (dict(bg=(244, 245, 247), blobs=[(200, 205, 215), (180, 190, 205), (215, 210, 220), (190, 200, 200), (225, 225, 230)]),
+                 dict(bg=(16, 17, 20), blobs=[(55, 60, 72), (45, 52, 65), (70, 66, 80), (50, 60, 60), (40, 42, 50)])),
+}
+
+
+def wallpapers(out, w=3840, h=2160):
+    """All wallpapers (JPEG, light + dark) and 240x135 picker thumbnails (light/dark split)."""
+    for i, (wid, (lp, dp)) in enumerate(WALLS.items()):
+        seed = 11 if wid == "lilac" else 20 + i
+        blobs(w, h, lp, seed=seed).save(os.path.join(out, "wall-%s-light.jpg" % wid), quality=92)
+        blobs(w, h, dp, seed=seed).save(os.path.join(out, "wall-%s-dark.jpg" % wid), quality=92)
+        tl = blobs(480, 270, lp, seed=seed).resize((240, 135), Image.LANCZOS)
+        td = blobs(480, 270, dp, seed=seed).resize((240, 135), Image.LANCZOS)
+        mask = Image.new("L", (240, 135), 0)
+        ImageDraw.Draw(mask).polygon([(150, 0), (240, 0), (240, 135), (90, 135)], fill=255)
+        tl.paste(td, (0, 0), mask)
+        tl.save(os.path.join(out, "thumb-%s.png" % wid))
 
 
 def font(size, bold=False):
@@ -86,10 +120,17 @@ def boot_screen(w, h, subtitle=True):
     return im.convert("RGB")
 
 
-def main(out):
+def main(out, walls_only=False):
     os.makedirs(out, exist_ok=True)
-    blobs(3840, 2160, LIGHT, seed=11).save(os.path.join(out, "yathinos-light.png"), optimize=True)
-    blobs(3840, 2160, DARK, seed=11).save(os.path.join(out, "yathinos-dark.png"), optimize=True)
+    if walls_only:
+        wallpapers(out, 1280, 720)
+        return
+    wallpapers(out)
+    # GDM login screen logo: mark + wordmark on transparent (the greeter background is dark)
+    gl = Image.new("RGBA", (300, 64), (0, 0, 0, 0))
+    gl.alpha_composite(logo_mark(56), (0, 4))
+    ImageDraw.Draw(gl).text((70, 8), "Yathin OS", font=font(38, True), fill=(255, 255, 255))
+    gl.save(os.path.join(out, "gdm-logo.png"))
     boot_screen(800, 600).save(os.path.join(out, "grub-live-splash.png"))          # live ISO GRUB (800x600)
     boot_screen(640, 480).save(os.path.join(out, "isolinux-splash.png"))          # BIOS boot menu
     boot_screen(1920, 1080).save(os.path.join(out, "grub-background.png"))        # installed system GRUB
@@ -121,4 +162,5 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "out")
+    main(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else "out",
+         "--walls-only" in sys.argv)

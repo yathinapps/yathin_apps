@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TAG: yathinos-v0.1
-  ISO: yathinos-0.1-amd64.iso
+  TAG: yathinos-v0.1          # kept: the release page URL stays the same
+  ISO: yathinos-0.2-amd64.iso
 
 jobs:
   apps:
@@ -37,8 +37,14 @@ jobs:
             xvfb x11-apps imagemagick fonts-roboto papirus-icon-theme adwaita-icon-theme librsvg2-common dbus-x11
       - name: Compile + unit tests
         run: |
-          python3 -m py_compile yathinos/config/includes.chroot/usr/lib/yathinos/*.py yathinos/art/gen_art.py
+          python3 -m py_compile yathinos/config/includes.chroot/usr/lib/yathinos/*.py yathinos/art/gen_art.py yathinos/tests/*.py
+          for f in yathinos/config/includes.chroot/usr/bin/* yathinos/config/includes.chroot/usr/lib/yathinos/shield-root \
+                   yathinos/config/includes.chroot/usr/lib/yathinos/get-chrome-root; do sh -n "$f"; done
+          sh -n yathinos/config/hooks/normal/0100-yathinos.hook.chroot && bash -n yathinos/build.sh
           python3 yathinos/tests/test_face_logic.py
+          python3 yathinos/tests/test_scam_check.py
+          python3 yathinos/tests/test_feedback.py
+          python3 yathinos/config/includes.chroot/usr/lib/yathinos/scam_guard.py --check "test" >/dev/null
       - name: Headless screenshots
         run: bash yathinos/tests/shots.sh app-shots
       - uses: actions/upload-artifact@v4
@@ -99,14 +105,14 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -c %s $ISO) / 1048576 ))
           {
-            echo "## Yathin OS 0.1 (amd64)"
+            echo "## Yathin OS 0.2 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
             echo
             if [ "$SPLIT" = 1 ]; then
               echo "The ISO is split into parts (GitHub's 2 GB limit). Download all parts, then join them:"
-              echo '- Linux/macOS: `cat yathinos-0.1-amd64.iso.part* > yathinos-0.1-amd64.iso`'
-              echo '- Windows: `copy /b yathinos-0.1-amd64.iso.part00 + yathinos-0.1-amd64.iso.part01 yathinos-0.1-amd64.iso`'
+              echo "- Linux/macOS: \`cat $ISO.part* > $ISO\`"
+              echo "- Windows: \`copy /b $ISO.part00 + $ISO.part01 $ISO\`"
             else
               echo "Download **$ISO**, flash it to a USB stick with balenaEtcher or Rufus, and boot from it."
             fi
@@ -115,12 +121,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.1" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.1" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

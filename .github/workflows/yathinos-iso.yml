@@ -79,6 +79,7 @@ jobs:
           path: ${{ env.WORK }}/out/build.log
       - name: Prepare release files (split if over 2 GB)
         run: |
+          sudo chown -R "$(id -u):$(id -g)" $WORK/out
           cd $WORK/out
           SIZE=$(stat -c %s $ISO); echo "ISO size: $SIZE bytes"
           mkdir -p rel
@@ -86,7 +87,7 @@ jobs:
             split -b 1900M -d -a 2 $ISO rel/$ISO.part
             echo "SPLIT=1" >> $GITHUB_ENV
           else
-            ln $ISO rel/$ISO
+            mv $ISO rel/$ISO && ln -s rel/$ISO $ISO
             echo "SPLIT=0" >> $GITHUB_ENV
           fi
           cp $ISO.sha256 rel/

@@ -119,7 +119,7 @@ def run(app):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{off:.3f}", "-i", raw, "-i", f"{work}/audio.m4a",
                     "-t", f"{T:.2f}", "-map", "0:v", "-map", "1:a", "-vf", "fps=30,format=yuv420p",
                     "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-c:a", "aac", "-b:a", "160k",
-                    "-movflags", "+faststart", f"out/{app}-demo.mp4"], check=True)
+                    "-movflags", "+faststart", f"out/{sc.get('out', app + '-demo')}.mp4"], check=True)
     print(app, "done", round(T, 1), "s; offset", round(off, 2))
 
 

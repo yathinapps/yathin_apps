@@ -4,6 +4,7 @@ const { app, BrowserWindow, WebContentsView, ipcMain, session, protocol, Menu, n
 const path = require('path');
 const fs = require('fs');
 const { JsonStore } = require('./store');
+const { BookmarkTree } = require('./bookmarks');
 const protection = require('./protection');
 const ai = require('./ai');
 const { APPS, BASE } = require('./apps');
@@ -73,17 +74,16 @@ const DEFAULT_SETTINGS = {
 function initStores() {
   const dir = app.getPath('userData');
   settings = new JsonStore(dir, 'settings', DEFAULT_SETTINGS);
-  bookmarks = new JsonStore(dir, 'bookmarks', []);
+  bookmarks = new BookmarkTree(dir); // migrates the old flat bookmarks.json into the bar root once
   history = new JsonStore(dir, 'history', []);
   downloadsStore = new JsonStore(dir, 'downloads', []);
   migrateSettings();
   if (SMOKE) { // smoke runs start from a clean, predictable state
     settings.data = Object.assign({}, DEFAULT_SETTINGS);
-    bookmarks.data = [
-      { url: BASE, title: 'Yathin Looops' },
-      { url: BASE + 'yathinai/', title: 'Yathin AI' },
-      { url: BASE + 'games/', title: 'Game Center' }
-    ];
+    bookmarks.reset();
+    bookmarks.add({ url: BASE, title: 'Yathin Looops' });
+    bookmarks.add({ url: BASE + 'yathinai/', title: 'Yathin AI' });
+    bookmarks.add({ url: BASE + 'games/', title: 'Game Center' });
   }
 }
 
@@ -139,7 +139,7 @@ const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2
 
 // ---------- internal pages: cueprism:// ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
-const PAGES = new Set(['newtab', 'settings', 'history', 'downloads', 'bookmarks', 'warning', 'apps', 'about']);
+const PAGES = new Set(['newtab', 'settings', 'history', 'downloads', 'bookmarks', 'warning', 'apps', 'about', 'bmedit']);
 function serveInternal(req) {
   const u = new URL(req.url);
   let file;
@@ -524,12 +524,12 @@ class PrismWindow {
       canBack: a.wc.navigationHistory ? a.wc.navigationHistory.canGoBack() : a.wc.canGoBack(),
       canForward: a.wc.navigationHistory ? a.wc.navigationHistory.canGoForward() : a.wc.canGoForward(),
       loading: a.loading, zoom: a.wc.getZoomFactor(), secure,
-      bookmarked: bookmarks.data.some(b => b.url === url),
+      bookmarked: !!bookmarks.findByUrl(url),
       blocked: blockedCount.get(a.wc.id) || 0,
       isNewTab: url.startsWith(NEWTAB) || !url
     } : null;
     this.win.setTitle(a ? `${tabs.find(t => t.id === a.id).title} - ${SHORT}${this.incognito ? ' (Incognito)' : ''}` : SHORT);
-    this.ui('state', { tabs, activeId: a && a.id, nav, incognito: this.incognito, bookmarks: bookmarks.data.slice(0, 60), settings: settings.data });
+    this.ui('state', { tabs, activeId: a && a.id, nav, incognito: this.incognito, bookmarks: bookmarks.barView(), settings: settings.data });
   }
 
   navigate(text, tab = this.active) {
@@ -553,6 +553,10 @@ class PrismWindow {
 
   toggleOverlay(kind, anchorX) {
     if (this.overlay && this.overlayKind === kind) return this.closeOverlay();
+    this.openOverlay(kind, anchorX);
+  }
+  // opts: { query, width, height, y } — apps popover uses the defaults; the bookmark popup passes its own.
+  openOverlay(kind, anchorX, opts = {}) {
     this.closeOverlay();
     const v = new WebContentsView({ webPreferences: { session: this.ses, preload: path.join(__dirname, 'preload-page.js'), contextIsolation: true, sandbox: true } });
     v.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#1f1f27' : '#ffffff');
@@ -560,9 +564,10 @@ class PrismWindow {
     this.overlay = v;
     this.overlayKind = kind;
     this.overlayAnchor = anchorX;
+    this.overlayOpts = opts;
     this.win.contentView.addChildView(v);
     this.positionOverlay();
-    v.webContents.loadURL(`cueprism://${kind}/`);
+    v.webContents.loadURL(`cueprism://${kind}/` + (opts.query ? '?' + new URLSearchParams(opts.query) : ''));
     v.webContents.on('blur', () => setTimeout(() => { if (this.overlay === v && !v.webContents.isDestroyed() && !v.webContents.isFocused()) this.closeOverlay(); }, 120));
     v.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'Escape') this.closeOverlay(); });
     v.webContents.once('did-finish-load', () => v.webContents.focus());
@@ -570,15 +575,17 @@ class PrismWindow {
   }
   positionOverlay() {
     const [w] = this.win.getContentSize();
-    const width = 372, height = 500;
+    const o = this.overlayOpts || {};
+    const width = o.width || 372, height = o.height || 500;
     const x = Math.max(8, Math.min(w - width - 8, Math.round((this.overlayAnchor || w) - width + 24)));
-    this.overlay.setBounds({ x, y: 84, width, height });
+    this.overlay.setBounds({ x, y: o.y || 84, width, height });
   }
   closeOverlay() {
     if (!this.overlay) return;
     const v = this.overlay;
     this.overlay = null;
     this.overlayKind = null;
+    this.overlayOpts = null;
     try { this.win.contentView.removeChildView(v); v.webContents.close(); } catch (e) {}
     this.ui('overlay', null);
   }
@@ -661,6 +668,13 @@ class PrismWindow {
     Menu.buildFromTemplate(tpl).popup({ window: this.win, x: Math.round(x), y: Math.round(y) });
   }
 
+  // Small bookmark popup. mode: added | star (from the star), edit (bar right-click: name + URL), folder | newfolder.
+  openBookmarkEditor(id, mode, anchorX) {
+    const fromBar = mode === 'edit' || mode === 'folder' || mode === 'newfolder';
+    const top = (this.layout && this.layout.top) || 120;
+    this.openOverlay('bmedit', anchorX || this.starX || this.win.getContentSize()[0] - 150, { query: { id, mode }, width: 344, height: 300, y: fromBar ? Math.max(84, top - 6) : 78 });
+  }
+
   openInternal(page, hash = '') {
     const url = `cueprism://${page}/${hash}`;
     const existing = this.tabs.find(t => t.wc.getURL().startsWith(`cueprism://${page}/`));
@@ -689,7 +703,7 @@ function handleShortcut(w, e, input) {
     if (k === 'f') return act(() => w.ui('findOpen', true));
     if (k === 'g') return act(() => w.ui('findNext', !input.shift));
     if (k === 'p') return act(() => tab && tab.wc.print());
-    if (k === 'd') return act(() => toggleBookmark(w));
+    if (k === 'd') return act(() => starBookmark(w));
     if (k === 'h' && !IS_MAC) return act(() => w.openInternal('history'));
     if (k === 'y' && IS_MAC) return act(() => w.openInternal('history'));
     if (k === 'j') return act(() => w.openInternal('downloads'));
@@ -724,16 +738,76 @@ function cycleTab(w, d) {
   const i = w.tabs.indexOf(w.active);
   w.activate(w.tabs[(i + d + w.tabs.length) % w.tabs.length].id);
 }
-function toggleBookmark(w) {
+// Star / Ctrl+D: bookmark the page into the bar (if it isn't yet) and open the edit popup under the star.
+function starBookmark(w, x) {
   const t = w.active;
   if (!t) return;
   const url = t.wc.getURL();
   if (!/^https?:/.test(url)) return;
-  const i = bookmarks.data.findIndex(b => b.url === url);
-  if (i >= 0) bookmarks.data.splice(i, 1);
-  else bookmarks.data.push({ url, title: t.wc.getTitle() || url, added: Date.now() });
-  bookmarks.save();
+  let hit = bookmarks.findByUrl(url), added = false;
+  if (!hit) { bookmarks.add({ url, title: t.wc.getTitle() || url, parent: 'bar' }); hit = bookmarks.findByUrl(url); added = true; bookmarksChanged(); }
+  if (x) w.starX = x;
+  w.openBookmarkEditor(hit.node.id, added ? 'added' : 'star', w.starX);
+}
+function bookmarksChanged() {
   for (const x of windows) x.queueState();
+  broadcastPages('bookmarks', bookmarks.tree());
+}
+// Popup menu for a bookmarks-bar folder: its bookmarks, sub-folders as sub-menus.
+function folderMenuItems(w, folder) {
+  const items = folder.children.map(n => n.folder
+    ? { label: n.title || 'Folder', submenu: folderMenuItems(w, n) }
+    : { label: (n.title || n.url).slice(0, 60), click: () => { if (w.active) w.active.wc.loadURL(n.url); else w.newTab(n.url); } });
+  if (!items.length) items.push({ label: '(empty)', enabled: false });
+  const urls = folder.children.filter(n => !n.folder).map(n => n.url);
+  if (urls.length > 1) items.push({ type: 'separator' }, { label: `Open all (${urls.length}) in new tabs`, click: () => urls.forEach(u => w.newTab(u, { active: false })) });
+  return items;
+}
+function bookmarkContextMenu(w, id, x, y) {
+  const hit = id ? bookmarks.find(id) : null;
+  const addFolder = () => {
+    const idx = hit ? hit.arr.indexOf(hit.node) + 1 : undefined;
+    const f = bookmarks.addFolder({ title: 'New folder', parent: hit ? hit.parent : 'bar', index: idx });
+    bookmarksChanged();
+    w.openBookmarkEditor(f.id, 'newfolder', x + 300);
+  };
+  let tpl;
+  if (hit && !hit.node.folder) {
+    const n = hit.node;
+    tpl = [
+      { label: 'Open in new tab', click: () => w.newTab(n.url, { active: false }) },
+      { label: 'Open in new window', click: () => new PrismWindow({ urls: [n.url] }) },
+      { label: 'Open in incognito window', click: () => new PrismWindow({ incognito: true, urls: [n.url] }) },
+      { type: 'separator' },
+      { label: 'Edit…', click: () => w.openBookmarkEditor(n.id, 'edit', x + 300) },
+      { label: 'Copy link address', click: () => clipboard.writeText(n.url) },
+      { label: 'Delete', click: () => { bookmarks.remove(n.id); bookmarksChanged(); } },
+      { type: 'separator' },
+      { label: 'Add folder…', click: addFolder },
+      { label: 'Bookmark manager', click: () => w.openInternal('bookmarks') }
+    ];
+  } else if (hit) {
+    const n = hit.node;
+    const urls = n.children.filter(c => !c.folder).map(c => c.url);
+    tpl = [
+      { label: `Open all (${urls.length}) in new tabs`, enabled: urls.length > 0, click: () => urls.forEach(u => w.newTab(u, { active: false })) },
+      { type: 'separator' },
+      { label: 'Rename…', click: () => w.openBookmarkEditor(n.id, 'folder', x + 300) },
+      { label: 'Delete', click: () => { bookmarks.remove(n.id); bookmarksChanged(); } },
+      { type: 'separator' },
+      { label: 'Add folder…', click: addFolder },
+      { label: 'Bookmark manager', click: () => w.openInternal('bookmarks') }
+    ];
+  } else {
+    tpl = [
+      { label: 'Add folder…', click: addFolder },
+      { label: 'Bookmark this page', enabled: !!(w.active && /^https?:/.test(w.active.wc.getURL()) && !bookmarks.findByUrl(w.active.wc.getURL())), click: () => starBookmark(w) },
+      { type: 'separator' },
+      { label: 'Bookmark manager', click: () => w.openInternal('bookmarks') },
+      { label: 'Hide bookmarks bar', click: () => setSetting('showBookmarksBar', false) }
+    ];
+  }
+  Menu.buildFromTemplate(tpl).popup({ window: w.win, x: Math.round(x), y: Math.round(y) });
 }
 function setSetting(key, value) {
   if (!(key in DEFAULT_SETTINGS)) return;
@@ -770,7 +844,10 @@ ipcMain.on('ui:action', (e, a) => {
     case 'reload': tab && (a.hard ? tab.wc.reloadIgnoringCache() : tab.wc.reload()); break;
     case 'stop': tab && tab.wc.stop(); break;
     case 'home': tab && tab.wc.loadURL(settings.data.homePage || NEWTAB); break;
-    case 'bookmark': toggleBookmark(w); break;
+    case 'bookmark': starBookmark(w, a.x); break;
+    case 'bmContext': bookmarkContextMenu(w, a.id, a.x | 0, a.y | 0); break;
+    case 'bmFolder': { const f = bookmarks.find(a.id); if (f && f.node.folder) Menu.buildFromTemplate(folderMenuItems(w, f.node)).popup({ window: w.win, x: Math.round(a.x), y: Math.round(a.y) }); break; }
+    case 'bmMove': if (bookmarks.move(a.id, a.parent || 'bar', a.index == null ? undefined : a.index | 0)) bookmarksChanged(); break;
     case 'menu': w.appMenu(a.x, a.y); break;
     case 'apps': w.toggleOverlay('apps', a.x); break;
     case 'closeOverlay': w.closeOverlay(); break;
@@ -800,7 +877,7 @@ ipcMain.handle('ui:invoke', async (e, what, arg) => {
     const q = String(arg || '').toLowerCase();
     if (!q) return [];
     const seen = new Set(), out = [];
-    for (const src of [bookmarks.data, history.data]) for (const h of src) {
+    for (const src of [bookmarks.flat(), history.data]) for (const h of src) {
       if (out.length >= 6) break;
       if (seen.has(h.url)) continue;
       if (h.url.toLowerCase().includes(q) || (h.title || '').toLowerCase().includes(q)) { seen.add(h.url); out.push({ url: h.url, title: h.title }); }
@@ -874,12 +951,46 @@ ipcMain.handle('cue:invoke', async (e, what, arg = {}) => {
     }
     case 'history:delete': history.data = history.data.filter(h => !(h.url === arg.url && h.ts === arg.ts)); history.save(); return true;
     case 'history:clear': history.data = []; history.save(); return true;
-    case 'bookmarks:list': return bookmarks.data;
-    case 'bookmarks:remove': bookmarks.data = bookmarks.data.filter(b => b.url !== arg.url); bookmarks.save(); for (const x of windows) x.queueState(); return bookmarks.data;
+    case 'bookmarks:list': return bookmarks.flat();
+    case 'bookmarks:tree': return bookmarks.tree();
+    case 'bookmarks:get': {
+      const f = bookmarks.find(arg.id);
+      return f ? { node: f.node, parent: f.parent, path: bookmarks.pathOf(f.parent), folders: bookmarks.folders() } : null;
+    }
+    case 'bookmarks:remove': {
+      if (arg.id) bookmarks.remove(arg.id); else if (arg.url) bookmarks.removeUrl(arg.url);
+      bookmarksChanged();
+      return bookmarks.tree();
+    }
     case 'bookmarks:add': {
       const url = resolveInput(arg.url);
-      if (url && !bookmarks.data.some(b => b.url === url)) { bookmarks.data.push({ url, title: arg.title || url, added: Date.now() }); bookmarks.save(); for (const x of windows) x.queueState(); }
-      return bookmarks.data;
+      if (url && !bookmarks.findByUrl(url)) { bookmarks.add({ url, title: arg.title || url, parent: arg.parent || 'bar' }); bookmarksChanged(); }
+      return bookmarks.tree();
+    }
+    case 'bookmarks:update': {
+      const ch = {};
+      if (arg.title !== undefined) ch.title = arg.title;
+      if (arg.url !== undefined) { const u = resolveInput(arg.url); if (u) ch.url = u; }
+      const n = bookmarks.update(arg.id, ch);
+      if (n) bookmarksChanged();
+      return n;
+    }
+    case 'bookmarks:addFolder': {
+      const f = bookmarks.addFolder({ title: arg.title, parent: arg.parent || 'bar' });
+      if (f) bookmarksChanged();
+      return f;
+    }
+    case 'bookmarks:move': {
+      const ok = bookmarks.move(arg.id, arg.parent || 'bar', arg.index == null ? undefined : arg.index | 0);
+      if (ok) bookmarksChanged();
+      return ok;
+    }
+    case 'overlay:size': {
+      if (w && w.overlay && e.sender === w.overlay.webContents && w.overlayOpts) {
+        w.overlayOpts.height = Math.max(120, Math.min(560, arg.height | 0));
+        w.positionOverlay();
+      }
+      return true;
     }
     case 'downloads:list': return downloadsList();
     case 'downloads:action': {
@@ -1120,6 +1231,34 @@ async function runSmoke(w) {
   await waitFor(() => tab().getURL().startsWith('cueprism://settings') && !tab().isLoading(), 10000);
   await sleep(1000);
   await shot('06-settings.png');
+
+  // Bookmarks: create a folder (through the bookmarks page IPC), rename a bookmark and delete it (through the edit popup)
+  try {
+    const bm = { };
+    w.openInternal('bookmarks');
+    await waitFor(() => tab().getURL().startsWith('cueprism://bookmarks') && !tab().isLoading(), 10000);
+    const folder = await tab().executeJavaScript("cue.invoke('bookmarks:addFolder', { title: 'Smoke folder', parent: 'bar' })");
+    bm.folderCreated = !!(folder && bookmarks.find(folder.id) && bookmarks.find(folder.id).node.folder);
+    const game = bookmarks.findByUrl(BASE + 'games/');
+    if (game && folder) bm.movedIntoFolder = bookmarks.move(game.node.id, folder.id) && bookmarks.find(folder.id).node.children.length === 1;
+    bookmarksChanged();
+    bm.folderOnBar = await waitFor(() => w.win.webContents.executeJavaScript('!!document.querySelector("#bookmarks-bar .bm.folder")'), 5000);
+    await sleep(800);
+    await shot('08-bookmarks-page.png');
+    const target = bookmarks.findByUrl(BASE + 'yathinai/').node;
+    w.openBookmarkEditor(target.id, 'added', w.win.getContentSize()[0] - 150);
+    const ov = () => w.overlay && w.overlay.webContents;
+    await waitFor(() => ov() && !ov().isLoading() && ov().executeJavaScript('!!window.__bmReady && document.querySelector("#name").value.length > 0'), 10000);
+    await ov().executeJavaScript(`(() => { const n = document.querySelector('#name'); n.value = 'Yathin AI (renamed)'; n.dispatchEvent(new Event('input')); document.querySelector('#pick').click(); })()`);
+    bm.renamed = await waitFor(() => (bookmarks.find(target.id) || {}).node && bookmarks.find(target.id).node.title === 'Yathin AI (renamed)', 5000);
+    await sleep(700);
+    await shot('bookmark-edit.png');
+    await ov().executeJavaScript("document.querySelector('#remove').click()");
+    bm.deleted = await waitFor(() => !bookmarks.find(target.id) && !w.overlay, 5000);
+    bm.ok = !!(bm.folderCreated && bm.folderOnBar && bm.renamed && bm.deleted);
+    report.checks.bookmarks = bm;
+  } catch (err) { report.checks.bookmarks = { ok: false, error: String(err && err.message || err) }; }
+  w.closeOverlay();
 
   // Dark theme new tab
   setSetting('theme', 'dark');

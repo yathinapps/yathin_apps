@@ -5,10 +5,35 @@
 <title>Bookmarks</title>
 <link rel="stylesheet" href="/pages.css">
 <style>
-  .item { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; min-height: 60px; }
+  main { max-width: 1080px; }
+  .layout { display: grid; grid-template-columns: 240px 1fr; gap: 20px; align-items: start; }
+  .folders { background: var(--surface); border-radius: 24px; padding: 8px; position: sticky; top: 20px; }
+  .fold { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 20px; color: var(--text); cursor: pointer; font-weight: 500; font-size: 13.5px; }
+  .fold:hover { background: var(--hover); }
+  .fold.on { background: var(--primary-soft); }
+  .fold svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+  .fold span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fold.drop { box-shadow: inset 0 0 0 2px var(--primary); }
+  .crumbs { display: flex; align-items: center; gap: 10px; margin: 0 0 12px 4px; min-height: 40px; }
+  .crumbs b { font-size: 17px; font-weight: 500; flex: 1; min-width: 0; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 60px; }
   .item + .item { border-top: 1px solid color-mix(in srgb, var(--outline) 35%, transparent); }
   .item a { color: var(--text); display: block; }
   .item .h { color: var(--muted); font-size: 12px; }
+  .item .grow { flex: 1; min-width: 0; }
+  .item .fico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--surface2); color: var(--muted); flex: none; }
+  .item .fico svg { width: 20px; height: 20px; }
+  .item.dir .grow { cursor: pointer; }
+  .item.dragging { opacity: .4; }
+  .item.drop { box-shadow: inset 0 2px 0 var(--primary); }
+  .item.drop-into { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 16px; }
+  .item select { height: 36px; max-width: 170px; padding: 0 8px; border-radius: 10px; font-size: 13px; }
+  .item .icon-btn { width: 36px; height: 36px; }
+  .item .icon-btn svg { width: 18px; height: 18px; }
+  .edit { display: flex; gap: 8px; flex-wrap: wrap; }
+  .edit input { height: 36px; flex: 1; min-width: 160px; }
+  .toolbar .btn { flex: none; white-space: nowrap; }
+  .btn svg { width: 18px; height: 18px; }
   .add { display: flex; gap: 10px; margin-bottom: 16px; }
   .add input { flex: 1; }
 </style>
@@ -18,39 +43,166 @@
   <nav class="nav" id="nav"></nav>
   <main>
     <h1>Bookmarks</h1>
-    <div class="toolbar"><input type="search" id="q" placeholder="Search bookmarks"></div>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search bookmarks"><button class="btn tonal" id="newfolder">New folder</button></div>
     <form class="add" id="add"><input type="text" id="title" placeholder="Name"><input type="text" id="url" placeholder="Address (e.g. yathinlooops.pages.dev)"><button class="btn tonal">Add</button></form>
-    <div class="card" id="list"></div>
+    <div class="layout">
+      <div class="folders" id="folders"></div>
+      <div>
+        <div class="crumbs" id="crumbs"></div>
+        <div class="card" id="list"></div>
+      </div>
+    </div>
   </main>
 </div>
 <script src="/common.js"></script>
 <script>
 document.getElementById('nav').innerHTML = shellNav('bookmarks');
-let all = [];
-function render() {
-  const q = document.getElementById('q').value.toLowerCase();
-  const items = all.filter(b => !q || b.url.toLowerCase().includes(q) || (b.title || '').toLowerCase().includes(q));
-  const list = document.getElementById('list');
-  if (!items.length) { list.innerHTML = `<div class="empty">${q ? 'No matching bookmarks' : 'Click the star in the address bar to bookmark a page.'}</div>`; return; }
-  list.innerHTML = '';
-  for (const b of items) {
-    const row = document.createElement('div');
-    row.className = 'item';
-    row.innerHTML = `${favHtml(b.url, b.title)}<div style="flex:1;min-width:0"><a class="ellipsis" href="${escapeHtml(b.url)}">${escapeHtml(b.title || b.url)}</a><div class="h ellipsis">${escapeHtml(b.url)}</div></div><button class="icon-btn" title="Remove bookmark">${icon('close')}</button>`;
-    row.querySelector('button').onclick = async () => { all = await cue.invoke('bookmarks:remove', { url: b.url }); render(); };
-    list.appendChild(row);
+const $ = s => document.querySelector(s);
+$('#newfolder').innerHTML = icon('add') + 'New folder';
+const PEN = 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z';
+const DEL = 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z';
+const UP = 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z';
+const ic = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+let tree = null, cur = 'bar', editing = null, drag = null;
+
+function nodeById(id, arr = null) {
+  for (const n of arr || [...tree.bar, ...tree.other]) {
+    if (n.id === id) return n;
+    if (n.folder) { const h = nodeById(id, n.children); if (h) return h; }
+  }
+  return null;
+}
+function parentOf(id) {
+  const go = (arr, pid) => { for (const n of arr) { if (n.id === id) return pid; if (n.folder) { const h = go(n.children, n.id); if (h) return h; } } return null; };
+  return go(tree.bar, 'bar') || go(tree.other, 'other');
+}
+function childrenOf(id) { return id === 'bar' || id === 'other' ? tree[id] : ((nodeById(id) || {}).children || null); }
+function titleOf(id) { return tree.roots[id] || (nodeById(id) || {}).title || ''; }
+function allBookmarks() { const out = []; const go = (arr, pid) => { for (const n of arr) n.folder ? go(n.children, n.id) : out.push([n, pid]); }; go(tree.bar, 'bar'); go(tree.other, 'other'); return out; }
+// folders a node may move into (a folder can't go inside itself)
+function targetsFor(n) {
+  if (!n.folder) return tree.folders;
+  const banned = new Set([n.id]);
+  const go = arr => { for (const c of arr) if (c.folder) { banned.add(c.id); go(c.children); } };
+  go(n.children);
+  return tree.folders.filter(f => !banned.has(f.id));
+}
+const call = (what, arg) => cue.invoke(what, arg);
+
+function renderFolders() {
+  const box = $('#folders');
+  box.innerHTML = '';
+  for (const f of tree.folders) {
+    const d = document.createElement('div');
+    d.className = 'fold' + (f.id === cur ? ' on' : '');
+    d.style.paddingLeft = (12 + f.depth * 16) + 'px';
+    d.innerHTML = icon(f.root && f.id === 'bar' ? 'bookmark' : 'folder') + `<span>${escapeHtml(f.title)}</span>`;
+    d.onclick = () => { cur = f.id; editing = null; $('#q').value = ''; render(); };
+    d.addEventListener('dragover', e => { if (drag && drag !== f.id) { e.preventDefault(); d.classList.add('drop'); } });
+    d.addEventListener('dragleave', () => d.classList.remove('drop'));
+    d.addEventListener('drop', async e => { e.preventDefault(); d.classList.remove('drop'); if (drag) { await call('bookmarks:move', { id: drag, parent: f.id }); await load(); } });
+    box.appendChild(d);
   }
 }
-document.getElementById('q').addEventListener('input', render);
-document.getElementById('add').addEventListener('submit', async e => {
+function moveSelect(n, pid) {
+  const s = document.createElement('select');
+  s.title = 'Move to folder';
+  for (const f of targetsFor(n)) {
+    const o = document.createElement('option');
+    o.value = f.id; o.textContent = '\u00a0\u00a0'.repeat(f.depth) + f.title;
+    if (f.id === pid) o.selected = true;
+    s.appendChild(o);
+  }
+  s.onchange = async () => { await call('bookmarks:move', { id: n.id, parent: s.value }); toast(`Moved to ${titleOf(s.value)}`); await load(); };
+  return s;
+}
+function row(n, pid, index) {
+  const r = document.createElement('div');
+  r.className = 'item' + (n.folder ? ' dir' : '');
+  r.dataset.id = n.id;
+  if (editing === n.id) {
+    r.innerHTML = `${n.folder ? `<span class="fico">${icon('folder')}</span>` : favHtml(n.url, n.title)}<div class="grow edit"><input type="text" class="t" value="${escapeHtml(n.title)}" placeholder="Name">${n.folder ? '' : `<input type="text" class="u" value="${escapeHtml(n.url)}" placeholder="URL">`}</div><button class="btn filled save">Save</button><button class="btn cancel">Cancel</button>`;
+    const save = async () => {
+      const arg = { id: n.id, title: r.querySelector('.t').value };
+      if (!n.folder) arg.url = r.querySelector('.u').value;
+      await call('bookmarks:update', arg); editing = null; await load();
+    };
+    r.querySelector('.save').onclick = save;
+    r.querySelector('.cancel').onclick = () => { editing = null; render(); };
+    r.addEventListener('keydown', e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { editing = null; render(); } });
+    setTimeout(() => { const t = r.querySelector('.t'); t.focus(); t.select(); }, 0);
+    return r;
+  }
+  if (n.folder) {
+    r.innerHTML = `<span class="fico">${icon('folder')}</span><div class="grow"><div class="ellipsis">${escapeHtml(n.title)}</div><div class="h">${n.children.length} item${n.children.length === 1 ? '' : 's'}</div></div>`;
+    r.querySelector('.grow').onclick = () => { cur = n.id; render(); };
+  } else {
+    r.innerHTML = `${favHtml(n.url, n.title)}<div class="grow"><a class="ellipsis" href="${escapeHtml(n.url)}">${escapeHtml(n.title || n.url)}</a><div class="h ellipsis">${escapeHtml(n.url)}</div></div>`;
+  }
+  r.appendChild(moveSelect(n, pid));
+  const ed = document.createElement('button');
+  ed.className = 'icon-btn'; ed.title = n.folder ? 'Rename folder' : 'Edit name and URL'; ed.innerHTML = ic(PEN);
+  ed.onclick = () => { editing = n.id; render(); };
+  const del = document.createElement('button');
+  del.className = 'icon-btn'; del.title = n.folder ? 'Delete folder' : 'Delete bookmark'; del.innerHTML = ic(DEL);
+  del.onclick = async () => {
+    if (n.folder && n.children.length && !confirm(`Delete "${n.title}" and the ${n.children.length} item${n.children.length === 1 ? '' : 's'} in it?`)) return;
+    await call('bookmarks:remove', { id: n.id }); toast(n.folder ? 'Folder deleted' : 'Bookmark deleted'); await load();
+  };
+  r.append(ed, del);
+  // drag to reorder within this folder, or onto a folder row to move inside
+  if (index != null) {
+    r.draggable = true;
+    r.addEventListener('dragstart', e => { drag = n.id; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', n.url || n.title); });
+    r.addEventListener('dragend', () => { drag = null; r.classList.remove('dragging'); });
+    r.addEventListener('dragover', e => { if (!drag || drag === n.id) return; e.preventDefault(); r.classList.add(n.folder ? 'drop-into' : 'drop'); });
+    r.addEventListener('dragleave', () => r.classList.remove('drop', 'drop-into'));
+    r.addEventListener('drop', async e => {
+      e.preventDefault(); r.classList.remove('drop', 'drop-into');
+      if (!drag || drag === n.id) return;
+      if (n.folder) await call('bookmarks:move', { id: drag, parent: n.id });
+      else await call('bookmarks:move', { id: drag, parent: pid, index });
+      await load();
+    });
+  }
+  return r;
+}
+function render() {
+  renderFolders();
+  const q = $('#q').value.trim().toLowerCase();
+  const list = $('#list'), crumbs = $('#crumbs');
+  list.innerHTML = '';
+  if (q) {
+    crumbs.innerHTML = `<b>Search results</b>`;
+    const hits = allBookmarks().filter(([b]) => b.url.toLowerCase().includes(q) || (b.title || '').toLowerCase().includes(q));
+    if (!hits.length) { list.innerHTML = '<div class="empty">No matching bookmarks</div>'; return; }
+    for (const [b, pid] of hits) list.appendChild(row(b, pid, null));
+    return;
+  }
+  if (!childrenOf(cur)) cur = 'bar';
+  const up = tree.roots[cur] ? '' : `<button class="icon-btn" id="up" title="Up one folder">${ic(UP)}</button>`;
+  crumbs.innerHTML = `${up}<b class="ellipsis">${escapeHtml(titleOf(cur))}</b>`;
+  if ($('#up')) $('#up').onclick = () => { cur = parentOf(cur) || 'bar'; render(); };
+  const items = childrenOf(cur);
+  if (!items.length) { list.innerHTML = `<div class="empty">${cur === 'bar' ? 'Click the star in the address bar to bookmark a page.' : 'This folder is empty. Drag bookmarks here, or use "Move to folder" on any bookmark.'}</div>`; return; }
+  items.forEach((n, i) => list.appendChild(row(n, cur, i)));
+}
+async function load() { tree = await call('bookmarks:tree'); render(); }
+$('#q').addEventListener('input', render);
+$('#newfolder').onclick = async () => {
+  const f = await call('bookmarks:addFolder', { title: 'New folder', parent: cur });
+  if (f) { editing = f.id; await load(); }
+};
+$('#add').addEventListener('submit', async e => {
   e.preventDefault();
-  const url = document.getElementById('url').value.trim();
+  const url = $('#url').value.trim();
   if (!url) return;
-  all = await cue.invoke('bookmarks:add', { url, title: document.getElementById('title').value.trim() });
-  document.getElementById('url').value = document.getElementById('title').value = '';
-  render();
+  await call('bookmarks:add', { url, title: $('#title').value.trim(), parent: cur });
+  $('#url').value = $('#title').value = '';
+  await load();
 });
-cue.invoke('bookmarks:list').then(l => { all = l; render(); });
+cue.on('bookmarks', t => { if (!editing) { tree = t; render(); } });
+load();
 </script>
 </body>
 </html>

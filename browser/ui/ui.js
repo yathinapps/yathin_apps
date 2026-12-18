@@ -30,6 +30,7 @@ const P = {
   camera: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
   globe: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z',
   up: 'M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z',
+  folder: 'M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
   down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z',
   newchat: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
   volume: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02z',
@@ -145,7 +146,7 @@ $('#back').onclick = () => act('back');
 $('#forward').onclick = () => act('forward');
 $('#reload').onclick = e => act(state.nav && state.nav.loading ? 'stop' : 'reload', { hard: e.shiftKey });
 $('#home').onclick = () => act('home');
-$('#star').onclick = () => act('bookmark');
+$('#star').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); act('bookmark', { x: r.right }); };
 $('#zoom-badge').onclick = () => act('zoom', { dir: 0 });
 $('#shield').onclick = () => act('internal', { page: 'settings' });
 $('#dl-btn').onclick = () => act('downloads');
@@ -220,12 +221,23 @@ url.addEventListener('keydown', e => {
 window.prism.on('focusOmnibox', () => { url.focus(); url.select(); });
 
 // ---------- bookmarks bar ----------
+// Click a bookmark to open it, a folder to open its dropdown. Right-click for Edit / Delete / Open in new tab,
+// right-click the empty bar for Add folder. Drag to reorder, or drop onto a folder to move it inside.
+let dragBm = null;
+function bmMenu(e, id) { e.preventDefault(); e.stopPropagation(); act('bmContext', { id, x: e.clientX, y: e.clientY }); }
+function clearDrop() { for (const n of document.querySelectorAll('.bm.drop-before, .bm.drop-after, .bm.drop-into')) n.classList.remove('drop-before', 'drop-after', 'drop-into'); }
+function dropZone(e, el, b) {
+  const r = el.getBoundingClientRect();
+  const f = (e.clientX - r.left) / r.width;
+  if (b.folder && f > 0.25 && f < 0.75) return 'into';
+  return f < 0.5 ? 'before' : 'after';
+}
 function renderBookmarks() {
   const bar = $('#bookmarks-bar');
   const show = state.settings.showBookmarksBar !== false;
   bar.classList.toggle('hidden', !show);
   if (!show) return;
-  const key = JSON.stringify(state.bookmarks.map(b => [b.url, b.title]));
+  const key = JSON.stringify(state.bookmarks);
   if (bar.dataset.key === key) return;
   bar.dataset.key = key;
   bar.innerHTML = '';
@@ -233,24 +245,55 @@ function renderBookmarks() {
     bar.innerHTML = '<span class="bm-empty">Bookmark pages with the star (Ctrl+D) and they show up here.</span>';
     return;
   }
-  for (const b of state.bookmarks) {
+  state.bookmarks.forEach((b, i) => {
     const el = document.createElement('button');
-    el.className = 'bm';
-    el.title = `${b.title}\n${b.url}`;
+    el.className = 'bm' + (b.folder ? ' folder' : '');
+    el.dataset.id = b.id;
+    el.draggable = true;
     let host = '';
-    try { host = new URL(b.url).hostname; } catch (e) {}
-    const letter = document.createElement('span');
-    letter.className = 'letter';
-    letter.textContent = (b.title || host || '?').trim()[0].toUpperCase();
-    el.appendChild(letter);
+    if (b.folder) {
+      el.title = `${b.title} (${b.n} item${b.n === 1 ? '' : 's'})`;
+      el.insertAdjacentHTML('beforeend', svg(P.folder, 'ficon'));
+    } else {
+      el.title = `${b.title}\n${b.url}`;
+      try { host = new URL(b.url).hostname; } catch (e) {}
+      const letter = document.createElement('span');
+      letter.className = 'letter';
+      letter.textContent = ((b.title || host || '?').trim()[0] || '?').toUpperCase();
+      el.appendChild(letter);
+    }
     const sp = document.createElement('span');
     sp.textContent = b.title || host;
     el.appendChild(sp);
-    el.onclick = e => act('openUrl', { url: b.url, newTab: e.ctrlKey || e.metaKey });
-    el.onauxclick = e => { if (e.button === 1) act('openUrl', { url: b.url, newTab: true }); };
+    if (b.folder) {
+      el.onclick = () => { const r = el.getBoundingClientRect(); act('bmFolder', { id: b.id, x: r.left, y: r.bottom + 2 }); };
+    } else {
+      el.onclick = e => act('openUrl', { url: b.url, newTab: e.ctrlKey || e.metaKey });
+      el.onauxclick = e => { if (e.button === 1) act('openUrl', { url: b.url, newTab: true }); };
+    }
+    el.addEventListener('contextmenu', e => bmMenu(e, b.id));
+    el.addEventListener('dragstart', e => { dragBm = b.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.url || b.title); });
+    el.addEventListener('dragend', () => { dragBm = null; el.classList.remove('dragging'); clearDrop(); });
+    el.addEventListener('dragover', e => {
+      if (!dragBm || dragBm === b.id) return;
+      e.preventDefault(); e.stopPropagation();
+      clearDrop(); el.classList.add('drop-' + dropZone(e, el, b));
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drop-before', 'drop-after', 'drop-into'));
+    el.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation();
+      const id = dragBm, z = dropZone(e, el, b);
+      clearDrop();
+      if (!id || id === b.id) return;
+      if (z === 'into') act('bmMove', { id, parent: b.id });
+      else act('bmMove', { id, parent: 'bar', index: z === 'before' ? i : i + 1 });
+    });
     bar.appendChild(el);
-  }
+  });
 }
+$('#bookmarks-bar').addEventListener('contextmenu', e => { if (!e.target.closest('.bm')) bmMenu(e, null); });
+$('#bookmarks-bar').addEventListener('dragover', e => { if (dragBm) e.preventDefault(); });
+$('#bookmarks-bar').addEventListener('drop', e => { if (!dragBm || e.target.closest('.bm')) return; e.preventDefault(); act('bmMove', { id: dragBm, parent: 'bar' }); });
 
 // ---------- find in page ----------
 const findbar = $('#findbar'), findInput = $('#find-input');

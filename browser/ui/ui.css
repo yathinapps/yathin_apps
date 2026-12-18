@@ -108,6 +108,11 @@ body.incognito #incog-badge svg { width: 18px; height: 18px; }
 .bm img, .bm .letter { width: 16px; height: 16px; border-radius: 4px; flex: none; }
 .bm .letter { display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; background: var(--primary); }
 .bm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm .ficon { width: 16px; height: 16px; flex: none; fill: var(--muted); }
+.bm.dragging { opacity: .45; }
+.bm.drop-before { box-shadow: inset 2px 0 0 var(--primary); }
+.bm.drop-after { box-shadow: inset -2px 0 0 var(--primary); }
+.bm.drop-into { background: var(--hover); box-shadow: inset 0 0 0 2px var(--primary); }
 .bm-empty { color: var(--muted); font-size: 12px; padding: 0 6px; }
 #toolbar.no-bm-border { border-bottom: 1px solid color-mix(in srgb, var(--outline) 45%, transparent); }
 

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit bookmark</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  html, body { background: transparent; min-height: 0; height: 100%; overflow: hidden; }
+  .pop { position: absolute; inset: 0; background: var(--card); border-radius: 24px; border: 1px solid color-mix(in srgb, var(--outline) 70%, transparent); display: flex; flex-direction: column; padding: 18px 20px 16px; gap: 12px; animation: in .14s ease-out; overflow: hidden; }
+  @keyframes in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  h3 { margin: 0 0 2px; font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
+  h3 svg { width: 20px; height: 20px; color: var(--primary); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 4px 4px; }
+  input[type=text] { width: 100%; height: 40px; }
+  .picker { position: relative; }
+  .pick { width: 100%; height: 40px; border-radius: 12px; border: 1px solid var(--outline); background: var(--card); color: var(--text); display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; }
+  .pick:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .pick svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+  .pick span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list { margin-top: 4px; border: 1px solid var(--outline); border-radius: 12px; background: var(--card); max-height: 168px; overflow-y: auto; padding: 4px; }
+  .list button { width: 100%; height: 34px; border: 0; background: transparent; color: var(--text); border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 0 10px; text-align: left; font-size: 13.5px; }
+  .list button:hover, .list button:focus-visible { background: var(--hover); outline: none; }
+  .list button.on { background: var(--primary-soft); }
+  .list button svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+  .list button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list .newf { color: var(--primary); font-weight: 500; }
+  .newrow { display: flex; gap: 8px; margin-top: 6px; }
+  .newrow input { flex: 1; }
+  .newrow .btn { height: 40px; padding: 0 14px; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; }
+  .actions .btn { height: 36px; padding: 0 18px; }
+  .actions .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div class="pop" id="pop">
+  <h3 id="head"></h3>
+  <div><label for="name">Name</label><input type="text" id="name" spellcheck="false"></div>
+  <div id="urlrow" hidden><label for="url">URL</label><input type="text" id="url" spellcheck="false"></div>
+  <div id="folderrow" class="picker">
+    <label>Folder</label>
+    <button class="pick" id="pick" type="button"></button>
+    <div class="list" id="list" hidden></div>
+    <div class="newrow" id="newrow" hidden><input type="text" id="newname" placeholder="New folder name" spellcheck="false"><button class="btn tonal" id="mk" type="button">Create</button></div>
+  </div>
+  <div class="actions">
+    <button class="btn danger" id="remove" type="button">Remove</button>
+    <span class="spacer"></span>
+    <button class="btn filled" id="done" type="button">Done</button>
+  </div>
+</div>
+<script src="/common.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const id = q.get('id'), mode = q.get('mode') || 'star';
+let info = null, parent = 'bar';
+const STAR = 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z';
+const DOWN = 'M7 10l5 5 5-5z';
+const svgp = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const fit = () => cue.invoke('overlay:size', { height: Math.ceil($('#pop').scrollHeight) + 2 });
+
+function folderLabel(fid) { const f = info.folders.find(x => x.id === fid); return f ? f.title : 'Bookmarks bar'; }
+function renderPick() { $('#pick').innerHTML = icon('folder') + `<span>${escapeHtml(folderLabel(parent))}</span>` + svgp(DOWN); }
+function renderList() {
+  const list = $('#list');
+  list.innerHTML = '';
+  for (const f of info.folders) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = f.id === parent ? 'on' : '';
+    b.style.paddingLeft = (10 + f.depth * 16) + 'px';
+    b.innerHTML = icon('folder') + `<span>${escapeHtml(f.title)}</span>`;
+    b.onclick = () => choose(f.id);
+    list.appendChild(b);
+  }
+  const nb = document.createElement('button');
+  nb.type = 'button'; nb.className = 'newf';
+  nb.innerHTML = icon('add') + '<span>New folder…</span>';
+  nb.onclick = () => { list.hidden = true; $('#newrow').hidden = false; $('#newname').focus(); fit(); };
+  list.appendChild(nb);
+}
+async function choose(fid) {
+  if (fid !== parent) { await cue.invoke('bookmarks:move', { id, parent: fid }); parent = fid; }
+  $('#list').hidden = true; renderPick(); fit();
+}
+async function makeFolder() {
+  const title = $('#newname').value.trim() || 'New folder';
+  const f = await cue.invoke('bookmarks:addFolder', { title, parent: 'bar' });
+  if (!f) return;
+  await cue.invoke('bookmarks:move', { id, parent: f.id });
+  parent = f.id;
+  info = await cue.invoke('bookmarks:get', { id });
+  $('#newrow').hidden = true; $('#newname').value = '';
+  renderPick(); renderList(); fit();
+}
+const close = () => cue.invoke('overlay:close');
+async function saveUrl() { if (!$('#urlrow').hidden && $('#url').value.trim()) await cue.invoke('bookmarks:update', { id, url: $('#url').value.trim() }); }
+
+(async () => {
+  info = await cue.invoke('bookmarks:get', { id });
+  if (!info) return close();
+  const n = info.node, isFolder = !!n.folder;
+  parent = info.parent;
+  const heads = { added: 'Bookmark added', star: 'Edit bookmark', edit: 'Edit bookmark', folder: 'Rename folder', newfolder: 'New folder' };
+  $('#head').innerHTML = (isFolder ? icon('folder') : svgp(STAR)) + escapeHtml(heads[mode] || 'Edit bookmark');
+  $('#name').value = n.title || '';
+  $('#urlrow').hidden = !(mode === 'edit' && !isFolder);
+  $('#url').value = n.url || '';
+  $('#folderrow').hidden = isFolder;
+  if (mode === 'newfolder') { $('#remove').textContent = 'Cancel'; $('#done').textContent = 'Save'; }
+  renderPick(); renderList();
+  setTimeout(() => { $('#name').focus(); $('#name').select(); }, 30);
+  fit();
+})();
+
+$('#name').addEventListener('input', () => cue.invoke('bookmarks:update', { id, title: $('#name').value }));
+$('#url').addEventListener('change', saveUrl);
+$('#pick').onclick = () => { $('#list').hidden = !$('#list').hidden; $('#newrow').hidden = true; fit(); };
+$('#mk').onclick = makeFolder;
+$('#newname').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); makeFolder(); } });
+$('#remove').onclick = async () => { await cue.invoke('bookmarks:remove', { id }); close(); };
+$('#done').onclick = async () => { await cue.invoke('bookmarks:update', { id, title: $('#name').value }); await saveUrl(); close(); };
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id !== 'newname' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#done').click(); } });
+window.__bmReady = true;
+</script>
+</body>
+</html>

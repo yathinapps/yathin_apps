@@ -6,7 +6,8 @@
 <link rel="stylesheet" href="/pages.css">
 <style>
   .about { display: flex; gap: 20px; align-items: center; padding: 24px; }
-  .about img { width: 84px; height: 84px; border-radius: 24px; }
+  .about > img { width: 84px; height: 84px; border-radius: 24px; }
+  .about .wm { width: 190px; margin-bottom: 6px; }
   .about .t { font-size: 22px; font-weight: 500; }
   .about .v { color: var(--muted); }
   .rainbow { height: 4px; background: var(--rainbow); }
@@ -76,6 +77,7 @@
       <div class="about">
         <img src="/icon.png" alt="">
         <div>
+          <img class="wm dark" src="/wordmark.png" alt="cue prism"><img class="wm light" src="/wordmark-light.png" alt="">
           <div class="t">Prism by Cue · <span id="full">Cue Prism 1.0.2</span></div>
           <div class="v">Cue Prism · by Yathin Looops · Created by Yathin Pedamallu</div>
           <div class="v" style="margin-top:6px"><a href="https://yathinlooops.pages.dev/">yathinlooops.pages.dev</a></div>

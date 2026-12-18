@@ -31,6 +31,6 @@ function toast(msg) {
 }
 function shellNav(active) {
   const items = [['settings', 'Settings', 'settings'], ['history', 'History', 'history'], ['downloads', 'Downloads', 'download'], ['bookmarks', 'Bookmarks', 'bookmark'], ['settings/#about', 'About Prism', 'info']];
-  return `<div class="brand"><img src="/icon.png" alt=""><div><b>Prism</b><small>by Cue · Yathin Looops</small></div></div>` +
+  return `<div class="brand"><img src="/icon.png" alt=""><div><img class="wm dark" src="/wordmark.png" alt="cue prism"><img class="wm light" src="/wordmark-light.png" alt=""><small>by Yathin Looops</small></div></div>` +
     items.map(([href, label, ic]) => `<a href="cueprism://${href}" class="${active === href ? 'on' : ''}">${icon(ic)}${label}</a>`).join('');
 }

@@ -1,12 +1,12 @@
 **Prism by Cue · Cue Prism 1.0.2**: a fast, private web browser by Yathin Looops. Created by Yathin Pedamallu.
 
 What's new in 1.0.2
-- New simple line logo: a clean outline prism with one light line going in and four thin lines in Google blue, red, yellow and green coming out. A heavier stroke keeps it sharp at small sizes in the taskbar, dock and tabs.
+- New Cue Prism logo: a four-point star ribbon in orange, yellow, cyan and navy for the app icon (taskbar, dock, Start menu, tabs), and the new lowercase "cue prism" name logo with three colored dots on the new tab page, the About page and the Settings, History, Downloads and Bookmarks pages. Dark mode uses a light version of the name logo.
 - Bookmark folders and editing:
   - Star a page (or press Ctrl+D) and a small popup lets you change the name, pick a folder (Bookmarks bar, Other bookmarks, or New folder…) or Remove it. Clicking a filled star opens the same popup.
   - Right-click a bookmark on the bar for Open in new tab, Edit (name and URL) and Delete. Right-click an empty part of the bar for Add folder.
   - Folders on the bar open a dropdown. Drag bookmarks to reorder them, or drop one onto a folder to move it inside.
-  - The Bookmarks page (Ctrl+Shift+O) now has folders: rename, delete, create, rename and delete folders, and move bookmarks between folders.
+  - The Bookmarks page (Ctrl+Shift+O) now has folders: rename and delete bookmarks, create, rename and delete folders, and move bookmarks between folders.
   - Your existing bookmarks move to the Bookmarks bar automatically.
 - 1.0.1 users get this update automatically.
 

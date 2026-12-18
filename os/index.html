@@ -157,7 +157,10 @@
   .x-try .x-card:hover { border-color: rgb(168 85 247 / 0.5); }
   .x-try .go { font: 500 14px var(--x-sans); color: #a855f7; }
   .x-prism-head { display: flex; gap: 20px; align-items: center; margin-bottom: 8px; }
-  .x-prism-head img { width: 88px; height: 88px; flex: none; padding: 10px; border-radius: 24px; background: #fff; border: 1px solid var(--x-bd); box-shadow: 0 10px 26px rgb(0 0 0 / 0.08); }
+  .x-prism-wm img { display: block; width: 220px; height: auto; }
+  .x-prism-wm .wm-l, :root[data-theme="dark"] .x-prism-wm .wm-d { display: none; }
+  :root[data-theme="dark"] .x-prism-wm .wm-l { display: block; }
+  .x-prism-head > img { width: 88px; height: 88px; flex: none; padding: 10px; border-radius: 24px; background: #fff; border: 1px solid var(--x-bd); box-shadow: 0 10px 26px rgb(0 0 0 / 0.08); }
   .x-plat { display: grid; gap: 10px; }
   .x-plat h3 { margin: 0; font: 600 14px var(--x-sans); color: var(--x-mu); }
   .x-mobile-note { display: none; }
@@ -314,7 +317,7 @@
     <section class="x-sec" id="prism">
       <div class="x-prism-head">
         <img src="prism_icon.png" alt="Cue Prism icon" width="256" height="256" />
-        <div><p class="x-eyebrow" style="margin:0 0 4px">The browser</p><h2 class="x-h2" style="margin:0">Cue Prism</h2></div>
+        <div><p class="x-eyebrow" style="margin:0 0 8px">The browser</p><h2 class="x-h2 x-prism-wm" style="margin:0"><img class="wm-d" src="prism_wordmark.png" alt="Cue Prism" width="900" height="247" /><img class="wm-l" src="prism_wordmark_light.png" alt="" aria-hidden="true" width="900" height="247" /></h2></div>
       </div>
       <p class="x-lead">The browser built into Yathin OS, also free for your Windows, Mac or Linux computer. Yathin AI sits in the sidebar and Scam Guard watches out for fake sites.</p>
       <div class="x-dl">

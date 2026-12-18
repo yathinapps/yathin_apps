@@ -8,11 +8,9 @@
   body { display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
   .glow { position: fixed; inset: -20vh -10vw auto; height: 70vh; background: radial-gradient(60% 60% at 30% 30%, rgba(124,77,255,.16), transparent 70%), radial-gradient(50% 50% at 75% 20%, rgba(0,188,212,.14), transparent 70%), radial-gradient(40% 40% at 55% 50%, rgba(255,77,0,.07), transparent 70%); pointer-events: none; z-index: 0; }
   .wrap { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 11vh 24px 24px; }
-  .logo { display: flex; align-items: center; gap: 16px; margin-bottom: 30px; }
-  .logo img { width: 72px; height: 72px; border-radius: 22px; box-shadow: 0 10px 30px rgba(91,75,214,.3); }
-  .logo .word { font-size: 52px; font-weight: 500; letter-spacing: -1px; line-height: 1; }
-  .logo .word span { background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .logo small { display: block; font-size: 14px; color: var(--muted); letter-spacing: .2px; font-weight: 400; margin-top: 6px; }
+  .logo { display: flex; flex-direction: column; align-items: center; margin-bottom: 30px; }
+  .logo .wm { width: 300px; max-width: 70vw; }
+  .logo small { display: block; font-size: 13px; color: var(--muted); letter-spacing: .2px; margin-top: 6px; }
   .search { width: min(640px, 100%); height: 56px; border-radius: 28px; background: var(--card); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 18px rgba(60,40,140,.10); border: 1px solid color-mix(in srgb, var(--outline) 60%, transparent); }
   .search:focus-within { box-shadow: 0 2px 6px rgba(0,0,0,.1), 0 8px 28px rgba(60,40,140,.18); border-color: var(--primary); }
   .search svg { width: 22px; height: 22px; color: var(--muted); flex: none; }
@@ -38,8 +36,9 @@
 <div class="glow"></div>
 <div class="wrap">
   <div class="logo">
-    <img src="/icon.png" alt="">
-    <div class="word"><span>Prism</span><small>Cue Prism · by Yathin Looops</small></div>
+    <img class="wm dark" src="/wordmark.png" alt="cue prism">
+    <img class="wm light" src="/wordmark-light.png" alt="">
+    <small>by Yathin Looops</small>
   </div>
   <form class="search" id="f">
     <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>

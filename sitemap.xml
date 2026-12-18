@@ -90,4 +90,7 @@
   </url>
   <url><loc>https://yathinlooops.pages.dev/os/virtualbox/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://yathinlooops.pages.dev/os/try/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://yathinlooops.pages.dev/destin/</loc><lastmod>2026-12-18</lastmod>
+    <image:image><image:loc>https://yathinlooops.pages.dev/os/shot-destin.webp</image:loc></image:image>
+  </url>
 </urlset>

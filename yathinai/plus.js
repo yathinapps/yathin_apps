@@ -4,7 +4,17 @@
   const BRAIN = "https://yathin-ai.yathinlooops.workers.dev";
   const PK = "pk_test_51Ue9J90p9AJnAeB3wNXiCsYHnWXdn04ekDVHrGnOcfhOQiKpwKew4yeuF6AuPUMwDb30uangOQKCWmdqiixQGSG100Ege29QiI";   // Stripe publishable key (pk_..., public by design). Empty = open Stripe's own page instead.
   const sess = () => { try { const s = JSON.parse(localStorage.getItem("yai2-sess") || "null"); return s && s.u === localStorage.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } };
-  const call = body => fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "billing", auth: sess(), ...body }) }).then(async r => ({ ok: r.ok, j: await r.json().catch(() => ({})) }));
+  const call = body => fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "billing", auth: sess(), ...body }) }).then(async r => ({ ok: r.ok, j: await r.json().catch(() => ({ error: "http_" + r.status })) }), () => ({ ok: false, j: { error: "network" } }));
+  // a clear reason for every way checkout can fail, instead of nothing happening
+  const why = j => { j = j || {}; const e = j.error;
+    if (e === "login_required") return "Your sign-in has expired. Sign in with Google again, then try once more.";
+    if (e === "billing_off") return "Payments aren't switched on yet. Please try again later.";
+    if (e === "under_18") return "You need to be 18 or older to buy Yathin AI+.";
+    if (e === "no_price") return "This plan isn't available to buy right now. Please try again later.";
+    if (e === "stripe_load") return "Couldn't load Stripe's secure checkout. If you use an ad or script blocker, allow js.stripe.com and try again.";
+    if (e === "network") return "Couldn't reach Yathin AI. Check your internet connection and try again.";
+    return "Couldn't open checkout" + (j.message ? ": " + j.message : e ? " (" + e + ")" : "") + ". Please try again in a minute." };
+  const relogin = msg => { try { localStorage.removeItem("yai2-sess") } catch (e) { } if (window.YAI2 && window.YAI2.openLogin) window.YAI2.openLogin(msg || "Sign in with Google to continue."); else alert(msg || why({ error: "login_required" })) };
   let ST = null, OFF = false;   // ST = last status from the brain; OFF = billing not switched on yet
   try { const c = JSON.parse(localStorage.getItem("yai-plus-st") || "null"); if (c && c.u === localStorage.getItem("yai-user") && Date.now() - c.at < 6 * 3600e3) ST = c.s } catch (e) { }
   async function refresh(fresh) {
@@ -29,20 +39,22 @@
     if (op === "checkout" && !(await adultOk())) return;
     if (op === "checkout" && PK) { embed(plan, trial); return }
     const t = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = "Opening Stripe…" }
-    const { j } = await call({ op, plan, trial, ret: location.pathname }).catch(() => ({ j: {} }));
+    const { j } = await call({ op, plan, trial, ret: location.pathname });
     if (j.url) { location.href = j.url; return }
     if (btn) { btn.disabled = false; btn.textContent = t }
     if (j.error === "already_plus") { refresh(true); return }
-    alert(j.error === "login_required" ? "Sign in with Google first (email-only accounts can't buy AI+)." : "Couldn't open checkout right now. Please try again in a minute.");
+    if (j.error === "login_required") { relogin("Sign in with Google again to continue."); return }
+    alert(op === "portal" && j.error === "no_customer" ? "There's no AI+ plan on this Google account yet." : why(j));
   }
   const box18 = html => { const m = document.createElement("div"); m.id = "yai18"; m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px"; m.innerHTML = '<div style="background:#fff;border-radius:20px;width:min(380px,100%);padding:22px;font:15px Geist,system-ui,sans-serif;color:#111;box-shadow:0 20px 60px rgba(0,0,0,.3)">' + html + '</div>'; document.body.appendChild(m); return m };
   const no18 = () => { const m = box18('<b style="font-size:18px">AI+ is for adults</b><p style="margin:10px 0 16px;line-height:1.45">You need to be 18 or older to buy Yathin AI+. Ask a parent or guardian to get it for you.</p><button type="button" style="width:100%;padding:10px;border-radius:999px;border:0;background:#111;color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer">OK</button>'); m.querySelector("button").onclick = () => m.remove() };
   async function adultOk() {   // the brain checks the birthday; the first one an account gives is kept
-    const { j } = await call({ op: "age18" }).catch(() => ({ j: {} }));
+    const { j } = await call({ op: "age18" });
     if (j.ok) return true;
     if (j.error === "under_18") { no18(); return false }
     if (j.error === "need_bday") return true;   // no extra question: the account's age answer or Stripe's 18+ note covers it
-    if (j.error !== "need_bday") { alert("Couldn't check right now. Please try again in a minute."); return false }
+    if (j.error === "login_required") { relogin("Sign in with Google again to continue."); return false }
+    if (j.error !== "need_bday") { alert(why(j)); return false }
     return new Promise(done => {
       const mx = new Date().toISOString().slice(0, 10);
       const m = box18('<b style="font-size:18px">What\'s your birthday?</b><p style="margin:8px 0 12px;line-height:1.45;color:#555">Yathin AI+ is for people 18 and older. You can only enter this once.</p><input type="date" max="' + mx + '" min="1900-01-01" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ddd;border-radius:12px;font:15px inherit"><div class="e" style="color:#c0392b;font-size:13px;min-height:18px;margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="c" style="flex:1;padding:10px;border-radius:999px;border:1px solid #ddd;background:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer">Cancel</button><button type="button" class="k" style="flex:1;padding:10px;border-radius:999px;border:0;background:#111;color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer">Continue</button></div>');
@@ -50,13 +62,13 @@
       m.querySelector(".c").onclick = () => { m.remove(); done(false) };
       m.querySelector(".k").onclick = async () => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) { er.textContent = "Pick your birthday."; return }
-        const { j } = await call({ op: "age18", bday: inp.value }).catch(() => ({ j: {} })); m.remove();
-        if (j.ok) done(true); else { if (j.error === "under_18") no18(); else alert("Couldn't check right now. Please try again in a minute."); done(false) }
+        const { j } = await call({ op: "age18", bday: inp.value }); m.remove();
+        if (j.ok) done(true); else { if (j.error === "under_18") no18(); else alert(why(j)); done(false) }
       };
     });
   }
   let SJ, EC;
-  const loadStripe = () => SJ || (SJ = new Promise((ok, no) => { if (window.Stripe) return ok(window.Stripe(PK)); const sc = document.createElement("script"); sc.src = "https://js.stripe.com/v3/"; sc.onload = () => ok(window.Stripe(PK)); sc.onerror = no; document.head.appendChild(sc) }));
+  const loadStripe = () => SJ || (SJ = new Promise((ok, no) => { if (window.Stripe) return ok(window.Stripe(PK)); const sc = document.createElement("script"); sc.src = "https://js.stripe.com/v3/"; sc.onload = () => window.Stripe ? ok(window.Stripe(PK)) : no(new Error("stripe_load")); sc.onerror = () => { SJ = null; no(new Error("stripe_load")) }; document.head.appendChild(sc) }));
   function closeEmbed() { try { EC && EC.destroy() } catch (e) { } EC = null; const m = document.getElementById("yaiPay"); if (m) m.remove() }
   async function embed(plan, trial) {   // Stripe's checkout inside a Yathin AI popup; card details stay inside Stripe's own frame
     closeEmbed();
@@ -67,15 +79,21 @@
     document.body.appendChild(m);
     try {
       const stripe = await loadStripe();
-      const fetchClientSecret = async () => { const { j } = await call({ op: "checkout", plan, trial, ret: location.pathname, embed: true }); if (!j.clientSecret) throw new Error(j.error || "no_secret"); return j.clientSecret };
-      const init = stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout;
+      // ask the brain first, so its exact error (not a Stripe.js one) reaches the user
+      const { j } = await call({ op: "checkout", plan, trial, ret: location.pathname, embed: true });
+      if (j.url) { location.href = j.url; return }
+      if (!j.clientSecret) { const er = new Error(j.error || "no_secret"); er.j = j; throw er }
+      const fetchClientSecret = async () => j.clientSecret;
+      const init = stripe.initEmbeddedCheckout || stripe.createEmbeddedCheckoutPage;
       EC = await init.call(stripe, { fetchClientSecret });
       const box = document.getElementById("yaiPayBox"); if (!box) { closeEmbed(); return } box.innerHTML = ""; EC.mount(box);
     } catch (e) {
       closeEmbed();
       if (String(e.message) === "already_plus") { refresh(true); return }
       if (String(e.message) === "under_18") { no18(); return }
-      alert(String(e.message) === "login_required" ? "Sign in with Google first (email-only accounts can't buy AI+)." : "Couldn't open checkout right now. Please try again in a minute.");
+      if (String(e.message) === "login_required") { relogin("Sign in with Google again to continue."); return }
+      try { console.warn("[Yathin AI+] checkout failed:", e.j || e) } catch (x) { }
+      alert(why(e.j || { error: e.message === "stripe_load" ? "stripe_load" : "", message: e.j ? "" : e.message }));
     }
   }
   let PLAN = "month";
@@ -124,11 +142,12 @@
       if (!sess()) { if (window.YAI2) window.YAI2.openLogin("Sign in with Google to remove limits."); return }
       if (!(await adultOk())) return;
       x.disabled = true; x.textContent = "Opening Stripe…";
-      const { j } = await call({ op: "unlimited", ret: location.pathname, aiPlus: isPlus }).catch(() => ({ j: {} }));
+      const { j } = await call({ op: "unlimited", ret: location.pathname, aiPlus: isPlus });
       if (j.url) { location.href = j.url; return }
       x.disabled = false; x.textContent = "Remove limits · " + pr + " once";
       if (j.error === "already_unlimited") { refresh(true); return }
-      alert(j.error === "login_required" ? "Sign in with Google first." : "Couldn't open checkout right now. Please try again in a minute.");
+      if (j.error === "login_required") { relogin("Sign in with Google again to remove limits."); return }
+      alert(why(j));
     };
     w.appendChild(x); host.insertBefore(w, card.nextSibling);
   }

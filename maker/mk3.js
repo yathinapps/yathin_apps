@@ -4,7 +4,15 @@
 (function () {
   var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", L = localStorage, KEY = "mk3-st", st = null;
   function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
-  function bill(b) { return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "billing", auth: sess() }, b)) }).then(function (r) { return r.json() }) }
+  function bill(b) { return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "billing", auth: sess() }, b)) }).then(function (r) { return r.json().catch(function () { return { error: "http_" + r.status } }) }) }
+  function failText(j) {   // a clear reason for every way checkout can fail
+    var e = j && j.error;
+    if (e === "login_required") return "Your sign-in has expired. Sign in with Google again, then try once more.";
+    if (e === "maker3_soon") return "Maker 3.0 is coming soon. Only admins can buy it right now.";
+    if (e === "billing_off") return "Payments aren't switched on yet. Please try again later.";
+    if (e === "network") return "Couldn't reach Maker. Check your internet connection and try again.";
+    return "Couldn't open checkout" + (j && j.message ? ": " + j.message : e ? " (" + e + ")" : "") + ". Please try again in a minute.";
+  }
   try { var c = JSON.parse(L.getItem(KEY) || "null"); if (c && c.u === L.getItem("yai-user") && Date.now() - c.at < 6 * 36e5) st = c.s } catch (e) { }
   function on() { return !!(st && st.maker3 && sess()) }
   function refresh(fresh) {
@@ -21,12 +29,12 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
   function open(why) {
     var o = document.getElementById("mk3d"); if (o) o.remove(); o = document.createElement("div"); o.id = "mk3d"; var plan = "year";
-    var has = on(), admin = !!(st && st.admin);
+    var admin = !!(st && st.admin), paid = !!(st && st.mk3Plan), has = on() && !(admin && !paid);   // admins without a paid plan still see checkout
     o.innerHTML = '<div class="mk3c" role="dialog" aria-modal="true" aria-label="Maker 3.0"><div class="mk3h"><h3 style="display:flex;align-items:center;gap:10px"><img src="logos/maker3_logo.png?v=2" alt="" style="width:46px;height:46px">Maker 3.0</h3><p>' + esc(why || "Everything in Maker 2.0, with no watermarks and no limits.") + '</p></div>' +
       '<ul><li>🎨 Every Maker 3.0 template and element, no watermark</li><li>🎬 150 Maker 3.0 animations for elements and pages</li><li>✂️ Background remover and 🎯 screen color picker</li><li>🤖 No limits on Maker AI (free: 25, then you wait)</li><li>🌐 No limits on AI website coding (free: 5, then you wait)</li><li>👤 Uses your Yathin AI account</li></ul>' +
       (has ? '<p class="mk3n" style="font-size:15px;color:#111">✅ You have Maker 3.0' + (st && st.admin && !st.mk3Plan ? " (admin)" : "") + '.</p>' :
         '<div class="mk3p"><button type="button" data-p="month"><small>Monthly</small><b>$5.99</b><small>per month</small></button><button type="button" data-p="year" class="sel"><small>Yearly · save 57%</small><b>$30.99</b><small>per year</small></button></div>' +
-        '<p class="mk3n">' + (admin ? "Admin: checkout is in Stripe TEST mode, no real money." : !sess() ? "Sign in with Google to get Maker 3.0." : "Maker 3.0 is coming soon.") + ' Renews until you cancel. 18+ to buy.</p>') +
+        '<p class="mk3n">' + (admin ? "Admin: you already have Maker 3.0 as an admin. Checkout is in Stripe TEST mode, no real money." : !sess() ? "Sign in with Google to get Maker 3.0." : "Maker 3.0 is coming soon.") + ' Renews until you cancel. 18+ to buy.</p>') +
       '<div class="mk3f"><button type="button" class="mk3x">' + (has ? "Close" : "Not now") + '</button>' + (has ? "" : '<button type="button" class="mk3go"' + (admin || !sess() ? "" : " disabled") + '>' + (admin ? "Get Maker 3.0" : !sess() ? "Sign in" : "Coming soon") + '</button>') + '</div></div>';
     document.body.appendChild(o);
     o.onclick = function (e) { if (e.target === o || e.target.classList.contains("mk3x")) o.remove() };
@@ -34,7 +42,11 @@
     var go = o.querySelector(".mk3go"); if (go) go.onclick = function () {
       if (!sess()) { var f = o.querySelector(".mk3f"); go.remove(); var box = document.createElement("div"); box.style.cssText = "padding:0 22px 18px"; f.parentNode.insertBefore(box, f); signIn(box, function () { open(why) }); return }
       go.disabled = true; go.textContent = "Opening checkout…";
-      bill({ op: "maker3", plan: plan }).then(function (j) { if (j.url) location.href = j.url; else { go.textContent = j.error === "maker3_soon" ? "Coming soon" : "Try again"; go.disabled = j.error === "maker3_soon" } }).catch(function () { go.disabled = false; go.textContent = "Try again" });
+      var err = o.querySelector(".mk3err"); if (!err) { err = document.createElement("p"); err.className = "mk3n mk3err"; err.setAttribute("role", "alert"); err.style.cssText = "color:#b91c1c;font-weight:600"; o.querySelector(".mk3f").before(err) } err.textContent = "";
+      var fail = function (j) { try { console.warn("[Maker 3.0] checkout failed:", j) } catch (x) { }
+        if (j && j.error === "login_required") { try { L.removeItem("yai2-sess") } catch (x) { } }
+        err.textContent = failText(j); go.textContent = j && j.error === "maker3_soon" ? "Coming soon" : j && j.error === "login_required" ? "Sign in" : "Try again"; go.disabled = !!(j && j.error === "maker3_soon") };
+      bill({ op: "maker3", plan: plan }).then(function (j) { if (j && j.url) location.href = j.url; else fail(j) }).catch(function () { fail({ error: "network" }) });
     };
   }
   // ---- Google sign-in right here (same Yathin AI account), no trip to Yathin AI ----

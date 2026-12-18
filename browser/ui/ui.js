@@ -414,3 +414,26 @@ window.prism.on('smoke', s => {
 });
 
 reportLayout();
+
+// ---------- update bar ----------
+(() => {
+  const bar = $('#updatebar');
+  let dismissed = '';
+  const show = st => {
+    if (!st) return;
+    const key = st.kind + ':' + st.version;
+    if (st.kind === 'ready') {
+      $('#upd-msg').textContent = `Update ready — Prism ${st.version || ''} is downloaded`;
+      $('#upd-go').textContent = 'Restart';
+      $('#upd-go').onclick = () => act('updateRestart');
+    } else if (st.kind === 'available') {
+      $('#upd-msg').textContent = `Update available — Prism ${st.version || ''}`;
+      $('#upd-go').textContent = 'Download';
+      $('#upd-go').onclick = () => act('updateOpen');
+    } else { bar.hidden = true; return; }
+    bar.hidden = dismissed === key;
+    $('#upd-x').onclick = () => { dismissed = key; bar.hidden = true; };
+  };
+  window.prism.on('update', show);
+  window.prism.invoke('updateStatus').then(show).catch(() => {});
+})();

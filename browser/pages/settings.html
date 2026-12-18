@@ -76,11 +76,13 @@
       <div class="about">
         <img src="/icon.png" alt="">
         <div>
-          <div class="t">Prism by Cue · <span id="full">Cue Prism 1.0.0</span></div>
+          <div class="t">Prism by Cue · <span id="full">Cue Prism 1.0.1</span></div>
           <div class="v">Cue Prism · by Yathin Looops · Created by Yathin Pedamallu</div>
           <div class="v" style="margin-top:6px"><a href="https://yathinlooops.pages.dev/">yathinlooops.pages.dev</a></div>
         </div>
       </div>
+      <div class="row"><div class="grow"><div class="label">Updates</div><div class="sub" id="upd-sub">Prism checks for updates automatically</div></div>
+        <button class="btn filled" id="upd-check">Check for updates</button></div>
       <div class="kv" id="kv"></div>
     </div>
   </main>
@@ -127,6 +129,19 @@
   document.getElementById('kv').innerHTML = [
     ['Version', `${about.full} ${about.version}`], ['Engine', `Chromium ${about.chrome} · Electron ${about.electron}`], ['Platform', about.platform], ['Your data folder', about.userData]
   ].map(([k, v]) => `<span>${k}</span><b>${escapeHtml(v)}</b>`).join('');
+  const updSub = document.getElementById('upd-sub'), updBtn = document.getElementById('upd-check');
+  const showUpd = st => {
+    if (!st || !st.message) return;
+    updSub.textContent = st.message;
+    if (st.kind === 'ready') { updBtn.textContent = 'Restart to update'; updBtn.onclick = () => cue.invoke('update:restart'); }
+    else if (st.kind === 'available' && st.url) { updSub.innerHTML = `${escapeHtml(st.message)} · <a href="${escapeHtml(st.url)}">Download</a>`; }
+  };
+  updBtn.onclick = async () => {
+    updBtn.disabled = true; updSub.textContent = 'Checking for updates…';
+    try { showUpd(await cue.invoke('update:check')); } catch (e) { updSub.textContent = 'Update check failed'; }
+    updBtn.disabled = false;
+  };
+  cue.invoke('update:status').then(showUpd).catch(() => {});
   const showDefault = d => {
     if (d) { document.getElementById('def-label').textContent = 'Prism is your default browser'; document.getElementById('def').textContent = 'Default ✓'; }
   };

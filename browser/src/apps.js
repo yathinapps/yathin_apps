@@ -22,5 +22,4 @@ const APPS = [
   { id: 'screenread', name: 'Screen Read', path: 'screenread/', color: '#3c4043' },
   { id: 'dinorun', name: 'Dino Run', path: 'dinorun/', color: '#137333' }
 ];
-const STORE_URL = BASE + 'store/';
-module.exports = { BASE, APPS, STORE_URL };
+module.exports = { BASE, APPS };

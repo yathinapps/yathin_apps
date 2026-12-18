@@ -160,3 +160,10 @@ body.incognito #incog-badge svg { width: 18px; height: 18px; }
 .icon-btn.send:hover { background: var(--primary); filter: brightness(1.08); }
 .icon-btn.send.stop { background: var(--danger); color: #fff; }
 .sb-foot { text-align: center; color: var(--muted); font-size: 11px; padding: 2px 0 8px; }
+
+/* update bar */
+#updatebar { height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; background: color-mix(in srgb, #1a73e8 14%, var(--toolbar)); color: var(--text); font-size: 13px; border-bottom: 1px solid color-mix(in srgb, var(--outline) 45%, transparent); }
+#updatebar[hidden] { display: none; }
+#updatebar #upd-msg { flex: 1; }
+#updatebar .upd-btn { height: 26px; padding: 0 14px; border-radius: 13px; border: 0; background: #1a73e8; color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
+#updatebar .upd-btn:hover { filter: brightness(1.08); }

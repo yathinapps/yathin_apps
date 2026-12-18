@@ -6,7 +6,8 @@ const fs = require('fs');
 const { JsonStore } = require('./store');
 const protection = require('./protection');
 const ai = require('./ai');
-const { APPS, BASE, STORE_URL } = require('./apps');
+const { APPS, BASE } = require('./apps');
+const updater = require('./updater');
 
 const SHORT = 'Prism';
 const FULL = 'Cue Prism';
@@ -22,6 +23,16 @@ if (SMOKE) {
   app.commandLine.appendSwitch('force-device-scale-factor', '1');
 }
 
+// Plain Chrome user agent: no Electron/x or CuePrism/x tokens, so sites treat Prism like Chrome.
+function chromeUA() {
+  const major = String(process.versions.chrome || '130').split('.')[0];
+  const plat = process.platform === 'win32' ? 'Windows NT 10.0; Win64; x64'
+    : process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'X11; Linux x86_64';
+  return `Mozilla/5.0 (${plat}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+}
+const CHROME_UA = chromeUA();
+app.userAgentFallback = CHROME_UA;
+
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
 ]);
@@ -29,12 +40,28 @@ protocol.registerSchemesAsPrivileged([
 // ---------- persistent data (per-user app data folder) ----------
 let settings, bookmarks, history, downloadsStore;
 const SEARCH = {
-  duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
   google: { name: 'Google', url: 'https://www.google.com/search?q=' },
-  bing: { name: 'Bing', url: 'https://www.bing.com/search?q=' }
+  duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
+  bing: { name: 'Bing', url: 'https://www.bing.com/search?q=' },
+  brave: { name: 'Brave', url: 'https://search.brave.com/search?q=' }
 };
+const DEFAULT_ENGINE = 'google';
+function engine() { return SEARCH[settings && settings.data.searchEngine] || SEARCH[DEFAULT_ENGINE]; }
+// Bumped when a one-time settings migration is needed. v2: Google becomes the default (was DuckDuckGo).
+const SETTINGS_VERSION = 2;
+// Search-engine result pages never count as "top sites".
+function isSearchPage(url) {
+  let u;
+  try { u = new URL(url); } catch (e) { return false; }
+  const h = u.hostname.toLowerCase().replace(/^www\./, '');
+  if (h === 'duckduckgo.com' || h.endsWith('.duckduckgo.com')) return true;
+  if (h === 'search.brave.com') return true;
+  if ((h === 'bing.com' || h.endsWith('.bing.com')) && u.pathname.startsWith('/search')) return true;
+  if (/^(.+\.)?google\.[a-z.]+$/.test(h) && (u.pathname.startsWith('/search') || u.pathname === '/url' || u.searchParams.has('q'))) return true;
+  return false;
+}
 const DEFAULT_SETTINGS = {
-  searchEngine: 'duckduckgo',
+  searchEngine: DEFAULT_ENGINE,
   homePage: NEWTAB,
   theme: 'system',
   adBlock: true,
@@ -49,6 +76,7 @@ function initStores() {
   bookmarks = new JsonStore(dir, 'bookmarks', []);
   history = new JsonStore(dir, 'history', []);
   downloadsStore = new JsonStore(dir, 'downloads', []);
+  migrateSettings();
   if (SMOKE) { // smoke runs start from a clean, predictable state
     settings.data = Object.assign({}, DEFAULT_SETTINGS);
     bookmarks.data = [
@@ -57,6 +85,19 @@ function initStores() {
       { url: BASE + 'games/', title: 'Game Center' }
     ];
   }
+}
+
+function migrateSettings() {
+  const d = settings.data;
+  if ((d.settingsVersion | 0) >= SETTINGS_VERSION) return;
+  // One time only: users still on the old DuckDuckGo default move to Google. A later choice in Settings sticks.
+  if (!d.searchEngine || d.searchEngine === 'duckduckgo' || !SEARCH[d.searchEngine]) d.searchEngine = DEFAULT_ENGINE;
+  // Purge search-result pages that crept into top sites.
+  const before = history.data.length;
+  history.data = history.data.filter(h => !isSearchPage(h.url));
+  if (history.data.length !== before) history.save();
+  d.settingsVersion = SETTINGS_VERSION;
+  settings.save();
 }
 
 // ---------- helpers ----------
@@ -75,7 +116,7 @@ function resolveInput(text) {
     if (/^[a-z][a-z0-9+.-]*:/i.test(t) && !/^localhost:/i.test(t) && !/^[^\s/]+\.[a-z]{2,}:\d+/i.test(t)) return t;
     return (/^(localhost|\d{1,3}(\.\d{1,3}){3}|\[)/i.test(t) ? 'http://' : 'https://') + t;
   }
-  const eng = SEARCH[settings.data.searchEngine] || SEARCH.duckduckgo;
+  const eng = engine();
   return eng.url + encodeURIComponent(t);
 }
 function displayUrl(u) {
@@ -138,6 +179,7 @@ function warningUrl(url, verdict) {
 function setupSession(ses, incognito) {
   if (configured.has(ses)) return;
   configured.add(ses);
+  ses.setUserAgent(CHROME_UA);
   ses.protocol.handle(SCHEME, serveInternal);
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (d, cb) => {
     let u;
@@ -245,7 +287,7 @@ function topSites(n = 8) {
   for (const e of history.data) {
     let host;
     try { host = new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { continue; }
-    if (skip.has(host)) continue;
+    if (skip.has(host) || isSearchPage(e.url)) continue;
     const s = byHost.get(host) || { host, count: 0, url: e.url, title: e.title };
     s.count++;
     byHost.set(host, s);
@@ -544,7 +586,7 @@ class PrismWindow {
   contextMenu(tab, p) {
     const wc = tab.wc;
     const items = [];
-    const eng = SEARCH[settings.data.searchEngine] || SEARCH.duckduckgo;
+    const eng = engine();
     if (p.linkURL) {
       items.push(
         { label: 'Open link in new tab', click: () => this.newTab(p.linkURL, { active: false, index: this.tabs.indexOf(tab) + 1 }) },
@@ -745,12 +787,15 @@ ipcMain.on('ui:action', (e, a) => {
     case 'internal': w.openInternal(a.page); break;
     case 'focusPage': tab && tab.wc.focus(); break;
     case 'newWindow': new PrismWindow({ incognito: !!a.incognito }); break;
+    case 'updateRestart': updater.restart(); break;
+    case 'updateOpen': { const st = updater.status(); if (st.url) w.newTab(st.url); break; }
   }
 });
 ipcMain.handle('ui:invoke', async (e, what, arg) => {
   const w = winForSender(e.sender);
   if (!w || e.sender !== w.win.webContents) return null;
-  if (what === 'searchName') return (SEARCH[settings.data.searchEngine] || SEARCH.duckduckgo).name;
+  if (what === 'updateStatus') return updater.status();
+  if (what === 'searchName') return (engine()).name;
   if (what === 'suggest') {
     const q = String(arg || '').toLowerCase();
     if (!q) return [];
@@ -854,10 +899,13 @@ ipcMain.handle('cue:invoke', async (e, what, arg = {}) => {
       return true;
     }
     case 'topsites': return topSites(arg.n || 8);
+    case 'update:check': return updater.checkNow();
+    case 'update:status': return updater.status();
+    case 'update:restart': updater.restart(); return true;
     case 'apps:list': {
       let icons = {};
       try { icons = JSON.parse(fs.readFileSync(path.join(ROOT, 'pages', 'apps', 'icons', 'index.json'), 'utf8')); } catch (x) {}
-      return { apps: APPS.map(a => Object.assign({}, a, { url: BASE + a.path, icon: icons[a.id] ? `cueprism://apps/apps/icons/${icons[a.id]}` : null })), store: STORE_URL, base: BASE };
+      return { apps: APPS.map(a => Object.assign({}, a, { url: BASE + a.path, icon: icons[a.id] ? `cueprism://apps/apps/icons/${icons[a.id]}` : null })), base: BASE };
     }
     case 'nav': {
       const url = resolveInput(arg.text);
@@ -961,6 +1009,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     }
     const urls = [...urlsFromArgv(process.argv), ...pendingUrls];
     const w = new PrismWindow({ urls: urls.length ? urls : [settings.data.homePage || NEWTAB] });
+    if (!SMOKE) updater.init({ onState: st => { for (const x of windows) x.ui('update', st); }, openUrl: u => { const fw = focusedWin(); if (fw) fw.newTab(u); else shell.openExternal(u); } });
     if (SMOKE) runSmoke(w).catch(err => { console.error('SMOKE FAILED', err); app.exit(1); });
   });
 
@@ -1082,6 +1131,9 @@ async function runSmoke(w) {
   await shot('07-newtab-dark.png');
 
   report.checks.omniboxResolve = { search: resolveInput('hello world'), url: resolveInput('example.com'), local: resolveInput('localhost:3000') };
+  report.checks.googleDefault = resolveInput('hello world') === 'https://www.google.com/search?q=hello%20world';
+  report.checks.userAgent = w.active ? w.active.wc.getUserAgent() : app.userAgentFallback;
+  report.checks.plainChromeUA = !/Electron|CuePrism|Cue Prism/i.test(report.checks.userAgent);
   fs.writeFileSync(path.join(SMOKE, 'smoke-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   clearTimeout(killer);

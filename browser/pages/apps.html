@@ -29,13 +29,13 @@
   <div class="grid" id="grid"></div>
   <div class="foot">
     <span class="brand2" id="home"><img src="/looops_logo.png" alt="">Yathin Looops</span>
-    <button class="store" id="store">Store →</button>
+    <button class="store" id="store">Open Yathin Looops →</button>
   </div>
 </div>
 <script src="/common.js"></script>
 <script>
 (async () => {
-  const { apps, store, base } = await cue.invoke('apps:list');
+  const { apps, base } = await cue.invoke('apps:list');
   const grid = document.getElementById('grid');
   const open = url => cue.invoke('open-url', { url, newTab: true });
   for (const a of apps) {
@@ -48,7 +48,7 @@
     b.onclick = () => open(a.url);
     grid.appendChild(b);
   }
-  document.getElementById('store').onclick = () => open(store);
+  document.getElementById('store').onclick = () => open('https://yathinlooops.pages.dev/');
   document.getElementById('home').onclick = () => open(base);
   addEventListener('keydown', e => { if (e.key === 'Escape') cue.invoke('overlay:close'); });
 })();

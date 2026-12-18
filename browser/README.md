@@ -10,7 +10,7 @@ Prism uses the Chromium engine, so websites work just like they do in Chrome. It
 ## What's inside
 
 - **A familiar, Material You design**: tabs, back/forward/reload, an address bar that searches or opens URLs, bookmarks and a bookmarks bar, history, a downloads manager, incognito windows, zoom, find-in-page and print. Light and dark themes follow your system, and the font is Roboto.
-- **Search your way**: DuckDuckGo by default, with Google or Bing available in Settings.
+- **Search your way**: Google by default, with DuckDuckGo, Bing or Brave available in Settings.
 - **New tab page** with Yathin Looops, Yathin AI, Game Center, Destin Time and the Store, plus your most-visited sites.
 - **Nine-dots apps launcher** with every Yathin Looops app one click away.
 - **Yathin AI sidebar** ✨ to chat, ask about the page you're reading, or have it explain a screenshot of the tab.

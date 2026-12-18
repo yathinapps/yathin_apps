@@ -163,6 +163,7 @@ function lookalike(host) {
 function checkNavigation(url, opts) {
   const host = url.hostname.toLowerCase().replace(/\.$/, '');
   if (!host) return null;
+  if (neverBlock(host)) return null;
   if (inSet(lists.security, host)) {
     return { kind: 'malware', reason: `${host} is on Prism's list of known malware and phishing sites.` };
   }
@@ -186,8 +187,11 @@ function checkNavigation(url, opts) {
 }
 
 function suspiciousTld(host) { return SUSPICIOUS_TLDS.has(tld(host)); }
-function isSecurityBlocked(host) { return inSet(lists.security, host); }
-function isAd(host) { return inSet(lists.ads, host); }
+// Never blocked by the ad blocker or the block lists: Google search/sign-in/fonts/APIs and Yathin Looops.
+const NEVER_BLOCK = new Set(['google.com', 'gstatic.com', 'googleapis.com', 'googleusercontent.com', 'yathinlooops.pages.dev', 'yathinapps.github.io']);
+function neverBlock(host) { return inSet(NEVER_BLOCK, String(host || '').toLowerCase().replace(/^www\./, '')); }
+function isSecurityBlocked(host) { return !neverBlock(host) && inSet(lists.security, host); }
+function isAd(host) { return !neverBlock(host) && inSet(lists.ads, host); }
 function canUpgrade(host) {
   const bare = host.replace(/^\[|\]$/g, '');
   if (net.isIP(bare)) return false;
@@ -195,4 +199,4 @@ function canUpgrade(host) {
   return !/(\.local|\.lan|\.home|\.internal|\.localhost|\.test|\.invalid|\.example)$/.test(host) && host !== 'localhost';
 }
 
-module.exports = { load, lists, checkNavigation, suspiciousTld, isSecurityBlocked, isAd, canUpgrade, registrable, lookalike };
+module.exports = { neverBlock, load, lists, checkNavigation, suspiciousTld, isSecurityBlocked, isAd, canUpgrade, registrable, lookalike };

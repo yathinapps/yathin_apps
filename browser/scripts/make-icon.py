@@ -1,112 +1,72 @@
-"""Generate the Cue Prism icon: a glass prism splitting a white beam into a rainbow,
-on a Material-style rounded square. Writes build/icon.png, icon.ico, icon.icns, icons/NxN.png
-and ui/pages copies."""
-import math, os
-from PIL import Image, ImageDraw, ImageFilter, ImageChops
+"""Generate the Cue Prism icon: a flat, Google-style prism.
+A clean flat triangle, a white light line going in (thin grey edge so it shows on white),
+and 4 bold flat bands coming out in Google blue, red, yellow and green. Transparent background.
+Writes build/icon.png, icon.ico, icon.icns, build/icons/NxN.png, pages/icon.png and ui/icon.png."""
+import os
+from PIL import Image, ImageDraw
 
 S = 1024
+SS = 4  # supersample for clean edges
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
 out = os.path.join(root, 'build')
 
-def lerp(a, b, t):
-    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(len(a)))
+BLUE, RED, YELLOW, GREEN = (66, 133, 244), (234, 67, 53), (251, 188, 4), (52, 168, 83)
+BODY, EDGE, BEAM_EDGE = (232, 234, 237), (95, 99, 104), (154, 160, 166)
 
-def gradient(size, c1, c2):
-    g = Image.new('RGBA', (size, size))
-    px = g.load()
-    for y in range(size):
-        for x in range(size):
-            t = (x * 0.35 + y * 0.65) / size
-            px[x, y] = lerp(c1, c2, min(1, max(0, t)))
-    return g
 
-def build():
-    big = S * 2  # supersample
-    # background: deep indigo -> night blue, Material rounded square
-    bg = gradient(256, (44, 30, 110, 255), (12, 20, 52, 255)).resize((big, big), Image.BICUBIC)
-    mask = Image.new('L', (big, big), 0)
-    m = int(big * 0.06)
-    ImageDraw.Draw(mask).rounded_rectangle([m, m, big - m, big - m], radius=int(big * 0.22), fill=255)
-    canvas = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    canvas.paste(bg, (0, 0), mask)
+def lerp(p, q, t):
+    return (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
 
-    # soft glow in the centre
-    glow = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse([big * 0.25, big * 0.22, big * 0.8, big * 0.78], fill=(140, 120, 255, 90))
-    glow = glow.filter(ImageFilter.GaussianBlur(big * 0.08))
-    canvas = Image.alpha_composite(canvas, Image.composite(glow, Image.new('RGBA', (big, big)), mask))
 
-    # prism triangle
-    cx, cy = big * 0.47, big * 0.54
-    r = big * 0.26
-    tri = [(cx, cy - r), (cx - r * math.sin(math.radians(60)), cy + r * 0.5), (cx + r * math.sin(math.radians(60)), cy + r * 0.5)]
+def build(size=S):
+    B = size * SS
+    P = lambda x, y: (x * B, y * B)
+    img = Image.new('RGBA', (B, B), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
 
-    # incoming white beam from left hitting left face
-    hit = ((tri[0][0] + tri[1][0]) / 2, (tri[0][1] + tri[1][1]) / 2)
-    beam = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(beam)
-    start = (big * 0.1, hit[1] + big * 0.1)
-    w = big * 0.018
-    bd.polygon([(start[0], start[1] - w), (hit[0], hit[1] - w * 0.8), (hit[0], hit[1] + w * 0.8), (start[0], start[1] + w)], fill=(255, 255, 255, 255))
-    beam_glow = beam.filter(ImageFilter.GaussianBlur(big * 0.012))
-    canvas = Image.alpha_composite(canvas, Image.composite(beam_glow, Image.new('RGBA', (big, big)), mask))
-    canvas = Image.alpha_composite(canvas, Image.composite(beam, Image.new('RGBA', (big, big)), mask))
+    small = size <= 32  # chunkier strokes so the icon still reads at 16 px
+    top, left, right = P(0.40, 0.17), P(0.12, 0.79), P(0.68, 0.79)
 
-    # rainbow fan exiting right face
-    exit_pt = ((tri[0][0] + tri[2][0]) / 2 + big * 0.0, (tri[0][1] + tri[2][1]) / 2 + big * 0.03)
-    colors = [(255, 59, 48), (255, 149, 0), (255, 214, 10), (52, 199, 89), (10, 180, 255), (88, 86, 214), (175, 82, 222)]
-    fan = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(fan)
-    ex = big * 0.95
-    spread_top, spread_bot = exit_pt[1] - big * 0.05, exit_pt[1] + big * 0.38
-    n = len(colors)
-    for i, c in enumerate(colors):
-        y0 = spread_top + (spread_bot - spread_top) * i / n
-        y1 = spread_top + (spread_bot - spread_top) * (i + 1) / n
-        a0 = exit_pt[1] - big * 0.012 + big * 0.024 * i / n
-        a1 = exit_pt[1] - big * 0.012 + big * 0.024 * (i + 1) / n
-        fd.polygon([(exit_pt[0], a0), (ex, y0), (ex, y1), (exit_pt[0], a1)], fill=c + (255,))
-    fan_glow = fan.filter(ImageFilter.GaussianBlur(big * 0.01))
-    canvas = Image.alpha_composite(canvas, Image.composite(fan_glow, Image.new('RGBA', (big, big)), mask))
-    canvas = Image.alpha_composite(canvas, Image.composite(fan, Image.new('RGBA', (big, big)), mask))
+    # 4 flat bands fanning out of the right face to the right edge
+    a = lerp(top, right, 0.38)
+    b = lerp(top, right, 0.70)
+    y0, y1 = 0.26 * B, 0.94 * B
+    xe = 0.99 * B
+    cols = [BLUE, RED, YELLOW, GREEN]
+    n = len(cols)
+    for i, c in enumerate(cols):
+        s0, s1 = lerp(a, b, i / n), lerp(a, b, (i + 1) / n)
+        e0, e1 = (xe, y0 + (y1 - y0) * i / n), (xe, y0 + (y1 - y0) * (i + 1) / n)
+        d.polygon([s0, e0, e1, s1], fill=c + (255,))
 
-    # internal refracted light inside prism
-    inner = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    idr = ImageDraw.Draw(inner)
-    idr.polygon([(hit[0], hit[1] - w * 0.8), (exit_pt[0], exit_pt[1] - big * 0.012), (exit_pt[0], exit_pt[1] + big * 0.012), (hit[0], hit[1] + w * 0.8)], fill=(255, 255, 255, 200))
+    # white light line going in from the left, with a thin grey edge
+    hit = lerp(top, left, 0.52)
+    start = (0.0, hit[1] + 0.20 * B)
+    w = (0.085 if small else 0.055) * B
+    e = (0.03 if small else 0.016) * B
+    d.line([start, hit], fill=BEAM_EDGE + (255,), width=int(w + 2 * e))
+    d.line([start, hit], fill=(255, 255, 255, 255), width=int(w))
 
-    # glass prism body: translucent fill + bright edge
-    glass = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    gl = ImageDraw.Draw(glass)
-    gl.polygon(tri, fill=(255, 255, 255, 70))
-    # highlight facet
-    facet = [tri[0], ((tri[1][0] + tri[0][0]) / 2 + big * 0.02, (tri[1][1] + tri[0][1]) / 2 + big * 0.02), (cx, cy + r * 0.2)]
-    gl.polygon(facet, fill=(255, 255, 255, 60))
-    canvas = Image.alpha_composite(canvas, glass)
-    canvas = Image.alpha_composite(canvas, inner)
-    edge = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    ed = ImageDraw.Draw(edge)
-    ed.line(tri + [tri[0]], fill=(255, 255, 255, 255), width=int(big * 0.022), joint='curve')
-    canvas = Image.alpha_composite(canvas, edge)
+    # flat prism body with a bold grey outline
+    ow = int((0.075 if small else 0.045) * B)
+    d.polygon([top, left, right], fill=BODY + (255,))
+    d.line([top, left, right, top], fill=EDGE + (255,), width=ow, joint='curve')
+    for p in (top, left, right):
+        r = ow / 2
+        d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=EDGE + (255,))
+    return img.resize((size, size), Image.LANCZOS)
 
-    # small sparkle (the "cue")
-    sp = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sp)
-    sx, sy, sr = big * 0.74, big * 0.25, big * 0.06
-    sd.polygon([(sx, sy - sr), (sx + sr * 0.22, sy - sr * 0.22), (sx + sr, sy), (sx + sr * 0.22, sy + sr * 0.22), (sx, sy + sr), (sx - sr * 0.22, sy + sr * 0.22), (sx - sr, sy), (sx - sr * 0.22, sy - sr * 0.22)], fill=(255, 255, 255, 255))
-    canvas = Image.alpha_composite(canvas, sp)
 
-    return canvas.resize((S, S), Image.LANCZOS)
-
-img = build()
-os.makedirs(os.path.join(out, 'icons'), exist_ok=True)
-img.save(os.path.join(out, 'icon.png'))
-for s in (16, 24, 32, 48, 64, 128, 256, 512, 1024):
-    img.resize((s, s), Image.LANCZOS).save(os.path.join(out, 'icons', f'{s}x{s}.png'))
-img.save(os.path.join(out, 'icon.ico'), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-img.save(os.path.join(out, 'icon.icns'))
-img.resize((256, 256), Image.LANCZOS).save(os.path.join(root, 'pages', 'icon.png'))
-img.resize((64, 64), Image.LANCZOS).save(os.path.join(root, 'ui', 'icon.png'))
-print('icons written')
+if __name__ == '__main__':
+    img = build(S)
+    os.makedirs(os.path.join(out, 'icons'), exist_ok=True)
+    img.save(os.path.join(out, 'icon.png'))
+    for s in (16, 24, 32, 48, 64, 128, 256, 512, 1024):
+        # render each size from its own supersampled canvas so small sizes stay crisp
+        build(s).save(os.path.join(out, 'icons', f'{s}x{s}.png'))
+    img.save(os.path.join(out, 'icon.ico'), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    img.save(os.path.join(out, 'icon.icns'))
+    build(256).save(os.path.join(root, 'pages', 'icon.png'))
+    build(64).save(os.path.join(root, 'ui', 'icon.png'))
+    print('icons written')

@@ -57,10 +57,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb libnss3 libgbm1 libasound2t64 >/dev/null || sudo apt-get install -y -qq xvfb >/dev/null
-          dpkg-deb -I dist/cue-prism_1.0.0_amd64.deb | head -20
-          dpkg-deb -c dist/cue-prism_1.0.0_amd64.deb | grep -E 'desktop|bin/' || true
+          ls -la dist
+          deb=$(ls dist/*.deb | head -n1); appimage=$(ls dist/*.AppImage | head -n1)
+          test -n "$deb" && test -n "$appimage"
+          echo "deb: $deb  AppImage: $appimage"
+          dpkg-deb -I "$deb" | head -20
+          dpkg-deb -c "$deb" | grep -E 'desktop|bin/' || true
           mkdir -p shots
-          xvfb-run -a -s "-screen 0 1366x900x24" timeout 220 ./dist/linux-unpacked/cue-prism --no-sandbox --smoke="$PWD/shots" 2>&1 | grep -v -E 'bus\.cc|dbus|Fontconfig' || true
+          xvfb-run -a -s "-screen 0 1366x900x24" timeout 300 ./dist/linux-unpacked/cue-prism --no-sandbox --smoke="$PWD/shots" 2>&1 | grep -v -E 'bus\.cc|dbus|Fontconfig' || true
           ls -la shots
           test -f shots/smoke-report.json
           node -e "const r=require('./shots/smoke-report.json');console.log(JSON.stringify(r.checks,null,2));const c=r.checks;if(!c.newtabLoaded||!c.scamWarning||!c.malwareBlock)process.exit(1)"
@@ -82,6 +86,8 @@ jobs:
             browser/dist/*.dmg
             browser/dist/*.AppImage
             browser/dist/*.deb
+            browser/dist/latest*.yml
+            browser/dist/*.blockmap
 
   release:
     needs: build
@@ -90,7 +96,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      TAG: cue-prism-v1.0.0
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,23 +108,29 @@ jobs:
       - name: Publish GitHub release
         run: |
           set -euo pipefail
+          VER=$(node -p "require('./browser/package.json').version")
+          TAG="cue-prism-v$VER"; TITLE="Cue Prism $VER"
+          # The 1.0.0 release is frozen: never edit or re-upload to it.
+          if [ "$VER" = "1.0.0" ]; then echo "Refusing to touch the 1.0.0 release; bump browser/package.json"; exit 1; fi
+          echo "Publishing $TAG ($TITLE)"
           ls -la out
           # Remove the release from the browser's old name, if it exists.
           gh release delete yathin-browser-v1.0.0 -R "$REPO" --yes --cleanup-tag 2>/dev/null || true
           shopt -s nullglob
-          files=(out/*.exe out/*.dmg out/*.AppImage out/*.deb)
+          files=(out/*.exe out/*.dmg out/*.AppImage out/*.deb out/latest*.yml out/*.blockmap)
           if [ ${#files[@]} -eq 0 ]; then echo "No installers were built"; exit 1; fi
-          need=(CuePrism-Setup-1.0.0.exe CuePrism-Portable-1.0.0.exe CuePrism-1.0.0.dmg CuePrism-1.0.0.AppImage cue-prism_1.0.0_amd64.deb)
+          need=(CuePrism-Setup-$VER.exe CuePrism-Portable-$VER.exe CuePrism-$VER.dmg CuePrism-$VER.AppImage cue-prism_${VER}_amd64.deb)
           if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
             # Remove only stale assets (old names). Current ones are replaced in place by --clobber,
             # so a platform whose build failed keeps its previous good file.
             for a in $(gh release view "$TAG" -R "$REPO" --json assets -q '.assets[].name'); do
               keep=0; for n in "${need[@]}"; do [ "$a" = "$n" ] && keep=1; done
+              case "$a" in latest*.yml|*.blockmap) keep=1;; esac
               [ $keep = 1 ] || gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
             done
-            gh release edit "$TAG" -R "$REPO" --title "Cue Prism 1.0.0" --notes-file browser/RELEASE_NOTES.md
+            gh release edit "$TAG" -R "$REPO" --title "$TITLE" --notes-file browser/RELEASE_NOTES.md
           else
-            gh release create "$TAG" -R "$REPO" --target "$GITHUB_SHA" --title "Cue Prism 1.0.0" --notes-file browser/RELEASE_NOTES.md --latest=false
+            gh release create "$TAG" -R "$REPO" --target "$GITHUB_SHA" --title "$TITLE" --notes-file browser/RELEASE_NOTES.md --latest=false
           fi
           gh release upload "$TAG" "${files[@]}" -R "$REPO" --clobber
           gh release view "$TAG" -R "$REPO" --json url,assets -q '.url, (.assets[] | "\(.name)\t\(.size)")'

@@ -4,7 +4,7 @@
    - Vector tiles: always from the network; only tiles the user chose to download
      ("Download this area") are served from the cache, and only when the network fails.
    - Everything else (search, routing, Overpass, AI, satellite) is never cached. */
-const V = 'destin-shell-v1';
+const V = 'destin-shell-v2';
 const MAP_CACHE = 'destin-map-v1';
 const TILE_CACHE = 'destin-tiles-v1';
 const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest',

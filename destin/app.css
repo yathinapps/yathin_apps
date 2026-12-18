@@ -200,3 +200,12 @@ body.navigating .fabs{bottom:calc(100px + var(--safe-b))}
 .maplibregl-ctrl-attrib{font-size:11px}
 .maplibregl-ctrl-bottom-right{bottom:0}
 @media (max-width:767px){.maplibregl-ctrl-bottom-right{bottom:calc(128px + var(--safe-b))}body.navigating .maplibregl-ctrl-bottom-right{bottom:calc(86px + var(--safe-b))}}
+
+/* first-open location prompt */
+.loc-card{position:fixed;z-index:55;left:50%;transform:translateX(-50%);top:120px;width:min(400px,calc(100vw - 24px));background:var(--s);border-radius:24px;box-shadow:var(--shadow);padding:18px 18px 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px}
+.loc-card .loc-ico{color:var(--p);font-size:28px;width:1em;margin-top:2px}
+.loc-card .loc-t{font-size:16px;font-weight:500;line-height:1.35}
+.loc-card .loc-st{font-size:13px;color:var(--on-sv);margin-top:4px}
+.loc-card .dlg-actions{grid-column:1/-1;margin-top:10px}
+.search-err{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.search-err .act{flex:none}

@@ -1,6 +1,6 @@
 /* Destin Time — free maps for Yathin Looops. No API keys, no paid services.
    Tiles: OpenFreeMap (OSM raster fallback), Esri World Imagery for satellite.
-   Search: Photon (Nominatim fallback, on Enter only, max 1 req/s).
+   Search: Photon + Nominatim raced on submit (Photon only for autocomplete), biased to your position and sorted by distance.
    Routing: OSRM demo (driving) and FOSSGIS OSRM (walking / cycling).
    Places: Overpass API.  AI: Yathin AI worker. */
 (() => {
@@ -89,8 +89,10 @@ function toast(msg, ms = 2600) {
 
 /* ---------- fetch helpers ---------- */
 async function fetchT(url, opts = {}, ms = 10000) {
-  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
-  try { return await fetch(url, { ...opts, signal: c.signal }); } finally { clearTimeout(t); }
+  const c = new AbortController(); const t = setTimeout(() => c.abort(new Error('timeout')), ms);
+  try { return await fetch(url, { ...opts, signal: c.signal }); }
+  catch (e) { if (c.signal.aborted || (e && e.name === 'AbortError')) throw new Error('timeout'); throw e; }
+  finally { clearTimeout(t); }
 }
 async function getJSON(url, opts, ms) {
   const r = await fetchT(url, opts, ms);
@@ -266,31 +268,62 @@ function photonPlace(f) {
   const addr = [street !== name ? street : '', p.district, p.city !== name ? p.city : '', p.state !== name ? p.state : '', p.country !== name ? p.country : ''].filter(Boolean).join(', ');
   return { name, lat, lon, address: addr, cat: PRETTY(p.osm_value), osm: p.osm_type && p.osm_id ? { type: p.osm_type, id: p.osm_id } : null, extent: p.extent };
 }
-async function photon(q, limit = 7) {
-  const c = map.getCenter();
-  const lang = /^(en|de|fr|it)/.test(navigator.language) ? '&lang=' + navigator.language.slice(0, 2) : '';
-  const j = await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${limit}&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}${lang}`, {}, 6000);
-  return j.features.map(photonPlace);
+// where to bias results: the user's GPS position if we have it, else the map center
+function searchOrigin() {
+  if (S.me) return { lat: S.me.lat, lon: S.me.lon, me: true };
+  const c = map.getCenter(); return { lat: c.lat, lon: c.lng, me: false };
 }
-async function nominatim(q, limit = 7) {
-  const b = map.getBounds();
-  const vb = [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].map(n => n.toFixed(4)).join(',');
-  const j = await nomQ(() => getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=${limit}&addressdetails=1&extratags=1&namedetails=0&viewbox=${vb}&bounded=0&accept-language=${encodeURIComponent(navigator.language || 'en')}`, {}, 10000));
+function byDistance(list, o) {
+  return list.map(p => ({ ...p, _d: hav([o.lon, o.lat], [p.lon, p.lat]) })).sort((a, b) => a._d - b._d);
+}
+async function photon(q, limit = 7, o = searchOrigin(), ms = 6000) {
+  const lang = /^(en|de|fr|it)/.test(navigator.language) ? '&lang=' + navigator.language.slice(0, 2) : '';
+  const j = await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${limit}&lat=${o.lat.toFixed(4)}&lon=${o.lon.toFixed(4)}&location_bias_scale=0.1&zoom=12${lang}`, {}, ms);
+  return (j.features || []).map(photonPlace);
+}
+async function nominatim(q, limit = 7, o = searchOrigin(), ms = 8000) {
+  const d = 0.25; // ~25 km box around the origin: look inside it first, then anywhere
+  const vb = [o.lon - d, o.lat + d, o.lon + d, o.lat - d].map(n => n.toFixed(4)).join(',');
+  const url = bounded => `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=${limit}&addressdetails=1&extratags=1&namedetails=0&viewbox=${vb}&bounded=${bounded}&accept-language=${encodeURIComponent(navigator.language || 'en')}`;
+  let j = await nomQ(() => getJSON(url(1), {}, ms));
+  if (!j.length) j = await nomQ(() => getJSON(url(0), {}, ms));
   return j.map(r => ({
     name: r.name || r.display_name.split(',')[0], lat: +r.lat, lon: +r.lon,
-    address: r.display_name.split(',').slice(r.name ? 1 : 1).join(',').trim(), cat: PRETTY(r.type),
+    address: r.display_name.split(',').slice(1).join(',').trim(), cat: PRETTY(r.type),
     tags: r.extratags || null, osm: r.osm_type ? { type: r.osm_type[0].toUpperCase(), id: r.osm_id } : null,
   }));
 }
-// Photon first (autocomplete allowed). Nominatim's policy forbids autocomplete, so it is used only for a submitted search.
+const nonEmpty = pr => pr.then(r => { if (!r || !r.length) throw new Error('empty'); return r; });
+// A submitted search races Photon and Nominatim (first non-empty answer wins), 9 s cap, one retry.
+async function searchPlaces(q, limit = 10) {
+  if (!S.online) throw new Error('offline');
+  const o = searchOrigin();
+  const attempt = () => Promise.race([
+    // ask for more than we show, so sorting by distance can surface the closest ones
+    Promise.any([nonEmpty(photon(q, Math.max(limit, 20), o, 7000)), nonEmpty(nominatim(q, Math.max(limit, 30), o, 8000))]),
+    sleep(9000).then(() => { throw new Error('timeout'); }),
+  ]);
+  let res;
+  try { res = await attempt(); }
+  catch (e) {
+    // both answered "nothing found": that's a real empty result, not a failure
+    if (e instanceof AggregateError && e.errors.every(x => x && x.message === 'empty')) return [];
+    await sleep(600);
+    try { res = await attempt(); }
+    catch (e2) {
+      if (e2 instanceof AggregateError && e2.errors.every(x => x && x.message === 'empty')) return [];
+      throw new Error('search_unavailable');
+    }
+  }
+  return byDistance(res, o).slice(0, limit);
+}
+// Autocomplete uses Photon only (Nominatim's policy forbids autocomplete); a submitted search races both.
 async function geocode(q, { submit = false, limit = 7 } = {}) {
   if (!S.online) throw new Error('offline');
-  if (!S.photonDown) {
-    try { return await photon(q, limit); }
-    catch (e) { S.photonDown = true; setTimeout(() => (S.photonDown = false), 60000); }
-  }
-  if (submit) return nominatim(q, limit);
-  return null; // caller shows "press Enter"
+  if (submit) return searchPlaces(q, limit);
+  if (S.photonDown) return null;
+  try { const o = searchOrigin(); return byDistance(await photon(q, limit, o), o); }
+  catch (e) { S.photonDown = true; setTimeout(() => (S.photonDown = false), 30000); return null; }
 }
 async function reverse(lat, lon, zoom = 18) {
   try {
@@ -439,11 +472,11 @@ function showResults(title, list, { note = '', icon = 'location_on', markers = t
   $('#resTitle').textContent = title;
   $('#resNote').hidden = !note; $('#resNote').textContent = note;
   const rl = $('#resList'); rl.innerHTML = list.length ? '' : '<div class="empty">Nothing found here. Try zooming out or another search.</div>';
-  const c = map.getCenter();
+  const o = searchOrigin();
   list.forEach(p => {
     const b = document.createElement('button'); b.className = 'item';
-    const d = p._along != null ? `${fmtDist(p._off)} off route` : fmtDist(hav([c.lng, c.lat], [p.lon, p.lat]));
-    const sub = [p.cat, p.address, d].filter(Boolean).join(' · ');
+    const d = p._along != null ? `${fmtDist(p._off)} off route` : fmtDist(hav([o.lon, o.lat], [p.lon, p.lat]));
+    const sub = [d, p.cat, p.address].filter(Boolean).join(' · ');
     b.innerHTML = itemHTML(`<span class="ms">${icon}</span>`, p.name, sub);
     b.onclick = () => showPlace(p);
     rl.appendChild(b);
@@ -473,8 +506,12 @@ async function submitSearch(q) {
   try {
     const res = await geocode(q, { submit: true, limit: 10 });
     if (res && res.length === 1) return showPlace(res[0]);
-    showResults(`Results for “${q}”`, res || []);
-  } catch (e) { $('#resList').innerHTML = `<div class="note err">Search failed (${esc(e.message)}). Check your connection and try again.</div>`; }
+    showResults(`Results for “${q}”`, res || [], { note: res?.length ? (S.me ? 'Closest to you first' : 'Closest to the map center first') : '' });
+  } catch (e) {
+    $('#resTitle').textContent = `Results for “${q}”`;
+    $('#resList').innerHTML = `<div class="note err search-err"><span>Couldn't search right now.</span><button class="act primary" type="button" id="btnSearchRetry"><span class="ms">refresh</span>Retry</button></div>`;
+    $('#btnSearchRetry').onclick = () => submitSearch(q);
+  }
 }
 
 /* ---------- Overpass (nearby + place details) ---------- */
@@ -1157,6 +1194,20 @@ async function doAction(t, auto = false) {
 
 /* ---------- boot ---------- */
 renderHome(); refreshAvatar();
+/* first-open location prompt; the choice is kept in localStorage.locAsked */
+(function locPrompt() {
+  const card = $('#locCard'); if (!card) return;
+  let asked = null; try { asked = localStorage.getItem('locAsked'); } catch {}
+  const center = () => { if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(p => { onGeo(p); startWatch(); map.jumpTo({ center: [S.me.lon, S.me.lat], zoom: Math.max(map.getZoom(), 14) }); }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }); };
+  const remember = v => { try { localStorage.setItem('locAsked', v); } catch {} };
+  if (asked === 'allow') { if (!H.p) center(); return; }
+  if (asked) return;
+  if (!navigator.geolocation) { remember('unavailable'); return; }
+  card.hidden = false;
+  $('#locAllow').onclick = () => { remember('allow'); card.hidden = true; locateOnce(true); };
+  $('#locLater').onclick = () => { remember('later'); card.hidden = true; };
+})();
 $$('.layer-opt').forEach(b => b.classList.toggle('active', b.dataset.style === S.style));
 if (H.p && H.lat != null) map.once('load', () => showPlace({ name: H.p, lat: H.lat, lon: H.lon, cat: 'Shared place', address: '' }, { fly: false, recent: false }));
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

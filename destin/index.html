@@ -179,6 +179,12 @@
   <p class="small muted">Tiles come free from OpenFreeMap. To respect its policy, each download is at most 3,000 tiles and 50 MB, with at most 4 requests at a time, and only starts when you press Download. Satellite imagery is not saved offline.</p>
   <div class="dlg-actions"><button class="act" id="offCancel">Close</button><button class="act primary" id="offGo"><span class="ms">download</span>Download</button></div>
 </dialog>
+<div id="locCard" class="loc-card" role="dialog" aria-labelledby="locTitle" hidden>
+  <span class="ms fill loc-ico">my_location</span>
+  <div class="loc-tx"><div id="locTitle" class="loc-t">Allow location so Destin can find places near you</div>
+  <div class="loc-st">Search results and nearby places are sorted by distance from you.</div></div>
+  <div class="dlg-actions"><button class="act" id="locLater" type="button">Not now</button><button class="act primary" id="locAllow" type="button"><span class="ms">near_me</span>Allow</button></div>
+</div>
 <div id="toast" class="toast" hidden></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>

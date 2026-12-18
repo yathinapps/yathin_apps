@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<script>if(location.hostname==="yathinapps.github.io"){location.replace("https://yathinlooops.pages.dev"+location.pathname.replace(/^\/yathin_apps/,"")+location.search+location.hash)}</script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Yathin OS · Free operating system with Cue Prism · Yathin Looops</title>
+<meta name="description" content="Download Yathin OS, a free operating system with Yathin AI built in, and Cue Prism, the browser with Yathin AI, Scam Guard and ad blocking. Part of Yathin Looops." />
+<meta name="theme-color" content="#0f172a" />
+<link rel="icon" type="image/svg+xml" href="yathinos_icon.svg" />
+<link rel="canonical" href="https://yathinlooops.pages.dev/os/" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400&display=swap" />
+<link rel="stylesheet" href="../hark.css" />
+<meta property="og:title" content="Yathin OS · Free download" />
+<meta property="og:description" content="A free operating system with Yathin AI built in, plus the Cue Prism browser for Windows, Mac and Linux." />
+<meta property="og:image" content="https://yathinlooops.pages.dev/os/shot-desktop.webp" />
+<meta property="og:url" content="https://yathinlooops.pages.dev/os/" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Yathin OS","description":"A free operating system with Yathin AI built in.","url":"https://yathinlooops.pages.dev/os/","applicationCategory":"OperatingSystem","operatingSystem":"64-bit PC (x86_64)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"}},{"@type":"SoftwareApplication","name":"Cue Prism","description":"A web browser with Yathin AI, Scam Guard and ad blocking.","url":"https://yathinlooops.pages.dev/os/#prism","applicationCategory":"BrowserApplication","operatingSystem":"Windows, macOS, Linux","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"}}]}</script>
+<style>
+  :root {
+    --x-bg: #f5f5f7; --x-surf: #fff; --x-surf2: #f0f0f2; --x-tx: #1d1d1f; --x-mu: #636366;
+    --x-bd: rgb(29 29 31 / 0.08); --x-bd3: rgb(29 29 31 / 0.22);
+    --x-grad: linear-gradient(90deg, #a855f7, #ec4899 30%, #ec4899 65%, #38bdf8);
+    --x-sans: "Geist", var(--sans, system-ui, sans-serif); --x-mono: "Geist Mono", ui-monospace, monospace;
+    --x-soon-bg: #fef3c7; --x-soon-tx: #92400e;
+  }
+  :root[data-theme="dark"] {
+    --x-bg: #0a0a0b; --x-surf: #1c1c1e; --x-surf2: #2c2c2e; --x-tx: #f5f5f7; --x-mu: #a1a1a6;
+    --x-bd: rgb(245 245 247 / 0.1); --x-bd3: rgb(245 245 247 / 0.26);
+    --x-soon-bg: rgb(251 191 36 / 0.16); --x-soon-tx: #fcd34d;
+  }
+  body { background: var(--x-bg); color: var(--x-tx); font-family: var(--x-sans); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  a { color: inherit; }
+
+  /* floating pill nav (same as the other Yathin Looops app pages) */
+  .x-pill { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 30; justify-self: center; display: flex; align-items: center; gap: 2px;
+    max-width: 100%; padding: 5px; border-radius: 999px; background: rgb(29 29 31 / 0.9); border: 1px solid #3a3a3c;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.12);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); overflow-x: auto; scrollbar-width: none; }
+  .x-pill::-webkit-scrollbar { display: none; }
+  .x-nav { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap); padding: 0 16px; border-radius: 999px; border: 0;
+    background: none; color: #d1d1d6; font: 500 14px var(--x-sans); cursor: pointer; white-space: nowrap; text-decoration: none; }
+  .x-nav:hover { color: #fff; background: rgb(255 255 255 / 0.08); }
+  .x-nav.is-on { background-image: var(--x-grad); color: #fff; }
+  .x-theme { flex: none; width: var(--tap); height: var(--tap); margin-left: 6px; border-radius: 50%; border: 0; background: #1d1d1f; color: #d1d1d6; display: grid; place-items: center; cursor: pointer; }
+  .x-theme:hover { color: #fff; background: #000; }
+  .x-theme::before { content: ""; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; background: linear-gradient(to right, currentColor 50%, transparent 50%); }
+
+  /* hero: the rounded frame of the other app pages, filled with a live Yathin AI animation instead of a photo */
+  .x-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 36px; min-height: 600px; padding: 44px;
+    display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px; align-items: center; color: #fff; background: #0f172a; }
+  .x-sky { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+  .x-sky i { position: absolute; border-radius: 50%; opacity: .55; will-change: transform; animation: drift 26s ease-in-out infinite alternate; }
+  .x-sky i:nth-child(1) { width: 70%; height: 90%; left: -20%; top: -30%; background: radial-gradient(closest-side, #db2777, transparent); }
+  .x-sky i:nth-child(2) { width: 60%; height: 80%; right: -15%; top: -20%; background: radial-gradient(closest-side, #4f46e5, transparent); animation-duration: 32s; }
+  .x-sky i:nth-child(3) { width: 80%; height: 80%; left: 20%; bottom: -45%; background: radial-gradient(closest-side, #0891b2, transparent); animation-duration: 38s; }
+  @keyframes drift { to { transform: translate3d(6%, 5%, 0) scale(1.08); } }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  .x-copy { display: grid; gap: 18px; justify-items: start; max-width: 600px; position: relative; z-index: 1; }
+  .x-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px; border-radius: 999px; font: 500 13px var(--x-sans);
+    color: #fff; background: rgb(15 23 42 / 0.45); border: 1px solid rgb(255 255 255 / 0.25); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .x-type { min-height: 1.45em; font: 500 clamp(17px, 2vw, 20px) / 1.4 var(--x-sans); color: #e9d5ff; }
+  .x-type .cur { display: inline-block; width: 2px; height: 1.05em; margin-left: 3px; vertical-align: -0.15em; background: #f0abfc; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .x-title { font: 700 clamp(52px, 8vw, 92px) / 1 var(--x-sans); letter-spacing: -0.04em; margin: 0; }
+  .x-title span { background: var(--x-grad); -webkit-background-clip: text; background-clip: text; color: #ec4899; -webkit-text-fill-color: transparent; }
+  .x-hsub { font: 400 18px / 1.5 var(--x-sans); color: rgb(255 255 255 / 0.86); max-width: 500px; margin: 0; }
+  .x-hsub a { color: #fff; font-weight: 600; }
+  .x-ctas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .x-cta { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 15px; border-radius: 999px; text-decoration: none; font: 500 14px var(--x-sans); white-space: nowrap;
+    border: 1px solid rgb(255 255 255 / 0.35); background: rgb(255 255 255 / 0.1); color: #fff; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); transition: background .2s; }
+  .x-cta:hover { background: rgb(255 255 255 / 0.2); }
+  .x-cta--main { border: 0; background: #fff; color: #1d1d1f; font-weight: 600; box-shadow: 0 10px 30px rgb(236 72 153 / 0.35); }
+  .x-cta--main:hover { background: #fdf4ff; }
+  .x-cta small { font: 400 12px var(--x-mono); opacity: .65; }
+  .x-fine { font: 400 13px / 1.5 var(--x-sans); color: rgb(255 255 255 / 0.66); margin: 0; }
+  .x-fine a { color: rgb(255 255 255 / 0.86); }
+
+  /* the Yathin AI orb */
+  .x-stage { position: relative; display: grid; place-items: center; min-height: 420px; }
+  .orb { position: relative; width: min(320px, 72vw); aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+  .orb:focus-visible { outline: 2px solid #f0abfc; outline-offset: 8px; }
+  .orb__glow { position: absolute; inset: -12%; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.55) 0%, rgb(236 72 153 / 0.55) 22%, rgb(168 85 247 / 0.38) 42%, rgb(56 189 248 / 0.18) 60%, transparent 72%);
+    opacity: 0; transform: scale(.3); animation: glowIn 1.6s .3s cubic-bezier(.2,.8,.2,1) forwards, breathe 5s 2.1s ease-in-out infinite; will-change: transform, opacity; }
+  .orb__core { position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.95), rgb(253 242 248 / 0.9) 45%, rgb(233 213 255 / 0.85) 75%, rgb(199 210 254 / 0.8));
+    box-shadow: 0 0 60px rgb(236 72 153 / 0.45), inset 0 -10px 30px rgb(168 85 247 / 0.25); opacity: 0; transform: scale(.4); animation: coreIn 1s 1s cubic-bezier(.2,1.3,.4,1) forwards; }
+  .orb__ring { position: absolute; inset: 9%; width: 82%; height: 82%; overflow: visible; animation: spin 24s linear infinite; }
+  .orb__ring circle { fill: none; stroke: url(#ringGrad); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; animation: draw 1.6s .6s cubic-bezier(.6,0,.2,1) forwards; opacity: .9; }
+  .orb__ring circle + circle { stroke-width: 1; stroke-dasharray: 3 7; stroke-dashoffset: 0; opacity: 0; animation: fadeIn 1s 1.6s forwards; }
+  .orb__logo { position: relative; width: 34%; height: auto; opacity: 0; transform: scale(.2) rotate(-25deg); filter: drop-shadow(0 10px 20px rgb(124 58 237 / 0.35));
+    animation: logoIn .9s 1.3s cubic-bezier(.2,1.4,.4,1) forwards, bob 6s 2.4s ease-in-out infinite; }
+  .orb__tip { position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 500 13px var(--x-sans); color: #fff; padding: 6px 12px; border-radius: 999px;
+    background: rgb(15 23 42 / 0.55); border: 1px solid rgb(255 255 255 / 0.22); opacity: 0; animation: fadeIn .6s 3.4s forwards; pointer-events: none; }
+  .orb:hover .orb__core { box-shadow: 0 0 90px rgb(236 72 153 / 0.65), inset 0 -10px 30px rgb(168 85 247 / 0.25); }
+  @keyframes glowIn { to { opacity: 1; transform: scale(1); } }
+  @keyframes breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.07); opacity: .82; } }
+  @keyframes coreIn { to { opacity: 1; transform: scale(1); } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fadeIn { to { opacity: 1; } }
+  @keyframes logoIn { to { opacity: 1; transform: scale(1) rotate(0); } }
+  @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .x-hero.paused *, .x-hero.paused *::before { animation-play-state: paused !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .x-hero *, .x-hero *::before { animation: none !important; }
+    .orb__glow, .orb__core, .orb__logo, .orb__tip, .orb__ring circle + circle { opacity: 1; transform: none; }
+    .orb__ring circle { stroke-dashoffset: 0; }
+    .x-type .cur { display: none; }
+  }
+
+  /* sections */
+  .x-sec { padding-block: clamp(44px, 6vw, 76px) 8px; scroll-margin-top: 80px; }
+  .x-sec + .x-sec { border-top: 1px solid var(--x-bd); }
+  .x-eyebrow { font: 500 13px var(--x-sans); color: var(--x-mu); margin: 0 0 8px; letter-spacing: .02em; }
+  .x-h2 { font: 600 clamp(30px, 4vw, 44px) / 1.08 var(--x-sans); letter-spacing: -0.03em; margin: 0 0 12px; }
+  .x-lead { font: 400 17px / 1.55 var(--x-sans); color: var(--x-mu); max-width: 62ch; margin: 0 0 28px; }
+  .x-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+  .x-card { background: var(--x-surf); border: 1px solid var(--x-bd); border-radius: 24px; padding: 22px; display: grid; gap: 8px; align-content: start; }
+  .x-card h3 { margin: 0; font: 600 18px / 1.3 var(--x-sans); }
+  .x-card p { margin: 0; font: 400 15px / 1.5 var(--x-sans); color: var(--x-mu); }
+  .x-card .ico { font-size: 26px; line-height: 1; }
+  .soon { justify-self: start; display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font: 500 12px var(--x-sans); background: var(--x-soon-bg); color: var(--x-soon-tx); }
+  .x-dl { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+  .x-dlcard { background: var(--x-surf); border: 1px solid var(--x-bd); border-radius: 28px; padding: 26px; display: grid; gap: 16px; align-content: start; }
+  .x-dlrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .x-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 999px; text-decoration: none;
+    font: 500 15px var(--x-sans); border: 1px solid var(--x-bd3); background: var(--x-surf); color: var(--x-tx); transition: transform .15s, box-shadow .2s; }
+  .x-btn:hover { box-shadow: 0 6px 18px rgb(0 0 0 / 0.08); }
+  .x-btn small { font: 400 12px var(--x-mono); color: var(--x-mu); }
+  .x-btn.is-pick, .x-btn--main { border-color: transparent; background-image: var(--x-grad); color: #fff; box-shadow: 0 10px 26px rgb(236 72 153 / 0.28); }
+  .x-btn.is-pick small, .x-btn--main small { color: rgb(255 255 255 / 0.85); }
+  .x-meta { font: 400 13px / 1.6 var(--x-sans); color: var(--x-mu); margin: 0; }
+  .x-meta code { font: 400 12px var(--x-mono); word-break: break-all; }
+  .x-meta a { color: var(--x-tx); }
+  .x-note { border-radius: 18px; padding: 14px 16px; font: 400 14px / 1.5 var(--x-sans); background: rgb(168 85 247 / 0.08); border: 1px solid rgb(168 85 247 / 0.28); margin: 0; }
+  .x-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .x-steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; font: 400 15px / 1.5 var(--x-sans); }
+  .x-steps li::before { content: counter(s); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 600 14px var(--x-sans); color: #fff; background-image: var(--x-grad); }
+  .x-steps b { display: block; font-weight: 600; }
+  .x-steps span { color: var(--x-mu); }
+  .x-req { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font: 400 15px var(--x-sans); }
+  .x-req li { display: flex; gap: 10px; } .x-req li::before { content: "✓"; color: #a855f7; font-weight: 700; }
+  .x-shots { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); margin-top: 18px; }
+  .x-shots--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .x-shot { margin: 0; background: var(--x-surf); border: 1px solid var(--x-bd); border-radius: 22px; overflow: hidden; }
+  .x-shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10.4; object-fit: cover; object-position: top; background: var(--x-surf2); }
+  .x-shot figcaption { padding: 12px 16px; font: 400 14px var(--x-sans); color: var(--x-mu); }
+  .x-try { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .x-try a { text-decoration: none; }
+  .x-try .x-card:hover { border-color: rgb(168 85 247 / 0.5); }
+  .x-try .go { font: 500 14px var(--x-sans); color: #a855f7; }
+  .x-prism-head { display: flex; gap: 20px; align-items: center; margin-bottom: 8px; }
+  .x-prism-head img { width: 88px; height: 88px; flex: none; filter: drop-shadow(0 10px 22px rgb(79 70 229 / 0.3)); }
+  .x-plat { display: grid; gap: 10px; }
+  .x-plat h3 { margin: 0; font: 600 14px var(--x-sans); color: var(--x-mu); }
+  .x-mobile-note { display: none; }
+  .is-mobile .x-mobile-note { display: block; }
+  .foot { margin-top: 24px; }
+  .foot a { color: inherit; }
+
+  /* Ask Yathin AI chat */
+  .ai-fab { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; align-items: center; gap: 8px; min-height: 52px;
+    padding: 0 18px 0 8px; border-radius: 999px; border: 0; cursor: pointer; font: 600 15px var(--x-sans); color: #fff; background: #1d1d1f; box-shadow: 0 14px 34px rgb(124 58 237 / 0.35); }
+  .ai-fab img { width: 36px; height: 36px; border-radius: 50%; background: #fff; padding: 5px; }
+  .ai-fab:hover { background: #000; }
+  .ai { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 45; width: min(400px, calc(100vw - 32px)); height: min(580px, calc(100dvh - 32px));
+    display: flex; flex-direction: column; background: var(--x-surf); color: var(--x-tx); border: 1px solid var(--x-bd); border-radius: 26px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.25); overflow: hidden; }
+  .ai[hidden] { display: none; }
+  .ai__head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 14px 18px; border-bottom: 1px solid var(--x-bd); background: linear-gradient(135deg, rgb(251 207 232 / 0.35), rgb(199 210 254 / 0.35) 50%, rgb(165 243 252 / 0.35)); }
+  .ai__head img { width: 28px; height: 28px; }
+  .ai__head b { flex: 1; font: 600 16px var(--x-sans); }
+  .ai__x { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+  .ai__x:hover { background: var(--x-surf2); }
+  .ai__log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+  .msg { max-width: 88%; padding: 10px 14px; border-radius: 18px; font: 400 14.5px / 1.5 var(--x-sans); white-space: pre-wrap; word-wrap: break-word; }
+  .msg.bot { align-self: flex-start; background: var(--x-surf2); border-bottom-left-radius: 6px; }
+  .msg.me { align-self: flex-end; color: #fff; background-image: linear-gradient(135deg, #7c3aed, #ec4899); border-bottom-right-radius: 6px; }
+  .ai__chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 10px; }
+  .ai__chips button { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--x-bd3); background: none; color: inherit; font: 500 13px var(--x-sans); cursor: pointer; }
+  .ai__chips button:hover { background: var(--x-surf2); }
+  .ai__form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--x-bd); }
+  .ai__form input { flex: 1; min-width: 0; min-height: 46px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--x-bd3); background: var(--x-bg); color: inherit; font: 400 15px var(--x-sans); }
+  .ai__form button { width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer; color: #fff; font-size: 18px; background-image: linear-gradient(135deg, #7c3aed, #ec4899); }
+  .ai__fine { padding: 0 16px 10px; font: 400 11px var(--x-sans); color: var(--x-mu); text-align: center; }
+
+  @media (max-width: 860px) {
+    .x-pill { justify-self: stretch; }
+    .x-hero { grid-template-columns: 1fr; min-height: 0; padding: 22px 20px 26px; border-radius: 28px; gap: 6px; }
+    .x-stage { order: -1; min-height: 0; }
+    .orb { width: min(230px, 62vw); }
+    .x-dl, .x-shots--2 { grid-template-columns: 1fr; }
+    .x-hsub { font-size: 16px; }
+    .x-title { font-size: 52px; }
+    .x-cta { flex: 1 1 auto; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="top">
+  <nav class="x-pill" aria-label="Site">
+    <a class="x-nav" href="https://yathinlooops.pages.dev/">← Yathin Looops</a>
+    <a class="x-nav" href="#download">Download</a>
+    <a class="x-nav" href="#try">Try it</a>
+    <a class="x-nav" href="#features">Features</a>
+    <a class="x-nav" href="#prism">Prism</a>
+    <button class="x-nav" type="button" data-ask>Ask AI</button>
+    <button class="x-theme" id="theme-btn" type="button" aria-label="Switch to dark theme"></button>
+  </nav>
+
+  <main class="main">
+    <section class="x-hero" id="hero" aria-label="Yathin OS">
+      <div class="x-sky" aria-hidden="true"><i></i><i></i><i></i></div>
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <div class="x-copy">
+        <span class="x-chip">Free · 64-bit PCs · <span id="osVerChip">Version 0.2</span></span>
+        <p class="x-type" aria-label="Hi, I'm Yathin AI. Meet Yathin OS."><span id="typed" aria-hidden="true"></span><span class="cur" aria-hidden="true"></span></p>
+        <h1 class="x-title"><span>Yathin OS</span></h1>
+        <p class="x-hsub">A free operating system with Yathin AI built in, 20 animated wallpapers and Scam Guard. It comes with <a href="#prism">Cue Prism</a>, our browser, which you can also get for Windows, Mac and Linux.</p>
+        <div class="x-ctas">
+          <a class="x-cta x-cta--main" id="heroDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2-amd64.iso">↓ Download Yathin OS <small id="heroSize">1.46 GB</small></a>
+          <a class="x-cta" href="./try/">Try it in your browser</a>
+          <a class="x-cta" href="./virtualbox/">Run in VirtualBox</a>
+        </div>
+        <p class="x-fine">ISO for 64-bit PCs · <a href="#install">How to install</a> · <a href="#prism">Just want the browser? Get Prism</a></p>
+      </div>
+      <div class="x-stage">
+        <button class="orb" id="orb" type="button" aria-label="Ask Yathin AI about Yathin OS and Prism">
+          <span class="orb__glow" aria-hidden="true"></span>
+          <svg class="orb__ring" viewBox="0 0 100 100" aria-hidden="true">
+            <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset=".45" stop-color="#ec4899"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs>
+            <circle cx="50" cy="50" r="41" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="47"/>
+          </svg>
+          <span class="orb__core" aria-hidden="true"></span>
+          <img class="orb__logo" src="yathinai_icon.webp" alt="" width="256" height="256" />
+          <span class="orb__tip" aria-hidden="true">Tap to ask Yathin AI</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="x-sec" id="download">
+      <p class="x-eyebrow">Download</p>
+      <h2 class="x-h2">Get Yathin OS.</h2>
+      <p class="x-lead">One ISO file. Put it on a USB stick, start your PC from it, and try Yathin OS without changing anything. Install it when you're ready.</p>
+      <div class="x-dl">
+        <div class="x-dlcard">
+          <div class="x-dlrow">
+            <a class="x-btn x-btn--main" id="osDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2-amd64.iso"><span>↓ Yathin OS <span id="osVer">0.2</span> ISO</span> <small id="osSize">1.46 GB</small></a>
+            <a class="x-btn" id="osSha" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2-amd64.iso.sha256">SHA-256 checksum</a>
+          </div>
+          <p class="x-meta"><span id="osFile">yathinos-0.2-amd64.iso</span> · 64-bit (amd64) · <a href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">All releases</a></p>
+          <p class="x-note"><b>Early release.</b> Yathin OS is new and hasn't been tested on many real computers yet. Try it from the USB stick first (or <a href="./virtualbox/">in VirtualBox</a>) before you install it over anything you need.</p>
+          <p class="x-note x-mac-note" hidden>On a Mac? Yathin OS runs on 64-bit Intel or AMD PCs. Newer Macs with Apple chips can't start it, but you can run <a href="#prism">Cue Prism</a> on your Mac today.</p>
+          <h3 class="x-eyebrow" id="install" style="margin:6px 0 0;scroll-margin-top:90px">How to install</h3>
+          <ol class="x-steps">
+            <li><div><b>Download the ISO</b><span>The file above, about 1.5 GB.</span></div></li>
+            <li><div><b>Flash it to a USB stick</b><span>Use <a href="https://etcher.balena.io/" target="_blank" rel="noopener">balenaEtcher</a> (Windows, Mac, Linux) or <a href="https://rufus.ie/" target="_blank" rel="noopener">Rufus</a> (Windows). Pick the ISO, pick a USB stick of 4 GB or more, and press Flash. This erases the stick.</span></div></li>
+            <li><div><b>Boot from the USB</b><span>Plug it into the PC, restart, and open the boot menu (often F12, F11, F9 or Esc while it starts). Choose the USB stick.</span></div></li>
+            <li><div><b>Try or install</b><span>Choose "Try Yathin OS" to use it from the stick, or "Install" to put it on the computer's disk.</span></div></li>
+          </ol>
+        </div>
+        <div class="x-dlcard">
+          <h3 class="x-eyebrow" style="margin:0">Minimum requirements</h3>
+          <ul class="x-req">
+            <li>64-bit PC (Intel or AMD)</li>
+            <li>4 GB RAM</li>
+            <li>20 GB of disk space</li>
+            <li>A USB stick (4 GB or more) to install from</li>
+          </ul>
+          <figure class="x-shot"><img src="shot-boot.webp" alt="The Yathin OS start-up screen with the Y logo" loading="lazy" width="640" height="480" style="aspect-ratio:4/3" /><figcaption>The Yathin OS start-up screen.</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="x-sec" id="try">
+      <p class="x-eyebrow">Try before you install</p>
+      <h2 class="x-h2">Look around first.</h2>
+      <p class="x-lead">Not ready to flash a USB stick? Try Yathin OS on the computer you already have.</p>
+      <div class="x-try">
+        <a href="./try/"><div class="x-card"><span class="ico" aria-hidden="true">🖥️</span><h3>Try it in your browser</h3><p>A simulated Yathin OS desktop that opens right in this tab. Nothing to download.</p><span class="go">Open the demo →</span></div></a>
+        <a href="./virtualbox/"><div class="x-card"><span class="ico" aria-hidden="true">📦</span><h3>Run in VirtualBox</h3><p>Run the real Yathin OS in a window on Windows, Mac or Linux. Step-by-step guide plus a ready-made .ova file.</p><span class="go">Open the guide →</span></div></a>
+      </div>
+    </section>
+
+    <section class="x-sec" id="features">
+      <p class="x-eyebrow">What's inside</p>
+      <h2 class="x-h2">Everything you need, built in.</h2>
+      <p class="x-lead">Yathin OS comes ready to use, with Yathin AI, the Prism browser and free Yathin Looops apps already on it.</p>
+      <div class="x-grid">
+        <div class="x-card"><span class="ico" aria-hidden="true">🌈</span><h3>Prism is the default browser</h3><p>Cue Prism with Yathin AI, Scam Guard and ad blocking opens every link.</p></div>
+        <div class="x-card"><span class="ico" aria-hidden="true">🗺️</span><h3>Destin Time maps</h3><p>Search, directions and turn-by-turn navigation, with Yathin AI to plan stops.</p></div>
+        <div class="x-card"><span class="ico" aria-hidden="true">🎨</span><h3>20 animated wallpapers</h3><p>Each design has a light and a dark version, and they pause on battery.</p></div>
+        <div class="x-card"><span class="ico" aria-hidden="true">🛡️</span><h3>Yathin Shield + Scam Guard</h3><p>Firewall, security updates and safe browsing in one place. Scam Guard checks what you copy and warns about remote-access apps.</p></div>
+        <div class="x-card"><span class="soon" data-soon="os">Coming in the next update</span><span class="ico" aria-hidden="true">📶</span><h3>Wi-Fi setup</h3><p>Join a Wi-Fi network right from the welcome tour.</p></div>
+        <div class="x-card"><span class="soon" data-soon="os">Coming in the next update</span><span class="ico" aria-hidden="true">📄</span><h3>Microsoft web apps</h3><p>Word, Excel, PowerPoint, Outlook, Clipchamp and Teams, one click from the dock.</p></div>
+        <div class="x-card"><span class="soon" data-soon="os">Coming in the next update</span><span class="ico" aria-hidden="true">🪟</span><h3>Runs Windows .exe apps</h3><p>Open many Windows programs with a double-click.</p></div>
+        <div class="x-card"><span class="soon" data-soon="os">Coming in the next update</span><span class="ico" aria-hidden="true">💻</span><h3>Coding tools + Yathin Dev</h3><p>Code editors and languages ready to go, with Yathin Dev to help you build.</p></div>
+        <div class="x-card"><span class="soon" data-soon="os">Coming in the next update</span><span class="ico" aria-hidden="true">🧸</span><h3>Kids Mode with Yathin Blocks</h3><p>A safe space for kids, with block coding in Yathin Blocks.</p></div>
+      </div>
+      <div class="x-shots x-shots--2">
+        <figure class="x-shot"><img src="shot-desktop.webp" alt="The Yathin OS desktop with the welcome tour and the dock" loading="lazy" width="1280" height="800" /><figcaption>The desktop and the welcome tour.</figcaption></figure>
+        <figure class="x-shot"><img src="shot-wallpapers.webp" alt="Personalize settings showing animated wallpapers" loading="lazy" width="1040" height="780" /><figcaption>Pick from 20 animated wallpapers.</figcaption></figure>
+        <figure class="x-shot"><img src="shot-shield.webp" alt="Yathin Shield settings with firewall and Scam Guard switches" loading="lazy" width="1040" height="780" /><figcaption>Yathin Shield and Scam Guard.</figcaption></figure>
+        <figure class="x-shot"><img src="shot-destin.webp" alt="Destin Time showing driving directions on a map" loading="lazy" width="1200" height="737" /><figcaption>Destin Time maps.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="x-sec" id="prism">
+      <div class="x-prism-head">
+        <img src="prism_icon.png" alt="Cue Prism icon" width="256" height="256" />
+        <div><p class="x-eyebrow" style="margin:0 0 4px">The browser</p><h2 class="x-h2" style="margin:0">Cue Prism</h2></div>
+      </div>
+      <p class="x-lead">The browser built into Yathin OS, also free for your Windows, Mac or Linux computer. Yathin AI sits in the sidebar and Scam Guard watches out for fake sites.</p>
+      <div class="x-dl">
+        <div class="x-dlcard" id="prismDl">
+          <p class="x-meta">Cue Prism <b id="prVer">1.0.0</b> · free · <span id="prPick">pick your computer below</span></p>
+          <div class="x-plat"><h3>Windows</h3><div class="x-dlrow">
+            <a class="x-btn" data-os="win" data-kind="setup" href="https://github.com/yathinapps/yathin_apps/releases/download/cue-prism-v1.0.0/CuePrism-Setup-1.0.0.exe">Windows installer <small>84 MB</small></a>
+            <a class="x-btn" data-kind="portable" href="https://github.com/yathinapps/yathin_apps/releases/download/cue-prism-v1.0.0/CuePrism-Portable-1.0.0.exe">Portable .exe <small>84 MB</small></a>
+          </div></div>
+          <div class="x-plat"><h3>Mac</h3><div class="x-dlrow">
+            <a class="x-btn" data-os="mac" data-kind="dmg" href="https://github.com/yathinapps/yathin_apps/releases/download/cue-prism-v1.0.0/CuePrism-1.0.0.dmg">Mac (.dmg) <small>179 MB</small></a>
+          </div></div>
+          <div class="x-plat"><h3>Linux</h3><div class="x-dlrow">
+            <a class="x-btn" data-os="linux" data-kind="appimage" href="https://github.com/yathinapps/yathin_apps/releases/download/cue-prism-v1.0.0/CuePrism-1.0.0.AppImage">AppImage <small>110 MB</small></a>
+            <a class="x-btn" data-kind="deb" href="https://github.com/yathinapps/yathin_apps/releases/download/cue-prism-v1.0.0/cue-prism_1.0.0_amd64.deb">.deb (Ubuntu, Debian) <small>77 MB</small></a>
+          </div></div>
+          <p class="x-note x-mobile-note">Prism is for computers. Open this page on your Windows, Mac or Linux computer to download it.</p>
+        </div>
+        <div class="x-dlcard">
+          <h3 class="x-eyebrow" style="margin:0">What Prism does</h3>
+          <ul class="x-req">
+            <li>Yathin AI sidebar: ask about any page or screenshot</li>
+            <li>Scam Guard stops fake and phishing sites</li>
+            <li>Blocks ads and malware</li>
+            <li>Google search from the address bar</li>
+            <li>Yathin Looops app launcher, one click to every free app</li>
+            <li>Auto-updates <span class="soon" data-soon="prism" style="margin-left:6px">Coming in the next update</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="x-shots">
+        <figure class="x-shot"><img src="shot-prism-ai.webp" alt="Cue Prism with the Yathin AI sidebar open" loading="lazy" width="1366" height="860" /><figcaption>Yathin AI in the sidebar.</figcaption></figure>
+        <figure class="x-shot"><img src="shot-prism-scam.webp" alt="Cue Prism warning that a site may be trying to trick you" loading="lazy" width="1366" height="860" /><figcaption>Scam Guard stops a fake login page.</figcaption></figure>
+        <figure class="x-shot"><img src="shot-prism-apps.webp" alt="Cue Prism's Yathin Looops app launcher" loading="lazy" width="1366" height="860" /><figcaption>The Yathin Looops app launcher.</figcaption></figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Yathin OS · Part of <a href="https://yathinlooops.pages.dev/">Yathin Looops</a> · Created by Yathin Pedamallu</p>
+  </footer>
+</div>
+
+<button class="ai-fab" id="aiFab" type="button" data-ask aria-label="Ask Yathin AI"><img src="yathinai_icon.webp" alt="" />Ask Yathin AI</button>
+<section class="ai" id="ai" hidden aria-label="Ask Yathin AI">
+  <div class="ai__head"><img src="yathinai_icon.webp" alt="" /><b>Ask Yathin AI</b><button class="ai__x" id="aiClose" type="button" aria-label="Close">✕</button></div>
+  <div class="ai__log" id="aiLog" aria-live="polite"><div class="msg bot">Hi, I'm Yathin AI. Ask me anything about Yathin OS or the Prism browser: installing, features or fixing a problem.</div></div>
+  <div class="ai__chips" id="aiChips">
+    <button type="button">How do I install Yathin OS?</button>
+    <button type="button">Will it run on my PC?</button>
+    <button type="button">What does Prism do?</button>
+  </div>
+  <form class="ai__form" id="aiForm"><input id="aiIn" placeholder="Ask about Yathin OS or Prism…" autocomplete="off" aria-label="Your question" /><button aria-label="Send">➤</button></form>
+  <p class="ai__fine">Yathin AI can make mistakes. Check important steps.</p>
+</section>
+
+<script src="../hark.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var LIVE = { os: "0.2", prism: "1.0.0" };
+
+  /* ---------- hero: typed line ---------- */
+  var LINE = "Hi, I'm Yathin AI. Meet Yathin OS.", typed = $("#typed");
+  if (reduce) typed.textContent = LINE;
+  else { var ti = 0; setTimeout(function step() { typed.textContent = LINE.slice(0, ++ti); if (ti < LINE.length) setTimeout(step, LINE[ti - 1] === "." ? 260 : 42); }, 1900); }
+
+  /* ---------- hero: particles flowing into the orb (canvas, 30 fps cap, paused when off-screen) ---------- */
+  var hero = $("#hero"), cv = $("#fx"), cx = cv.getContext("2d"), orb = $("#orb");
+  var W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 1.5), P = [], t0 = performance.now(), last = 0, running = true, raf = 0;
+  var COLS = ["236,72,153", "168,85,247", "56,189,248", "240,171,252", "255,255,255"];
+  function centre() { var h = hero.getBoundingClientRect(), o = orb.getBoundingClientRect(); return { x: o.left - h.left + o.width / 2, y: o.top - h.top + o.height / 2, r: o.width / 2 }; }
+  var C = { x: 0, y: 0, r: 100 };
+  function size() {
+    var r = hero.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0); C = centre();
+  }
+  function seed() {
+    var n = W < 600 ? 38 : 64; P = [];
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, d = Math.max(W, H) * (0.55 + Math.random() * 0.5);
+      P.push({ a: a, d: d, orbit: C.r * (0.62 + Math.random() * 0.75), sp: (0.12 + Math.random() * 0.22) * (Math.random() < .5 ? -1 : 1),
+        delay: Math.random() * 1.4, s: 0.8 + Math.random() * 1.9, c: COLS[i % COLS.length], tw: Math.random() * 6 });
+    }
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    if (now - last < 33) return; last = now;
+    var t = (now - t0) / 1000; cx.clearRect(0, 0, W, H); cx.globalCompositeOperation = "lighter";
+    for (var i = 0; i < P.length; i++) {
+      var p = P[i], k = Math.min(1, Math.max(0, (t - p.delay) / 1.6)), e = 1 - Math.pow(1 - k, 3);
+      p.a += p.sp * 0.033 * (0.4 + (1 - e) * 2.2);
+      var wob = Math.sin(t * 0.8 + p.tw) * C.r * 0.06, dist = p.d + (p.orbit + wob - p.d) * e;
+      var x = C.x + Math.cos(p.a) * dist, y = C.y + Math.sin(p.a) * dist * 0.92;
+      var alpha = (0.25 + 0.55 * e) * (0.6 + 0.4 * Math.sin(t * 2 + p.tw));
+      if (k < 1) { // light streak while it flows in
+        var tx = C.x + Math.cos(p.a - p.sp * 0.5) * (dist + 26), ty = C.y + Math.sin(p.a - p.sp * 0.5) * (dist + 26) * 0.92;
+        cx.strokeStyle = "rgba(" + p.c + "," + (alpha * 0.5) + ")"; cx.lineWidth = p.s; cx.beginPath(); cx.moveTo(tx, ty); cx.lineTo(x, y); cx.stroke();
+      }
+      cx.fillStyle = "rgba(" + p.c + "," + alpha + ")"; cx.beginPath(); cx.arc(x, y, p.s, 0, 6.283); cx.fill();
+    }
+    cx.globalCompositeOperation = "source-over";
+  }
+  function start() { if (!running && !reduce) { running = true; hero.classList.remove("paused"); last = 0; raf = requestAnimationFrame(frame); } }
+  function stop() { running = false; cancelAnimationFrame(raf); hero.classList.add("paused"); }
+  size(); seed();
+  if (reduce) { t0 = -1e7; frame(performance.now() + 1e5); cancelAnimationFrame(raf); running = false; }
+  else raf = requestAnimationFrame(frame);
+  var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { size(); seed(); t0 = performance.now() - 3000; if (reduce) { frame(performance.now()); cancelAnimationFrame(raf); } }, 150); }, { passive: true });
+  if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { es[0].isIntersecting && !document.hidden ? start() : stop(); }).observe(hero);
+  document.addEventListener("visibilitychange", function () { document.hidden ? stop() : start(); });
+
+  /* ---------- visitor's computer ---------- */
+  function platform() {
+    var p = ((navigator.userAgentData && navigator.userAgentData.platform) || "") + " " + navigator.userAgent;
+    if (/android|iphone|ipad|ipod|mobile/i.test(p) || (navigator.userAgentData && navigator.userAgentData.mobile)) return "mobile";
+    if (/win/i.test(p)) return "win"; if (/mac/i.test(p)) return "mac"; if (/linux|cros|x11/i.test(p)) return "linux"; return "";
+  }
+  var PLAT = platform();
+  if (PLAT === "mobile") document.documentElement.classList.add("is-mobile");
+  if (PLAT === "mac") $(".x-mac-note").hidden = false;
+  var pick = $("#prismDl [data-os='" + PLAT + "']");
+  if (pick) { pick.classList.add("is-pick"); $("#prPick").textContent = "we picked the one for your " + ({ win: "Windows PC", mac: "Mac", linux: "Linux computer" })[PLAT]; }
+
+  /* ---------- live release lookup ---------- */
+  function mb(b) { return b >= 1e9 ? (b / 1073741824).toFixed(2) + " GB" : Math.round(b / 1048576) + " MB"; }
+  function ver(s) { var m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(s || ""); return m ? [+m[1], +m[2], +(m[3] || 0)] : null; }
+  function gte(a, b) { for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; }
+  function vstr(v) { return v[2] ? v.join(".") : v[0] + "." + v[1]; }
+  function newest(list, test) { return list.filter(test).sort(function (a, b) { return new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at); })[0]; }
+  function apply(list) {
+    list = (list || []).filter(function (r) { return !r.draft; });
+    var os = newest(list, function (r) { return /^yathinos-v/.test(r.tag_name) && r.assets.some(function (a) { return /-amd64\.iso$/.test(a.name); }); });
+    if (os) {
+      var iso = os.assets.filter(function (a) { return /-amd64\.iso$/.test(a.name); })[0], sha = os.assets.filter(function (a) { return a.name === iso.name + ".sha256"; })[0];
+      var v = ver(iso.name) || ver(os.name) || ver(os.tag_name);
+      $("#osDl").href = $("#heroDl").href = iso.browser_download_url; $("#osSize").textContent = $("#heroSize").textContent = mb(iso.size); $("#osFile").textContent = iso.name;
+      if (sha) $("#osSha").href = sha.browser_download_url; else $("#osSha").hidden = true;
+      if (v) { $("#osVer").textContent = vstr(v); $("#osVerChip").textContent = "Version " + vstr(v); if (gte(v, [0, 2, 1])) $$("[data-soon='os']").forEach(function (e) { e.remove(); }); }
+    }
+    var pr = newest(list, function (r) { return /^cue-prism-v/.test(r.tag_name); });
+    if (pr) {
+      var pv = ver(pr.tag_name);
+      if (pv) { $("#prVer").textContent = pv.join("."); if (gte(pv, [1, 0, 1])) $$("[data-soon='prism']").forEach(function (e) { e.remove(); }); }
+      var rules = { setup: /setup.*\.exe$/i, portable: /portable.*\.exe$/i, dmg: /\.dmg$/i, appimage: /\.appimage$/i, deb: /\.deb$/i };
+      $$("#prismDl [data-kind]").forEach(function (b) {
+        var a = pr.assets.filter(function (x) { return rules[b.dataset.kind].test(x.name) && !/blockmap/i.test(x.name); })[0];
+        if (a) { b.href = a.browser_download_url; b.querySelector("small").textContent = mb(a.size); }
+      });
+    }
+    window.__yosReleases = { os: os && os.tag_name, prism: pr && pr.tag_name };
+    LIVE.os = $("#osVer").textContent; LIVE.prism = $("#prVer").textContent;
+  }
+  var KEY = "yos-releases-v1";
+  try { var c = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (c && Date.now() - c.t < 30 * 60 * 1000) { apply(c.d); c = 1; } else c = 0; } catch (e) { c = 0; }
+  if (!c) fetch("https://api.github.com/repos/yathinapps/yathin_apps/releases?per_page=50", { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      var slim = d.map(function (r) { return { tag_name: r.tag_name, name: r.name, draft: r.draft, published_at: r.published_at, created_at: r.created_at,
+        assets: (r.assets || []).map(function (a) { return { name: a.name, size: a.size, browser_download_url: a.browser_download_url }; }) }; });
+      try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d: slim })); } catch (e) {}
+      apply(slim);
+    }).catch(function () { /* rate-limited or offline: the hardcoded links in the page stay */ });
+
+  /* ---------- Ask Yathin AI ---------- */
+  var AI_URL = "https://yathin-ai.yathinlooops.workers.dev";
+  var SYS = "You are Yathin AI on the Yathin OS download page (part of Yathin Looops, created by Yathin Pedamallu). Answer questions about Yathin OS and the Cue Prism browser: install help, features and troubleshooting. Be friendly, clear and brief: 2-6 short sentences or a short numbered list. Plain text, no markdown headings. Only use these facts; if you don't know, say so and suggest the Ask button again or the GitHub releases page.\n" +
+    "FACTS:\n- Yathin OS: free operating system for 64-bit PCs (Intel/AMD, amd64). Current version 0.2, an early release that hasn't been tested on many real computers yet. Download: one ISO file, about 1.46 GB (yathinos-0.2-amd64.iso) with a .sha256 checksum, from the Download section of this page (https://yathinlooops.pages.dev/os/).\n" +
+    "- Minimum requirements: 64-bit PC, 4 GB RAM, 20 GB disk, a USB stick of 4 GB or more. Apple-silicon Macs cannot run it.\n" +
+    "- Install: 1) download the ISO; 2) flash it to a USB stick with balenaEtcher (Windows/Mac/Linux) or Rufus (Windows), which erases the stick; 3) plug it in, restart and open the boot menu (often F12, F11, F9 or Esc) and choose the USB; 4) choose Try Yathin OS to run from the stick, or Install to put it on the disk. Suggest trying from USB first.\n" +
+    "- Try without installing: 'Try it in your browser' (https://yathinlooops.pages.dev/os/try/, a simulated desktop) or 'Run in VirtualBox' (https://yathinlooops.pages.dev/os/virtualbox/, a guide plus a .ova file).\n" +
+    "- Troubleshooting: if the PC won't boot from USB, re-flash, try another USB port, turn off Secure Boot or enable USB boot in BIOS/UEFI settings; verify the download with the SHA-256 checksum; check the PC is 64-bit with 4 GB RAM.\n" +
+    "- Yathin OS features now: Prism is the default browser, Destin Time maps, 20 animated wallpapers (light and dark versions), Yathin Shield (firewall, security updates, safe browsing) + Scam Guard (checks copied links/numbers, warns about remote-access apps), Yathin AI built in.\n" +
+    "- Coming in the next update (Yathin OS 0.2.1), not in 0.2 yet: Wi-Fi setup in the tour, Microsoft web apps (Word, Excel, PowerPoint, Outlook, Clipchamp, Teams), running Windows .exe apps, coding tools + Yathin Dev, Kids Mode with Yathin Blocks.\n" +
+    "- Cue Prism: free web browser, version 1.0.0, built into Yathin OS and also for Windows (installer Setup .exe or Portable .exe), Mac (.dmg) and Linux (.AppImage or .deb), in the Prism section of this page (#prism). Features: Yathin AI sidebar, Scam Guard blocks fake/phishing sites, ad and malware blocking, Google search, Yathin Looops app launcher. Auto-updates are coming in Prism 1.0.1. On Mac, if it says the app can't be opened, right-click it and choose Open. On Linux, make the AppImage executable (chmod +x) before running.";
+  var FAQ = [
+    [/install|usb|flash|etcher|rufus|boot|iso|set ?up/i, "To install Yathin OS:\n1. Download the ISO (about 1.5 GB) from the Download section.\n2. Flash it to a USB stick (4 GB+) with balenaEtcher or Rufus. This erases the stick.\n3. Plug it into your PC, restart, and pick the USB in the boot menu (often F12, F11, F9 or Esc).\n4. Choose \"Try Yathin OS\" to test it, or \"Install\" to put it on the disk.\nIt's an early release, so try it from the USB first."],
+    [/virtualbox|vm|virtual machine|ova|try|demo|browser.*first|without install/i, "You can try Yathin OS without installing: open \"Try it in your browser\" (./try/) for a simulated desktop, or \"Run in VirtualBox\" (./virtualbox/) for a guide and a ready-made .ova file."],
+    [/require|ram|memory|disk|space|spec|run on|my pc|my computer|64|32.?bit|old/i, "Yathin OS needs a 64-bit PC (Intel or AMD), 4 GB RAM and 20 GB of disk space, plus a 4 GB USB stick to install from. Macs with Apple chips can't start it, but they can run Cue Prism."],
+    [/mac|apple|dmg/i, "On a Mac, get Cue Prism (.dmg) from the Prism section. If macOS says it can't be opened, right-click the app and choose Open. Yathin OS itself needs a 64-bit Intel or AMD PC."],
+    [/prism|browser|ad ?block|scam|phish/i, "Cue Prism is our free browser. It has Yathin AI in the sidebar, Scam Guard to stop fake sites, ad and malware blocking, Google search and a launcher for every Yathin Looops app. Get it for Windows, Mac or Linux in the Prism section."],
+    [/wont|won't|doesn'?t|not work|error|stuck|black|fail|problem|secure boot|bios|uefi/i, "If it won't start: re-flash the USB, try another USB port, open your BIOS/UEFI settings to allow USB boot (and turn off Secure Boot if needed), and check the download against the SHA-256 checksum. Your PC must be 64-bit with at least 4 GB RAM."],
+    [/wi-?fi|microsoft|word|excel|powerpoint|outlook|teams|clipchamp|\.exe|windows app|cod(e|ing)|dev|kids|blocks/i, "Wi-Fi setup, Microsoft web apps (Word, Excel, PowerPoint, Outlook, Clipchamp, Teams), running Windows .exe apps, coding tools with Yathin Dev, and Kids Mode with Yathin Blocks are coming in the next update, Yathin OS 0.2.1."],
+    [/feature|what.*(do|is)|wallpaper|map|destin|shield/i, "Yathin OS 0.2 includes Yathin AI, the Prism browser, Destin Time maps, 20 animated wallpapers, and Yathin Shield with Scam Guard. Wi-Fi setup, Microsoft apps, .exe apps, coding tools and Kids Mode come in 0.2.1."],
+    [/free|cost|price|pay/i, "Yathin OS and Cue Prism are both free."],
+    [/sha|checksum|verify/i, "Download the SHA-256 checksum next to the ISO and compare it with your file (Windows: certutil -hashfile file.iso SHA256; Mac/Linux: shasum -a 256 file.iso)."]
+  ];
+  function live() {
+    var o = ver(LIVE.os) || [0, 2, 0], p = ver(LIVE.prism) || [1, 0, 0];
+    return "\nLIVE RELEASES (these override the facts above): Yathin OS " + LIVE.os + (gte(o, [0, 2, 1]) ? ", which already includes Wi-Fi setup, Microsoft web apps, .exe apps, coding tools and Kids Mode" : "") +
+      "; Cue Prism " + LIVE.prism + (gte(p, [1, 0, 1]) ? ", which already has auto-updates" : "") + ".";
+  }
+  function faq(q) { for (var i = 0; i < FAQ.length; i++) if (FAQ[i][0].test(q)) return FAQ[i][1]; return "I can help with installing Yathin OS, system requirements, trying it in VirtualBox or your browser, and the Cue Prism browser. Try asking \"How do I install Yathin OS?\""; }
+  var ai = $("#ai"), log = $("#aiLog"), inp = $("#aiIn"), fab = $("#aiFab"), hist = [], busy = false;
+  function open() { ai.hidden = false; fab.hidden = true; setTimeout(function () { inp.focus(); }, 40); }
+  function close() { ai.hidden = true; fab.hidden = false; }
+  $$("[data-ask]").forEach(function (b) { b.addEventListener("click", open); });
+  orb.addEventListener("click", open);
+  $("#aiClose").addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ai.hidden) close(); });
+  function bubble(who, text) { var d = document.createElement("div"); d.className = "msg " + who; d.textContent = text; log.appendChild(d); log.scrollTop = 1e9; return d; }
+  function clean(s) { return s.replace(/\[\[[^\]]*\]\]/g, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/\n{3,}/g, "\n\n").trim(); }
+  function ask(q) {
+    if (busy || !q) return; busy = true; open(); $("#aiChips").hidden = true; bubble("me", q); hist.push({ role: "user", content: q }); hist = hist.slice(-8);
+    var b = bubble("bot", "…"), full = "", ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { ctl && ctl.abort(); }, 25000);
+    function done(text, fromFaq) { clearTimeout(to); text = clean(text); if (!text) { text = faq(q); fromFaq = true; } b.textContent = text; b.dataset.src = fromFaq ? "faq" : "ai"; hist.push({ role: "assistant", content: text }); busy = false; log.scrollTop = 1e9; }
+    fetch(AI_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: ctl && ctl.signal,
+      body: JSON.stringify({ mode: "chat", messages: [{ role: "system", content: SYS + live() }].concat(hist) }) })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        if (/json/.test(r.headers.get("content-type") || "")) return r.json().then(function (j) { var c = j.choices && j.choices[0]; done((c && (c.message && c.message.content || c.text)) || j.response || j.text || ""); });
+        if (!r.body || !r.body.getReader) return r.text().then(function (t) { parse(t); done(full); });
+        var rd = r.body.getReader(), dec = new TextDecoder(), buf = "";
+        function parse(chunk) { buf += chunk; var k; while ((k = buf.indexOf("\n")) >= 0) { var line = buf.slice(0, k).trim(); buf = buf.slice(k + 1); if (line.indexOf("data:") !== 0) continue; var d = line.slice(5).trim(); if (!d || d === "[DONE]") continue; try { var j = JSON.parse(d), c = j.choices && j.choices[0]; full += (c && ((c.delta && c.delta.content) || (c.message && c.message.content))) || j.response || ""; b.textContent = clean(full) || "…"; log.scrollTop = 1e9; } catch (e) {} } }
+        return (function pump() { return rd.read().then(function (x) { if (x.done) { parse("\n"); done(full); return; } parse(dec.decode(x.value, { stream: true })); return pump(); }); })();
+      })
+      .catch(function () { done(faq(q), true); });
+  }
+  $("#aiForm").addEventListener("submit", function (e) { e.preventDefault(); var v = inp.value.trim(); inp.value = ""; ask(v); });
+  $$("#aiChips button").forEach(function (c) { c.addEventListener("click", function () { ask(c.textContent); }); });
+  window.__yosAsk = ask;
+})();
+</script>
+<script>(function(){try{var s=document.getElementById("prism");if(s&&"IntersectionObserver"in window){var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){io.disconnect();fetch("https://abacus.jasoncameron.dev/hit/praveenp-prism/visits",{mode:"cors"}).catch(function(){});}});io.observe(s);}}catch(e){}})();</script>
+<script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-yathinos/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("yos_seen")){localStorage.setItem("yos_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
+</body>
+</html>

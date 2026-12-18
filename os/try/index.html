@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Try Yathin OS in your browser · Yathin Looops</title>
+<meta name="description" content="Try Yathin OS in your browser: boot it, open Prism, Destin Time, Settings, Yathin Shield, Terminal and Files in a simulated desktop. Then download the real Android-style Linux for laptops.">
+<link rel="canonical" href="https://yathinlooops.pages.dev/os/try/">
+<meta property="og:title" content="Try Yathin OS in your browser">
+<meta property="og:description" content="A simulated Yathin OS desktop you can click around in. Part of Yathin Looops · Created by Yathin Pedamallu.">
+<meta property="og:url" content="https://yathinlooops.pages.dev/os/try/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#14121e">
+<link rel="icon" type="image/svg+xml" href="assets/yathin-os.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="banner" role="banner">
+  <img src="assets/yathin-os.svg" alt="" width="20" height="20">
+  <span class="b-text"><b>This is a demo in your browser</b><span class="b-long"> — the real Yathin OS runs on your laptop</span></span>
+  <span class="b-links">
+    <a class="b-cta" href="../">Download Yathin OS</a>
+    <a class="b-link" href="../virtualbox/">Run in VirtualBox</a>
+  </span>
+</header>
+
+<main id="screen" aria-label="Yathin OS demo">
+  <!-- Boot -->
+  <section id="boot" class="layer">
+    <div class="boot-center">
+      <img class="boot-logo" src="assets/yathin-os.svg" alt="">
+      <div class="boot-name">Yathin OS</div>
+      <div class="boot-dots"><i></i><i></i><i></i></div>
+    </div>
+    <div class="boot-msg" id="bootMsg">Starting Yathin OS…</div>
+    <button class="boot-skip" id="bootSkip">Skip</button>
+  </section>
+
+  <!-- Lock / login -->
+  <section id="lock" class="layer hidden">
+    <canvas id="lockWall"></canvas>
+    <div class="lock-shade"></div>
+    <div class="lock-clock"><div id="lockTime">--:--</div><div id="lockDate"></div></div>
+    <button class="lock-user" id="loginBtn" aria-label="Log in as Guest">
+      <span class="avatar">G</span>
+      <span class="lock-name">Guest</span>
+      <span class="lock-hint">Click to enter</span>
+    </button>
+    <div class="mobile-note" id="mobileNote">Best on a computer — it still works here, just a little cozy. <button id="mnClose" aria-label="Dismiss">✕</button></div>
+    <footer class="lock-foot">Part of Yathin Looops · Created by Yathin Pedamallu</footer>
+  </section>
+
+  <!-- Desktop -->
+  <section id="desktop" class="layer hidden">
+    <canvas id="wall"></canvas>
+    <div id="topbar">
+      <button class="tb-btn" id="actBtn">Activities</button>
+      <span class="tb-app" id="tbApp"></span>
+      <button class="tb-clock" id="tbClock">--</button>
+      <span class="tb-kids hidden" id="tbKids">Kids Mode</span>
+      <button class="tb-status" id="tbStatus" aria-label="Quick settings">
+        <svg id="wifiIcon" viewBox="0 0 24 24"><path d="M12 20l3.5-4.4a5.6 5.6 0 0 0-7 0zM4.2 10.3l1.8 2.3a9.6 9.6 0 0 1 12 0l1.8-2.3a12.6 12.6 0 0 0-15.6 0zM1 6.3l1.9 2.3a14.6 14.6 0 0 1 18.2 0L23 6.3a17.6 17.6 0 0 0-22 0z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M11 3h2v10h-2zm6.4 2.6l-1.4 1.4A7 7 0 1 1 8 7L6.6 5.6a9 9 0 1 0 10.8 0z"/></svg>
+      </button>
+    </div>
+    <div id="windows"></div>
+    <nav id="dock" aria-label="Dock"></nav>
+    <div id="grid" class="hidden" aria-label="All apps">
+      <input id="gridSearch" type="search" placeholder="Type to search" autocomplete="off">
+      <div id="gridApps"></div>
+    </div>
+    <div id="qs" class="hidden" role="dialog" aria-label="Quick settings"></div>
+    <div id="toasts"></div>
+  </section>
+</main>
+<noscript><p style="padding:20px">This demo needs JavaScript. <a href="../">Download Yathin OS</a>.</p></noscript>
+<script src="wallpaper.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

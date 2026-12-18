@@ -1,7 +1,7 @@
 {
   "name": "cue-prism",
   "productName": "Cue Prism",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Prism by Cue \u00b7 Cue Prism \u00b7 by Yathin Looops \u00b7 Created by Yathin Pedamallu. A fast, private web browser with Yathin AI and Scam Guard built in.",
   "main": "src/main.js",
   "homepage": "https://yathinlooops.pages.dev/",

@@ -29,8 +29,59 @@ def run(*cmd):
     print("+", " ".join(cmd), flush=True)
     subprocess.run(cmd, check=True)
 
+def write_empty_stream_vmdk(path, size_bytes):
+    """An empty streamOptimized VMDK that VirtualBox's OVA reader accepts.
+
+    `qemu-img create -o subformat=streamOptimized` leaves no markers after its
+    pre-allocated tables, so VirtualBox's sequential import hits EOF (VERR_EOF).
+    This writes the layout VirtualBox/VMware use: header with the grain directory
+    "at end", descriptor, a GD marker with an all-zero grain directory (no grain
+    tables = every sector reads as zero), a footer marker + footer, and the
+    end-of-stream marker.
+    """
+    import struct, random
+    S = 512
+    sectors = size_bytes // S
+    grain = 128                      # 64 KiB grains
+    gtes = 512
+    gd_entries = -(-sectors // (grain * gtes))
+    gd_sectors = -(-gd_entries * 4 // S)
+    overhead = 128                   # descriptor area padded to one grain
+    name = os.path.basename(path)
+    cyl = min(sectors // (16 * 63), 65535)
+    desc = (f"# Disk DescriptorFile\nversion=1\nCID={random.getrandbits(32):08x}\nparentCID=ffffffff\n"
+            f"createType=\"streamOptimized\"\n\n# Extent description\nRW {sectors} SPARSE \"{name}\"\n\n"
+            f"# The Disk Data Base\n#DDB\n\nddb.virtualHWVersion = \"4\"\nddb.adapterType = \"ide\"\n"
+            f"ddb.geometry.cylinders = \"{cyl}\"\nddb.geometry.heads = \"16\"\nddb.geometry.sectors = \"63\"\n").encode()
+    desc_sectors = 20
+    assert len(desc) <= desc_sectors * S
+    def header(gd_offset):
+        h = struct.pack("<IIIQQQQIQQQBccccH", 0x564D444B, 3, 0x30001, sectors, grain, 1, desc_sectors,
+                        gtes, 0, gd_offset, overhead, 0, b"\n", b" ", b"\r", b"\n", 1)
+        return h.ljust(S, b"\0")
+    def marker(val, mtype):
+        return struct.pack("<QII", val, 0, mtype).ljust(S, b"\0")
+    gd_at = overhead + 1             # GD data follows its marker
+    with open(path, "wb") as f:
+        f.write(header(0xFFFFFFFFFFFFFFFF))
+        f.write(desc.ljust(desc_sectors * S, b"\0"))
+        f.write(b"\0" * ((overhead - 1 - desc_sectors) * S))
+        f.write(marker(gd_sectors, 2))                 # MARKER_GD
+        f.write(b"\0" * (gd_sectors * S))
+        f.write(marker(1, 3))                          # MARKER_FOOTER
+        f.write(header(gd_at))
+        f.write(b"\0" * S)                            # MARKER_EOS
+
 run("qemu-img", "convert", "-p", "-f", "raw", "-O", "vmdk", "-o", "subformat=streamOptimized", a.iso, P(d1))
-run("qemu-img", "create", "-f", "vmdk", "-o", "subformat=streamOptimized", P(d2), f"{a.extra_gb}G")
+# qemu-img ends the stream after the last data grain without an end-of-stream
+# marker. VirtualBox reads OVA disks sequentially and fails with VERR_EOF when
+# it runs past the last grain (e.g. zero padding at the end of the ISO), so add
+# the 512-byte EOS marker. qemu ignores bytes past its tables, so it still reads.
+with open(P(d1), "rb+") as f:
+    f.seek(-512, 2)
+    if f.read(512) != b"\0" * 512:
+        f.write(b"\0" * 512)
+write_empty_stream_vmdk(P(d2), a.extra_gb * 1024 ** 3)
 
 def vsize(p):
     return json.loads(subprocess.check_output(["qemu-img", "info", "--output=json", p]))["virtual-size"]

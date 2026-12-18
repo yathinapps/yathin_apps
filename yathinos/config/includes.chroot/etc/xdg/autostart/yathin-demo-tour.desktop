@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin OS demo tour
+Comment=Only runs in the CI boot test (yathinos.demo=1)
+Exec=/usr/lib/yathinos/demo-tour
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5

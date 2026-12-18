@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'">
+<title>Yathin Blocks</title>
+<link rel="stylesheet" href="app.css">
+<!-- Google Blockly 10.4.3 (Apache-2.0), bundled locally: no network needed -->
+<script src="blockly/blockly_compressed.js"></script>
+<script src="blockly/blocks_compressed.js"></script>
+<script src="blockly/javascript_compressed.js"></script>
+<script src="blockly/python_compressed.js"></script>
+<script src="blockly/msg/en.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="logo">▦</span> Yathin Blocks</div>
+  <button id="run" class="btn run" title="Run (F5)">▶ Run</button>
+  <button id="stop" class="btn stop" title="Stop">■ Stop</button>
+  <span class="gap"></span>
+  <button id="new" class="btn">New</button>
+  <button id="open" class="btn">Open</button>
+  <button id="save" class="btn">Save</button>
+  <label class="toggle"><input type="checkbox" id="showpy"> Show Python</label>
+</header>
+<main>
+  <div id="blockly"></div>
+  <aside id="side">
+    <div class="stagewrap"><canvas id="stage" width="480" height="360"></canvas></div>
+    <div id="info">x: 0 · y: 0 · direction: 90</div>
+    <div id="status" class="status">Drag blocks from the left, then press ▶ Run.</div>
+    <pre id="python" hidden></pre>
+  </aside>
+</main>
+<div id="dialog" class="dialog" hidden>
+  <div class="card">
+    <h2 id="dlg-title">Save</h2>
+    <div id="dlg-body"></div>
+    <div class="row end">
+      <button id="dlg-cancel" class="btn">Cancel</button>
+      <button id="dlg-ok" class="btn run">OK</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script src="app.js"></script>
+</body>
+</html>

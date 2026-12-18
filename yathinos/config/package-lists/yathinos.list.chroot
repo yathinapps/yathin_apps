@@ -55,6 +55,19 @@ python3-venv
 python3-pip
 libnotify-bin
 pciutils
+# ---- coding tools (Terminal, Code = Geany, Yathin Dev); python3, pip and venv are above ----
+nodejs
+npm
+gcc
+g++
+make
+git
+build-essential
+geany
+# ---- kids: Yathin Blocks (offline Blockly in WebKitGTK 6) + a drawing app ----
+gir1.2-webkit-6.0
+drawing
+# ---- Windows apps: wine, wine64, wine32 (i386), winbind are installed by the chroot hook ----
 # ---- Yathin Shield ----
 ufw
 unattended-upgrades

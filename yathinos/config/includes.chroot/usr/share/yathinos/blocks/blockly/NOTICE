@@ -1,0 +1,4 @@
+Google Blockly 10.4.3 (https://github.com/google/blockly), Apache License 2.0 (see LICENSE).
+Copied unmodified from the npm package blockly@10.4.3: blockly_compressed.js, blocks_compressed.js,
+javascript_compressed.js, python_compressed.js, msg/en.js and media/. Bundled so Yathin Blocks works offline.
+Copyright Google LLC.

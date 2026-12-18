@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Blocks
+GenericName=Block coding for kids
+Comment=Snap blocks together to make a sprite move, turn, talk and change color. Works offline
+Exec=yathin-blocks
+Icon=yathin-blocks
+Categories=Education;ComputerScience;
+Keywords=blocks;blockly;scratch;kids;coding;learn;programming;
+StartupWMClass=yathin-blocks
+StartupNotify=true

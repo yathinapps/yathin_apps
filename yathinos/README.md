@@ -15,7 +15,7 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Face Cursor** | Move the pointer with your head using the webcam. It works **fully offline**. |
 | **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About. |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
-| **Apps** | Chromium (the default browser), Files, Terminal, Text Editor, Calculator, and Camera (Cheese). No LibreOffice, to keep the download small. |
+| **Apps** | Prism or Chromium (the browser), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
 
 ## New in 0.2.1
 - **Wi-Fi & Internet**: a Wi-Fi page in Yathin Settings, a Wi-Fi icon in the top bar (and a "Wi-Fi networks"
@@ -27,7 +27,21 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 - **Office & Microsoft** app folder: Word, Excel, PowerPoint, Outlook, OneDrive, Clipchamp, Microsoft 365, Teams,
   To Do and OneNote open on the web in the browser (sign in with a Microsoft account). Word, Outlook and
   Clipchamp are on the dock.
-- The ISO bundles the newest **Prism** release (1.0.1 now) instead of a fixed version.
+- The ISO bundles the newest **Prism** release instead of a fixed version.
+- **Windows apps**: Wine (64-bit and 32-bit) is built in. Double-click an `.exe` or `.msi` in Files, or open
+  **Run Windows app** and pick one. The first time, the Windows setup (`~/.wine`) is made quietly in the
+  background, with no Mono/Gecko popups.
+- **Coding**: **Terminal (Command Prompt)**, **Code** (Geany), and Python 3 with pip and venv, Node.js with npm,
+  gcc/g++/make (build-essential) and git preinstalled.
+- **Yathin Dev**: shows which languages are installed and installs the rest in one click (Java, Go, Rust,
+  Ruby, PHP, Lua, C#, R, SQLite; Perl and Bash are built in). **Open hello world** writes a starter file to
+  `~/Code` and opens it in Code. Templates: **Make a Discord bot** (Python venv + discord.py, fetched when
+  needed) and **Make a web app** (Node.js, no downloads).
+- **Yathin Blocks** (for kids): block coding that works offline (Google Blockly is bundled). A sprite on a stage
+  can move, turn, say things, change color and draw, with repeat and if/else. Run and Stop, Save and Open
+  (`~/Code/Blocks`), and **Show Python**. Plus a **Scratch (online)** launcher.
+- **Kids Mode** (Yathin Settings): a simple menu and dock with big icons and only Blocks, Scratch, Drawing and
+  Destin Time. Turning it off puts everything back.
 
 ## New in 0.2
 - **Feature tour** on first login (swipe or Next/Back), ending with **Your account**: name, picture,

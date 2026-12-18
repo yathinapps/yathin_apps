@@ -51,6 +51,41 @@ fm.process(np.zeros((240, 320, 3), np.uint8))
 print("Face Cursor stack OK: opencv", cv2.__version__)
 PY
 
+# ---- Windows apps: Wine 64-bit + 32-bit (i386 multiarch) ----
+dpkg --add-architecture i386
+apt-get update -q
+WINE_PKGS="wine wine64 wine32:i386 libwine libwine:i386 winbind libgl1-mesa-dri:i386"
+if apt-cache show fonts-wine >/dev/null 2>&1; then WINE_PKGS="$WINE_PKGS fonts-wine"; fi
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $WINE_PKGS
+systemctl disable winbind.service 2>/dev/null || true    # wine only needs ntlm_auth, not the daemon at boot
+echo "Wine: $(wine --version)"
+
+# ---- coding tools: GNOME Terminal is "Terminal (Command Prompt)", Geany is "Code" ----
+# the grid shows our launchers (yathin-terminal.desktop, yathin-code.desktop); the originals keep matching
+# running windows, so they get the same names and stay out of the grid
+f=/usr/share/applications/org.gnome.Terminal.desktop
+if [ -f "$f" ]; then
+  sed -i -e '0,/^Name=.*/s//Name=Terminal (Command Prompt)/' -e '/^Name\[/d' \
+    -e '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$f"
+fi
+f=/usr/share/applications/geany.desktop
+if [ -f "$f" ]; then
+  sed -i -e '0,/^Name=.*/s//Name=Code/' -e '/^Name\[/d' \
+    -e '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$f"
+fi
+mkdir -p /etc/skel/Code
+for t in python3 pip3 node npm gcc g++ make git geany; do command -v $t >/dev/null || { echo "ERROR: $t missing"; exit 1; }; done
+echo "Coding tools: $(python3 --version), node $(node --version), $(gcc --version | head -1), $(git --version)"
+
+# ---- Yathin Blocks needs WebKitGTK 6 ----
+python3 -c 'import gi; gi.require_version("WebKit", "6.0"); from gi.repository import WebKit' \
+  && echo "WebKitGTK 6: OK" || echo "WARN: WebKitGTK 6 missing, Yathin Blocks opens in the browser"
+
+# ---- QEMU demo (CI screenshots only): with yathinos.demo=1 on the kernel command line ----
+mkdir -p /etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/yathin-demo-serial.service /etc/systemd/system/multi-user.target.wants/
+chmod 755 /usr/lib/yathinos/demo-tour /usr/lib/yathinos/dev-install
+
 # ---- Plymouth boot splash ----
 plymouth-set-default-theme yathinos || true
 
@@ -159,8 +194,7 @@ if [ -n "$CP_DEB" ] && apt-get install -y -q "$CP_DEB"; then
     printf 'DESKTOP=%s\nBIN=%s\nNAME=Prism\n' "$CP_ID" "$CP_BIN" > /etc/yathinos/browser.conf
     sed -i 's/^Name=Cue Prism$/Name=Prism/' "$CP_DESKTOP" || true      # short name in the dock and app grid
     for f in /etc/xdg/mimeapps.list /etc/xdg/gnome-mimeapps.list; do
-      printf '[Default Applications]\nx-scheme-handler/http=%s\nx-scheme-handler/https=%s\ntext/html=%s\napplication/xhtml+xml=%s\n' \
-        "$CP_ID" "$CP_ID" "$CP_ID" "$CP_ID" > "$f"
+      sed -i "s/=chromium\.desktop\$/=$CP_ID/" "$f"     # browser lines only (Wine's .exe/.msi lines stay)
     done
     sed -i "s/'chromium.desktop'/'$CP_ID'/" /etc/dconf/db/local.d/00-yathinos
     [ -n "$CP_BIN" ] && update-alternatives --install /usr/bin/x-www-browser x-www-browser "$CP_BIN" 210 || true
@@ -171,8 +205,9 @@ else
 fi
 rm -rf /usr/share/yathinos/debs-extra
 
-# ---- dconf defaults, icons, schemas ----
+# ---- dconf defaults, icons, schemas, .desktop MIME cache (.exe/.msi -> Run Windows app) ----
 dconf update
+update-desktop-database -q /usr/share/applications || true
 gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
 glib-compile-schemas /usr/share/glib-2.0/schemas || true
 chmod 755 /usr/bin/yathin-* /usr/lib/yathinos/get-chrome-root

@@ -8,6 +8,9 @@ LIB="$HERE/config/includes.chroot/usr/lib/yathinos"
 PY="${PYTHON:-/usr/bin/python3}"
 export HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" GDK_BACKEND=x11 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 NO_AT_BRIDGE=1
 export GTK_A11Y=none YATHINOS_NO_NETWORK=1      # never post feedback from tests
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1   # WebKit inside the CI container (tests only)
+export YATHINOS_BLOCKS_DIR="$HERE/config/includes.chroot/usr/share/yathinos/blocks"
+export YATHINOS_APP_DIRS="$HERE/config/includes.chroot/usr/share/applications"   # Kids Mode app list
 # small copies of the bundled wallpapers (static PNGs, as the build makes them)
 export YATHINOS_WALLPAPER_DIR="$HOME/walls"
 "$PY" "$HERE/art/gen_art.py" "$YATHINOS_WALLPAPER_DIR" --walls-only >/dev/null 2>&1 || echo "WARN: gen_art failed"
@@ -39,6 +42,10 @@ snap 02b_settings_face 6 "$PY" "$LIB/yathin_settings.py" --page face
 snap 02c_settings_about 6 "$PY" "$LIB/yathin_settings.py" --page about
 snap 02d_settings_ai 6 "$PY" "$LIB/yathin_settings.py" --page ai
 snap 10_yathin_ai 6 "$PY" "$LIB/yathin_ai.py"
+snap 12_yathin_dev 7 "$PY" "$LIB/yathin_dev.py"
+snap 13_yathin_blocks 12 "$PY" "$LIB/yathin_blocks.py" --demo
+snap 13b_yathin_blocks_python 9 "$PY" "$LIB/yathin_blocks.py" --python
+snap 14_settings_kids 6 "$PY" "$LIB/yathin_settings.py" --page kids
 snap 05w_tour_internet 6 "$PY" "$LIB/yathin_welcome.py" --tour 0
 snap 05a_tour_ai 6 "$PY" "$LIB/yathin_welcome.py" --tour 1
 snap 05b_tour_shield 6 "$PY" "$LIB/yathin_welcome.py" --tour 2

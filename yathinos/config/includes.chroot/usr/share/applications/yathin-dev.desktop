@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Dev
+GenericName=Programming languages
+Comment=Install programming languages in one click and start with a hello world, a Discord bot or a web app
+Exec=yathin-dev
+Icon=yathin-dev
+Categories=Development;IDE;
+Keywords=code;coding;programming;java;go;rust;ruby;php;lua;csharp;python;node;discord;developer;
+StartupWMClass=yathin-dev
+StartupNotify=true

@@ -1,0 +1,10 @@
+[Unit]
+Description=Yathin OS CI demo: let the live user write markers to the serial port
+ConditionKernelCommandLine=yathinos.demo=1
+
+[Service]
+Type=oneshot
+ExecStart=/bin/chmod 666 /dev/ttyS0
+
+[Install]
+WantedBy=multi-user.target

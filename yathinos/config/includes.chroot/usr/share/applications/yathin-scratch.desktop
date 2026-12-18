@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Scratch (online)
+GenericName=Scratch editor
+Comment=Make games and stories with Scratch from MIT. Opens the online editor in the browser
+Exec=yathin-webapp https://scratch.mit.edu/projects/editor/
+Icon=yathin-scratch
+Categories=Education;ComputerScience;
+Keywords=scratch;mit;kids;coding;blocks;games;
+StartupNotify=true

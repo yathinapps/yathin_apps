@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Yathin Settings: Wi-Fi & Internet, Personalize, Yathin Shield, Magic Cursor, Face Cursor, Yathin AI,
-Feedback & Help and About Yathin OS.
+Kids Mode, Feedback & Help and About Yathin OS.
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page wifi|personalize|shield|magic|face|ai|feedback|about|account]
+  yathin-settings [--page wifi|personalize|shield|magic|face|ai|kids|feedback|about|account]
   yathin-settings --magic on|off|toggle      (Quick Settings toggle)
   yathin-settings --apply                    (login: push saved shortcuts + style into GNOME)
 """
@@ -54,6 +54,7 @@ PAGES = [  # name, title, icon
     ("magic", "Magic Cursor", "yathin-magic-cursor-symbolic"),
     ("face", "Face Cursor", "yathin-face-cursor-symbolic"),
     ("ai", "Yathin AI", "yathin-ai-symbolic"),
+    ("kids", "Kids Mode", "yathin-kids-symbolic"),
     ("feedback", "Feedback & Help", "mail-send-symbolic"),
     ("about", "About", "help-about-symbolic"),
 ]
@@ -229,7 +230,8 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         builders = {"wifi": self.wifi_page, "personalize": self.personalize_page, "shield": self.shield_page,
                     "magic": self.magic_page,
-                    "face": self.face_page, "ai": self.ai_page, "feedback": self.feedback_page,
+                    "face": self.face_page, "ai": self.ai_page, "kids": self.kids_page,
+                    "feedback": self.feedback_page,
                     "about": self.about_page}
         self.rows = {}
         for name, title, icon in PAGES:
@@ -937,6 +939,46 @@ class SettingsWindow(Adw.ApplicationWindow):
                        else "Thanks! Feedback #%s sent." % rid, 5)
             return False
         threading.Thread(target=work, daemon=True).start()
+
+    # ---------------------------------------------------------------- Kids Mode
+    def kids_page(self):
+        import kids_mode
+        page = Adw.PreferencesPage()
+        g = Adw.PreferencesGroup()
+        on = kids_mode.is_on()
+        self.kids_hero = self.hero("yathin-blocks", "Kids Mode",
+                                   "A simple app menu with big icons and only the kids' apps. "
+                                   "Turn it off any time to get everything back, just as it was.")
+        g.add(self.kids_hero)
+        page.add(g)
+        sg = Adw.PreferencesGroup()
+        row, self.kids_switch = switch_row("Kids Mode", "Show only the kids' apps in the app menu and the dock",
+                                           on, self.on_kids)
+        sg.add(row)
+        page.add(sg)
+        ag = Adw.PreferencesGroup(title="Apps in Kids Mode",
+                                  description="Yathin Settings stays in the menu so a grown-up can turn Kids Mode off.")
+        names = {"yathin-blocks.desktop": ("yathin-blocks", "Yathin Blocks", "Block coding, works offline"),
+                 "yathin-scratch.desktop": ("yathin-scratch", "Scratch (online)", "Make games and stories"),
+                 "yathin-destin.desktop": ("yathin-destin", "Destin Time", "Maps and places")}
+        for app_id in kids_mode.kids_apps():
+            icon, title, sub = names.get(app_id, (app_id[:-8], "Drawing", "Draw and paint"))
+            r = arow(title, sub)
+            r.add_prefix(Gtk.Image(icon_name=icon, pixel_size=40))
+            ag.add(r)
+        page.add(ag)
+        return page
+
+    def on_kids(self, on):
+        import kids_mode
+        if on == kids_mode.is_on():
+            return
+        try:
+            kids_mode.set_mode(on)
+            self.toast("Kids Mode is on: the app menu shows only the kids' apps" if on else
+                       "Kids Mode is off: all your apps are back")
+        except Exception as e:  # noqa: BLE001
+            self.toast("Couldn't change Kids Mode: %s" % e)
 
     # ---------------------------------------------------------------- About
     def about_page(self):

@@ -1,0 +1,32 @@
+#!/bin/sh
+# CI only: with "yathinos.demo=1" on the kernel command line (the QEMU boot test), open the new apps one by
+# one and tell the host when each is on screen ("YDEMO <name>" on the first serial port) so it can take a
+# screenshot. Does nothing on a normal boot.
+grep -qw 'yathinos.demo=1' /proc/cmdline || exit 0
+S=/dev/ttyS0
+mark() { echo "YDEMO $1" > "$S" 2>/dev/null || true; }
+show() {  # name, seconds to settle, command...
+  n="$1"; w="$2"; shift 2
+  "$@" >/dev/null 2>&1 &
+  p=$!
+  sleep "$w"; mark "$n"; sleep 8
+  kill "$p" 2>/dev/null
+  sleep 2
+}
+sleep 30
+mark start
+pkill -f yathin_welcome.py 2>/dev/null
+sleep 3
+show wifi 15 yathin-settings --page wifi
+gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+  --method org.gnome.Shell.ShowApplications >/dev/null 2>&1
+sleep 8; mark office; sleep 10              # the host presses Esc after its screenshot
+show dev 15 yathin-dev
+show blocks 20 yathin-blocks --demo
+show kids 12 yathin-settings --page kids
+mark "wineversion $(wine --version 2>&1 | head -1)"
+yathin-wine --setup >/dev/null 2>&1 &
+p=$!; sleep 20; mark winesetup              # Wine prefix being made: no window, no Mono/Gecko popup
+wait "$p"; mark "wineprefix $( [ -d "$HOME/.wine/drive_c" ] && echo ready || echo missing )"
+mark "tools $(python3 --version 2>&1) node-$(node --version 2>&1) $(gcc --version 2>&1 | head -1 | cut -c1-30) $(git --version 2>&1)"
+mark done

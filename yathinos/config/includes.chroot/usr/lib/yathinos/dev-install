@@ -1,0 +1,17 @@
+#!/bin/sh
+# Yathin Dev root helper (run through pkexec): installs programming languages with apt.
+#   dev-install PACKAGE...
+# Only the packages Yathin Dev offers are allowed.
+set -e
+ALLOWED="default-jdk golang rustc cargo ruby php-cli lua5.4 mono-devel r-base sqlite3"
+[ $# -gt 0 ] || { echo "usage: dev-install PACKAGE..."; exit 2; }
+for p in "$@"; do
+  case " $ALLOWED " in *" $p "*) ;; *) echo "not allowed: $p"; exit 2;; esac
+done
+export DEBIAN_FRONTEND=noninteractive
+# the live system and fresh installs may have no package lists yet; refresh if needed
+if ! apt-get install -y -q --no-install-recommends "$@"; then
+  apt-get update -q
+  apt-get install -y -q --no-install-recommends "$@"
+fi
+echo "installed: $*"

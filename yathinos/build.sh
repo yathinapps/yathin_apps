@@ -91,9 +91,9 @@ try:
 except Exception:
     pass' || true)
 if [ -n "$CP_URL" ] && curl -fsSL --retry 3 "$CP_URL" -o "$I/usr/share/yathinos/debs-extra/$(basename "$CP_URL")"; then
-  echo "Cue Prism: bundled $(basename "$CP_URL")"
+  echo "Cue Prism: bundled $(basename "$CP_URL")" | tee "$OUT/prism.txt"
 else
-  echo "Cue Prism: no cue-prism-v* release with an amd64 .deb found, keeping Chromium as the browser"
+  echo "Cue Prism: no cue-prism-v* release with an amd64 .deb found, keeping Chromium as the browser" | tee "$OUT/prism.txt"
 fi
 
 # Yathin Shield: free malware/phishing hosts blocklist (StevenBlack, MIT), used offline; off by default
@@ -110,6 +110,23 @@ fi
 lb build 2>&1 | tee "$OUT/build.log"
 ISO=$(ls -1 *.iso 2>/dev/null | head -1 || true)
 if [ -z "$ISO" ]; then echo "ERROR: no ISO produced"; tail -60 "$OUT/build.log"; exit 1; fi
+
+# the coding tools and Wine must run inside the finished system
+C="$WORK/lb/chroot"
+mount -t proc proc "$C/proc" 2>/dev/null || true
+set +e
+chroot "$C" /bin/sh -c 'set -e
+  echo "python3: $(python3 --version)"
+  echo "node:    $(node --version)"
+  echo "gcc:     $(gcc --version | head -1)"
+  echo "git:     $(git --version)"
+  echo "wine:    $(wine --version)"
+  python3 -c "import gi; gi.require_version(\"WebKit\", \"6.0\")" && echo "webkit:  WebKitGTK 6 OK"' 2>&1 | tee "$OUT/toolchain.txt"
+RC=${PIPESTATUS[0]}
+set -e
+umount "$C/proc" 2>/dev/null || true
+if [ "$RC" != 0 ]; then echo "ERROR: toolchain check failed in the chroot"; exit 1; fi
+grep -h "^Cue Prism" "$OUT/build.log" >> "$OUT/prism.txt" 2>/dev/null || true
 mv "$ISO" "$OUT/yathinos-${VERSION}-amd64.iso"
 cd "$OUT" && sha256sum "yathinos-${VERSION}-amd64.iso" > "yathinos-${VERSION}-amd64.iso.sha256"
 du -h "$OUT/yathinos-${VERSION}-amd64.iso"

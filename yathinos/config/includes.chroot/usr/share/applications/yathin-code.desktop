@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Code
+GenericName=Code editor (Geany)
+Comment=Write and run code in Python, JavaScript, C, Java and more
+Exec=geany %F
+Icon=yathin-code
+Categories=Development;IDE;
+Keywords=code;editor;ide;geany;programming;python;javascript;
+MimeType=text/plain;text/x-python;text/x-csrc;text/x-c++src;text/x-java;text/javascript;text/x-go;text/rust;text/x-ruby;application/x-php;text/x-lua;text/x-csharp;text/x-r;application/x-shellscript;text/x-perl;text/html;text/css;application/json;
+StartupWMClass=Geany
+StartupNotify=true

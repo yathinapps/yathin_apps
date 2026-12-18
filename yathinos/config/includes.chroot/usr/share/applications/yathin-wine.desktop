@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Run Windows app
+GenericName=Windows app runner (Wine)
+Comment=Run Windows programs (.exe and .msi) with Wine
+Exec=yathin-wine %f
+Icon=yathin-wine
+Categories=System;Emulator;
+Keywords=windows;exe;msi;wine;program;install;
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;application/vnd.microsoft.portable-executable;application/x-msdos-program;application/x-bat;application/x-wine-extension-msp;
+StartupNotify=false

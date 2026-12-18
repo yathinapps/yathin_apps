@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal (Command Prompt)
+GenericName=Command Prompt
+Comment=Type commands, run code and install things. Like Command Prompt on Windows
+Exec=gnome-terminal
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+Keywords=terminal;command;prompt;cmd;shell;bash;console;powershell;
+StartupWMClass=Gnome-terminal
+StartupNotify=true

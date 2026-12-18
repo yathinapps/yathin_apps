@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PowerPoint
+GenericName=PowerPoint (web)
+Comment=Slides with Microsoft PowerPoint on the web. Opens in the browser; sign in with a Microsoft account
+Exec=yathin-webapp https://www.office.com/launch/powerpoint
+Icon=yathin-ms-powerpoint
+Categories=Office;X-Yathin-Microsoft;
+Keywords=powerpoint;pptx;slides;presentation;office;microsoft;
+StartupNotify=true

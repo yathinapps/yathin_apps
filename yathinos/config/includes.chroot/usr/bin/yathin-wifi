@@ -1,0 +1,3 @@
+#!/bin/sh
+# Wi-Fi & Internet: the taskbar Wi-Fi popup (same page as Yathin Settings > Wi-Fi & Internet)
+exec /usr/bin/python3 /usr/lib/yathinos/yathin_wifi.py "$@"

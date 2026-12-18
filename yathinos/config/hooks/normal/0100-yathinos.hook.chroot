@@ -5,10 +5,10 @@ echo "== Yathin OS hook =="
 
 # ---- identity: os-release / issue / lsb ----
 cat > /usr/lib/os-release <<'OSR'
-PRETTY_NAME="Yathin OS 0.2"
+PRETTY_NAME="Yathin OS 0.2.1"
 NAME="Yathin OS"
-VERSION_ID="0.2"
-VERSION="0.2 (bookworm)"
+VERSION_ID="0.2.1"
+VERSION="0.2.1 (bookworm)"
 VERSION_CODENAME=bookworm
 ID=yathinos
 ID_LIKE=debian
@@ -18,13 +18,13 @@ BUG_REPORT_URL="https://github.com/yathinapps/yathin_apps/issues"
 LOGO=yathin-os
 OSR
 ln -sf ../usr/lib/os-release /etc/os-release
-echo 'Yathin OS 0.2 \n \l' > /etc/issue
-echo 'Yathin OS 0.2' > /etc/issue.net
+echo 'Yathin OS 0.2.1 \n \l' > /etc/issue
+echo 'Yathin OS 0.2.1' > /etc/issue.net
 cat > /etc/lsb-release <<'LSB'
 DISTRIB_ID=YathinOS
-DISTRIB_RELEASE=0.2
+DISTRIB_RELEASE=0.2.1
 DISTRIB_CODENAME=bookworm
-DISTRIB_DESCRIPTION="Yathin OS 0.2"
+DISTRIB_DESCRIPTION="Yathin OS 0.2.1"
 LSB
 
 # ---- adw-gtk3 theme (rounded libadwaita look for GTK3 apps), not packaged in bookworm ----
@@ -119,10 +119,10 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i -e 's/^componentName:.*/componentName:   yathinos/' \
          -e 's/productName: .*/productName:         Yathin OS/' \
          -e 's/shortProductName: .*/shortProductName:    Yathin OS/' \
-         -e 's/  version: .*/  version:             0.2/' \
-         -e 's/shortVersion: .*/shortVersion:        0.2/' \
-         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2/' \
-         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2/' \
+         -e 's/  version: .*/  version:             0.2.1/' \
+         -e 's/shortVersion: .*/shortVersion:        0.2.1/' \
+         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.1/' \
+         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.1/' \
          -e 's/bootloaderEntryName: .*/bootloaderEntryName: Yathin OS/' \
          -e 's#productUrl: .*#productUrl:          https://yathinlooops.pages.dev/#' \
          -e 's#supportUrl: .*#supportUrl:          https://yathinlooops.pages.dev/#' \

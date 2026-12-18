@@ -1,0 +1,18 @@
+#!/bin/sh
+# Opens a web app (Office & Microsoft launchers) in the built-in browser.
+#   yathin-webapp URL
+# Cue Prism (Electron) has no --app=URL window mode yet; it opens URLs given on its command line
+# as a tab, and it is the default browser when bundled, so xdg-open lands there. If a later Prism
+# adds app windows, set APPMODE=1 in /etc/yathinos/browser.conf and this uses BIN --app=URL.
+URL=""
+for a in "$@"; do case "$a" in -*) ;; *) URL="$a" ;; esac; done
+[ -n "$URL" ] || { echo "usage: yathin-webapp URL" >&2; exit 2; }
+CONF=/etc/yathinos/browser.conf
+if [ -r "$CONF" ]; then
+  BIN=$(sed -n 's/^BIN=//p' "$CONF" | head -1)
+  APPMODE=$(sed -n 's/^APPMODE=//p' "$CONF" | head -1)
+  if [ "$APPMODE" = 1 ] && [ -n "$BIN" ] && [ -x "$BIN" ]; then
+    exec "$BIN" --app="$URL"
+  fi
+fi
+exec xdg-open "$URL"

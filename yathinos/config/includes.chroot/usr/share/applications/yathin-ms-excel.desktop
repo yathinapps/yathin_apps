@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Excel
+GenericName=Excel (web)
+Comment=Spreadsheets with Microsoft Excel on the web. Opens in the browser; sign in with a Microsoft account
+Exec=yathin-webapp https://www.office.com/launch/excel
+Icon=yathin-ms-excel
+Categories=Office;X-Yathin-Microsoft;
+Keywords=excel;xlsx;spreadsheet;office;microsoft;
+StartupNotify=true

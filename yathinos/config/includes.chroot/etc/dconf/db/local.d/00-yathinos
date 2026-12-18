@@ -32,10 +32,19 @@ tap-to-click=true
 natural-scroll=true
 
 [org/gnome/shell]
-favorite-apps=['yathin-ai.desktop', 'chromium.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Cheese.desktop', 'yathin-destin.desktop', 'yathin-game-center.desktop', 'yathin-settings.desktop', 'yathin-shield.desktop', 'install-debian.desktop']
+favorite-apps=['yathin-ai.desktop', 'chromium.desktop', 'yathin-ms-word.desktop', 'yathin-ms-outlook.desktop', 'yathin-ms-clipchamp.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Cheese.desktop', 'yathin-destin.desktop', 'yathin-game-center.desktop', 'yathin-settings.desktop', 'yathin-shield.desktop', 'install-debian.desktop']
 enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com', 'yathinos-quick@yathinlooops']
 disable-user-extensions=false
 welcome-dialog-last-shown-version='999'
+
+[org/gnome/desktop/app-folders]
+folder-children=['YathinMicrosoft']
+
+[org/gnome/desktop/app-folders/folders/YathinMicrosoft]
+name='Office & Microsoft'
+translate=false
+categories=['X-Yathin-Microsoft']
+apps=['yathin-ms-365.desktop', 'yathin-ms-word.desktop', 'yathin-ms-excel.desktop', 'yathin-ms-powerpoint.desktop', 'yathin-ms-outlook.desktop', 'yathin-ms-onedrive.desktop', 'yathin-ms-teams.desktop', 'yathin-ms-onenote.desktop', 'yathin-ms-todo.desktop', 'yathin-ms-clipchamp.desktop']
 
 [org/gnome/shell/extensions/dash-to-dock]
 dock-position='BOTTOM'

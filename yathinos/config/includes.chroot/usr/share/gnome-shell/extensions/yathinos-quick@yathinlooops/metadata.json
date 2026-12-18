@@ -1,8 +1,8 @@
 {
   "uuid": "yathinos-quick@yathinlooops",
   "name": "Yathin OS Quick Settings",
-  "description": "Magic Cursor, Face Cursor and Yathin AI toggles in Quick Settings. Part of Yathin Looops.",
+  "description": "Wi-Fi icon in the top bar, plus Wi-Fi, Magic Cursor, Face Cursor and Yathin AI toggles in Quick Settings. Part of Yathin Looops.",
   "shell-version": ["43", "44"],
   "url": "https://yathinlooops.pages.dev/",
-  "version": 2
+  "version": 3
 }

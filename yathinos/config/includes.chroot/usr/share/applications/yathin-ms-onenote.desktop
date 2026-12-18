@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OneNote
+GenericName=OneNote (web)
+Comment=Notebooks with Microsoft OneNote on the web. Opens in the browser; sign in with a Microsoft account
+Exec=yathin-webapp https://www.onenote.com/notebooks
+Icon=yathin-ms-onenote
+Categories=Office;X-Yathin-Microsoft;
+Keywords=onenote;notes;notebook;microsoft;
+StartupNotify=true

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Yathin Settings: Personalize, Yathin Shield, Magic Cursor, Face Cursor, Yathin AI,
+"""Yathin Settings: Wi-Fi & Internet, Personalize, Yathin Shield, Magic Cursor, Face Cursor, Yathin AI,
 Feedback & Help and About Yathin OS.
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page personalize|shield|magic|face|ai|feedback|about|account]
+  yathin-settings [--page wifi|personalize|shield|magic|face|ai|feedback|about|account]
   yathin-settings --magic on|off|toggle      (Quick Settings toggle)
   yathin-settings --apply                    (login: push saved shortcuts + style into GNOME)
 """
@@ -48,6 +48,7 @@ CSS = """
 """
 
 PAGES = [  # name, title, icon
+    ("wifi", "Wi-Fi & Internet", "network-wireless-symbolic"),
     ("personalize", "Personalize", "preferences-desktop-wallpaper-symbolic"),
     ("shield", "Yathin Shield", "yathin-shield-symbolic"),
     ("magic", "Magic Cursor", "yathin-magic-cursor-symbolic"),
@@ -226,7 +227,8 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.toasts.set_child(root)
         self.set_content(self.toasts)
 
-        builders = {"personalize": self.personalize_page, "shield": self.shield_page, "magic": self.magic_page,
+        builders = {"wifi": self.wifi_page, "personalize": self.personalize_page, "shield": self.shield_page,
+                    "magic": self.magic_page,
                     "face": self.face_page, "ai": self.ai_page, "feedback": self.feedback_page,
                     "about": self.about_page}
         self.rows = {}
@@ -288,6 +290,11 @@ class SettingsWindow(Adw.ApplicationWindow):
 
     def open_account(self):
         AccountWindow(self).present()
+
+    # ---------------------------------------------------------------- Wi-Fi & Internet
+    def wifi_page(self):
+        from yathin_wifi import WifiPanel
+        return WifiPanel(self.toast)
 
     # ---------------------------------------------------------------- Personalize
     def personalize_page(self):

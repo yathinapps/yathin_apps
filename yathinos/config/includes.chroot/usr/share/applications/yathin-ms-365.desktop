@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Microsoft 365
+GenericName=Microsoft 365 (web)
+Comment=All Microsoft 365 apps on the web. Opens in the browser; sign in with a Microsoft account
+Exec=yathin-webapp https://www.office.com/
+Icon=yathin-ms-365
+Categories=Office;X-Yathin-Microsoft;
+Keywords=office;365;microsoft;word;excel;powerpoint;
+StartupNotify=true

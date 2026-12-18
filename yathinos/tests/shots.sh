@@ -29,6 +29,8 @@ snap() {  # name, seconds, command...
   kill $pid 2>/dev/null; wait $pid 2>/dev/null
   echo "shot $name"
 }
+snap 00_settings_wifi 7 "$PY" "$LIB/yathin_settings.py" --page wifi
+snap 00b_wifi_popup 6 "$PY" "$LIB/yathin_wifi.py"
 snap 01_settings_personalize 7 "$PY" "$LIB/yathin_settings.py" --page personalize
 snap 01b_settings_shield 6 "$PY" "$LIB/yathin_settings.py" --page shield
 snap 01c_settings_feedback 6 "$PY" "$LIB/yathin_settings.py" --page feedback
@@ -37,8 +39,9 @@ snap 02b_settings_face 6 "$PY" "$LIB/yathin_settings.py" --page face
 snap 02c_settings_about 6 "$PY" "$LIB/yathin_settings.py" --page about
 snap 02d_settings_ai 6 "$PY" "$LIB/yathin_settings.py" --page ai
 snap 10_yathin_ai 6 "$PY" "$LIB/yathin_ai.py"
-snap 05a_tour_ai 6 "$PY" "$LIB/yathin_welcome.py" --tour 0
-snap 05b_tour_shield 6 "$PY" "$LIB/yathin_welcome.py" --tour 1
+snap 05w_tour_internet 6 "$PY" "$LIB/yathin_welcome.py" --tour 0
+snap 05a_tour_ai 6 "$PY" "$LIB/yathin_welcome.py" --tour 1
+snap 05b_tour_shield 6 "$PY" "$LIB/yathin_welcome.py" --tour 2
 snap 05c_tour_account 6 "$PY" "$LIB/yathin_welcome.py" --tour last
 snap 06_welcome 6 "$PY" "$LIB/yathin_welcome.py" --grid
 snap 09_account_editor 6 "$PY" "$LIB/yathin_settings.py" --page account

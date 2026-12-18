@@ -3,7 +3,7 @@
 
   yathin-welcome               open it (the tour until it has been finished once, then the tiles)
   yathin-welcome --first-run   at login: open only if "Show this when I log in" is on
-  yathin-welcome --tour [N|last]  open the tour (at page N)
+  yathin-welcome --tour [N|last]  open the tour (at page N; page 0 is "Connect to the internet")
   yathin-welcome --grid        open the tiles
 """
 import os
@@ -135,6 +135,7 @@ class Welcome(Adw.ApplicationWindow):
     def build_tour(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.carousel = Adw.Carousel(vexpand=True, hexpand=True, allow_scroll_wheel=False, spacing=24)
+        self.carousel.append(self.internet_page())
         for icon, title, text, tag, btn, cb in self.tour_pages():
             self.carousel.append(self.tour_page(icon, title, text, tag, btn, cb))
         self.carousel.append(self.account_page())
@@ -167,6 +168,28 @@ class Welcome(Adw.ApplicationWindow):
         b = Gtk.Button(label=btn, css_classes=["wl-try"], halign=Gtk.Align.CENTER, margin_top=10)
         b.connect("clicked", lambda *_: cb())
         v.append(b)
+        clamp.set_child(v)
+        return clamp
+
+    def internet_page(self):
+        """Step 1: Connect to the internet (the same Wi-Fi page as Settings and the taskbar). Skippable."""
+        from yathin_wifi import WifiPanel
+        clamp = Adw.Clamp(maximum_size=620, hexpand=True)
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=28, margin_end=28)
+        v.append(Gtk.Label(label="Connect to the internet", css_classes=["wl-tour-title"], wrap=True,
+                           justify=Gtk.Justification.CENTER))
+        v.append(Gtk.Label(label="Pick your Wi-Fi network and type its password. You can also do this later "
+                                 "from the Wi-Fi icon at the top of the screen.",
+                           css_classes=["wl-tour-text"], wrap=True, max_width_chars=60,
+                           justify=Gtk.Justification.CENTER))
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["wl-card"], vexpand=True)
+        self.wifi_panel = WifiPanel(self.toast, compact=True)
+        self.wifi_panel.set_vexpand(True)
+        card.append(self.wifi_panel)
+        v.append(card)
+        skip = Gtk.Button(label="Skip for now", css_classes=["flat", "wl-nav"], halign=Gtk.Align.CENTER)
+        skip.connect("clicked", lambda *_: self.go(1))
+        v.append(skip)
         clamp.set_child(v)
         return clamp
 
@@ -241,6 +264,10 @@ class Welcome(Adw.ApplicationWindow):
             tiles.append(self.tile(os.path.splitext(bb["desktop"])[0], "Prism",
                                    "Your built-in browser, by Cue", lambda *_: yc.open_browser()))
         for t in tiles + [self.chrome_tile,
+                  self.tile("network-wireless", "Connect to Wi-Fi", "Pick a network and type its password",
+                            lambda *_: yc.spawn(["yathin-wifi"])),
+                  self.tile("yathin-ms-365", "Office & Microsoft", "Word, Excel, PowerPoint, Outlook, Teams…",
+                            lambda *_: yc.spawn(["yathin-webapp", "https://www.office.com/"])),
                   self.tile("yathin-ai", "Open Yathin AI", "Chat, share your screen, check for scams",
                             lambda *_: yc.spawn(["yathin-ai"])),
                   self.tile("yathin-magic-cursor", "Turn on Magic Cursor",

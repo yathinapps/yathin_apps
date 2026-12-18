@@ -23,6 +23,14 @@ gnome-tweaks
 gnome-shell-extension-dashtodock
 gnome-shell-extension-appindicator
 network-manager-gnome
+# ---- Wi-Fi & Internet (nmcli backs Yathin Wi-Fi; firmware is from non-free-firmware) ----
+network-manager
+wpasupplicant
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-misc-nonfree
 fonts-roboto
 fonts-noto-color-emoji
 papirus-icon-theme

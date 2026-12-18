@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2-amd64.iso
+  ISO: yathinos-0.2.1-amd64.iso
 
 jobs:
   apps:
@@ -41,9 +41,13 @@ jobs:
           for f in yathinos/config/includes.chroot/usr/bin/* yathinos/config/includes.chroot/usr/lib/yathinos/shield-root \
                    yathinos/config/includes.chroot/usr/lib/yathinos/get-chrome-root; do sh -n "$f"; done
           sh -n yathinos/config/hooks/normal/0100-yathinos.hook.chroot && bash -n yathinos/build.sh
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends desktop-file-utils
+          desktop-file-validate yathinos/config/includes.chroot/usr/share/applications/yathin-ms-*.desktop \
+            yathinos/config/includes.chroot/usr/share/applications/yathin-wifi.desktop
           python3 yathinos/tests/test_face_logic.py
           python3 yathinos/tests/test_scam_check.py
           python3 yathinos/tests/test_feedback.py
+          python3 yathinos/tests/test_nmwifi.py
           python3 yathinos/config/includes.chroot/usr/lib/yathinos/scam_guard.py --check "test" >/dev/null
       - name: Headless screenshots
         run: bash yathinos/tests/shots.sh app-shots
@@ -105,7 +109,7 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2 (amd64)"
+            echo "## Yathin OS 0.2.1 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
             echo
@@ -121,12 +125,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.1" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.1" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi & Internet
+Comment=Connect to a Wi-Fi network, turn Wi-Fi on or off, and see Ethernet status
+Exec=yathin-wifi
+Icon=network-wireless
+StartupWMClass=yathin-wifi
+Categories=GTK;Settings;X-GNOME-NetworkSettings;
+Keywords=wifi;wi-fi;wireless;internet;network;ethernet;password;connect;
+StartupNotify=true

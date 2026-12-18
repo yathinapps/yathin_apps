@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Teams
+GenericName=Teams (web)
+Comment=Chat and video calls with Microsoft Teams. Opens in the browser; sign in with a Microsoft account
+Exec=yathin-webapp https://teams.live.com/
+Icon=yathin-ms-teams
+Categories=Office;X-Yathin-Microsoft;
+Keywords=teams;chat;video;call;meeting;microsoft;
+StartupNotify=true

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Clipchamp
+GenericName=Clipchamp (web)
+Comment=Edit videos with Clipchamp on the web. Opens in the browser; sign in with a Microsoft account
+Exec=yathin-webapp https://app.clipchamp.com/
+Icon=yathin-ms-clipchamp
+Categories=Office;X-Yathin-Microsoft;
+Keywords=clipchamp;video;editor;movie;microsoft;
+StartupNotify=true

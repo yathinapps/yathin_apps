@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Word
+GenericName=Word (web)
+Comment=Write documents with Microsoft Word on the web. Opens in the browser; sign in with a Microsoft account
+Exec=yathin-webapp https://www.office.com/launch/word
+Icon=yathin-ms-word
+Categories=Office;X-Yathin-Microsoft;
+Keywords=word;docx;document;office;microsoft;
+StartupNotify=true

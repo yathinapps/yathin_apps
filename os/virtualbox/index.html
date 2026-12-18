@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yathin OS for VirtualBox · Try it in a virtual machine</title>
+<meta name="description" content="Run Yathin OS in VirtualBox on Windows, Mac or Linux. Download the ready-made .ova, import it, press Start. Free. Part of Yathin Looops.">
+<link rel="canonical" href="https://yathinlooops.pages.dev/os/virtualbox/">
+<meta property="og:title" content="Yathin OS for VirtualBox">
+<meta property="og:description" content="Download one file, import it into VirtualBox, press Start.">
+<meta property="og:url" content="https://yathinlooops.pages.dev/os/virtualbox/">
+<meta name="theme-color" content="#1d1d1f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"HowTo","name":"Run Yathin OS in VirtualBox","url":"https://yathinlooops.pages.dev/os/virtualbox/","step":[{"@type":"HowToStep","text":"Install VirtualBox (free)."},{"@type":"HowToStep","text":"Download the Yathin OS .ova file."},{"@type":"HowToStep","text":"In VirtualBox choose File, Import Appliance, pick the .ova and press Finish."},{"@type":"HowToStep","text":"Select Yathin OS and press Start."}],"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"}}</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f5f5f7, #141416);
+    --card: light-dark(#ffffff, #1f1f22);
+    --tint: light-dark(#e8e8ea, #2a2a2d);
+    --text: light-dark(#1d1d1f, #f5f5f7);
+    --muted: light-dark(#636366, #a1a1a6);
+    --line: light-dark(#1d1d1f1f, #f5f5f71f);
+    --nav: rgb(29 29 31 / .88);
+    --accent: #4f5bd5;
+    --green: #00a665;
+    --orange: #ff4d00;
+    --red: light-dark(#da2f35, #f1555b);
+    --sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --mono: "Geist Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .page { max-width: 980px; margin: 0 auto; padding: 16px 20px 40px; }
+  .pill { position: sticky; top: 12px; z-index: 10; display: flex; width: max-content; max-width: 100%; margin: 0 auto 28px; align-items: center; gap: 2px;
+          padding: 4px; border-radius: 999px; background: var(--nav); color: #f5f5f7; backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+          box-shadow: 0 8px 40px #1d1d1f33; font: 500 14px/1.3 var(--sans); overflow-x: auto; white-space: nowrap; }
+  .pill a { display: flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; text-decoration: none; }
+  .pill a:hover { background: #f5f5f726; }
+  .pill a.home { font-weight: 600; }
+  .hero { text-align: center; padding: 28px 0 12px; }
+  .eyebrow { margin: 0 0 8px; color: var(--muted); font: 500 13px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+  h1 { margin: 0; font: 600 clamp(34px, 6vw, 56px)/1.1 var(--sans); letter-spacing: -.02em; }
+  .lede { max-width: 620px; margin: 14px auto 0; color: var(--muted); font-size: clamp(16px, 2vw, 20px); }
+  .cta { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 28px 0 8px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 28px; border-radius: 999px; border: 0;
+         background: var(--text); color: var(--bg); font: 600 18px/1 var(--sans); text-decoration: none; cursor: pointer; transition: transform .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn svg { width: 22px; height: 22px; }
+  .btn.is-off { background: var(--tint); color: var(--muted); cursor: default; transform: none; font-size: 16px; text-align: center; padding: 12px 24px; line-height: 1.3; }
+  .btn.ghost { min-height: 44px; padding: 0 20px; background: transparent; color: var(--text); border: 1px solid var(--line); font-size: 15px; font-weight: 500; }
+  .meta { color: var(--muted); font: 400 14px/1.4 var(--sans); text-align: center; }
+  .meta code, code { font: 400 13px/1.4 var(--mono); background: var(--tint); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+  .facts li { padding: 6px 12px; border-radius: 999px; background: var(--tint); font: 500 13px/1.3 var(--sans); }
+  section { margin-top: 56px; }
+  h2 { margin: 0 0 6px; font: 600 clamp(24px, 3.4vw, 32px)/1.2 var(--sans); letter-spacing: -.01em; }
+  .sub { margin: 0 0 22px; color: var(--muted); }
+  .steps { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  .step { position: relative; padding: 16px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); counter-increment: s; }
+  .step::before { content: counter(s); position: absolute; top: 14px; left: 14px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+                  background: var(--text); color: var(--bg); font: 600 14px/1 var(--sans); z-index: 1; }
+  .step h3 { margin: 12px 0 4px; font: 600 17px/1.3 var(--sans); }
+  .step p { margin: 0; color: var(--muted); font-size: 15px; }
+  .ill { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--tint); }
+  .ill text { font-family: var(--sans); }
+  .note { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: color-mix(in srgb, var(--orange) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--orange) 30%, transparent); }
+  .note b { color: var(--text); }
+  .grid2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .card { padding: 20px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+  .card h3 { margin: 0 0 8px; font: 600 18px/1.3 var(--sans); }
+  .card p, .card li { color: var(--muted); font-size: 15px; }
+  .card ol, .card ul { margin: 8px 0 0; padding-left: 20px; }
+  .card li { margin: 6px 0; }
+  .card li b { color: var(--text); font-weight: 500; }
+  .tag { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; font: 600 12px/1.4 var(--sans); color: #fff; }
+  .tag.red { background: var(--red); } .tag.green { background: var(--green); } .tag.blue { background: var(--accent); }
+  details { border-top: 1px solid var(--line); padding: 14px 0; }
+  details:last-child { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; font: 500 17px/1.4 var(--sans); list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  summary::after { content: "+"; color: var(--muted); font-size: 22px; line-height: 1; }
+  details[open] summary::after { content: "–"; }
+  details p, details li { color: var(--muted); }
+  .foot { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font: 400 14px/1.5 var(--sans); text-align: center; }
+  .foot a { text-decoration: underline; text-underline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page" id="top">
+  <nav class="pill" aria-label="Site">
+    <a class="home" href="../">← Yathin OS</a>
+    <a href="#import">Import</a>
+    <a href="#iso">Use the ISO</a>
+    <a href="#tips">Tips</a>
+    <a href="#help">Help</a>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <p class="eyebrow">Yathin OS · VirtualBox</p>
+      <h1>Try Yathin OS in a window</h1>
+      <p class="lede">No USB stick, no changes to your computer. Download one file, open it in VirtualBox and press Start. Works on Windows, Mac (Intel) and Linux.</p>
+      <div class="cta">
+        <a class="btn is-off" id="ova-btn" href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1" aria-live="polite">Finding the latest file…</a>
+        <p class="meta" id="ova-meta"></p>
+        <a class="btn ghost" href="https://www.virtualbox.org/wiki/Downloads" target="_blank" rel="noopener">Get VirtualBox free ↗</a>
+      </div>
+      <ul class="facts" aria-label="What the appliance sets up">
+        <li>4 GB memory</li><li>2 CPUs</li><li>VMSVGA graphics, 128 MB</li><li>Internet (NAT)</li><li>Sound on</li><li>Extra 25 GB disk to install on</li>
+      </ul>
+    </header>
+
+    <section id="import" aria-labelledby="h-import">
+      <h2 id="h-import">Import and start</h2>
+      <p class="sub">Install VirtualBox first, then do this once. It takes about two minutes.</p>
+      <ol class="steps">
+        <li class="step">
+          <svg class="ill" viewBox="0 0 240 150" role="img" aria-label="VirtualBox File menu with Import Appliance highlighted">
+            <rect x="14" y="14" width="212" height="122" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <rect x="14" y="14" width="212" height="22" rx="10" fill="var(--line)"/>
+            <text x="58" y="29" font-size="11" font-weight="600" fill="var(--text)">File</text>
+            <text x="92" y="29" font-size="11" fill="var(--muted)">Machine</text><text x="144" y="29" font-size="11" fill="var(--muted)">Help</text>
+            <rect x="50" y="38" width="128" height="88" rx="8" fill="var(--card)" stroke="var(--line)"/>
+            <text x="62" y="56" font-size="10" fill="var(--muted)">Preferences…</text>
+            <rect x="54" y="64" width="120" height="20" rx="5" fill="#4f5bd5"/>
+            <text x="62" y="78" font-size="10.5" font-weight="600" fill="#fff">Import Appliance…</text>
+            <text x="62" y="98" font-size="10" fill="var(--muted)">Export Appliance…</text>
+            <text x="62" y="116" font-size="10" fill="var(--muted)">Tools</text>
+          </svg>
+          <h3>File → Import Appliance</h3>
+          <p>Open VirtualBox. In the menu bar choose <b>File</b>, then <b>Import Appliance…</b> (Ctrl+I).</p>
+        </li>
+        <li class="step">
+          <svg class="ill" viewBox="0 0 240 150" role="img" aria-label="Choosing the yathinos .ova file">
+            <rect x="14" y="14" width="212" height="122" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <text x="28" y="40" font-size="11" font-weight="600" fill="var(--text)">Appliance to import</text>
+            <rect x="28" y="52" width="150" height="24" rx="6" fill="var(--tint)" stroke="var(--line)"/>
+            <text x="36" y="68" font-size="9.5" fill="var(--text)" font-family="var(--mono)">yathinos-virtualbox.ova</text>
+            <rect x="184" y="52" width="28" height="24" rx="6" fill="#4f5bd5"/>
+            <path d="M191 59h6l2 3h7v9h-15z" fill="#fff"/>
+            <rect x="28" y="88" width="46" height="34" rx="5" fill="var(--tint)"/>
+            <rect x="34" y="94" width="34" height="22" rx="3" fill="#4f5bd5" opacity=".85"/>
+            <text x="82" y="102" font-size="10" fill="var(--text)" font-weight="600">Yathin OS</text>
+            <text x="82" y="116" font-size="9" fill="var(--muted)">.ova · about 1.5 GB</text>
+          </svg>
+          <h3>Pick the .ova</h3>
+          <p>Press the folder button and choose the <code>.ova</code> file you downloaded. Press <b>Next</b>.</p>
+        </li>
+        <li class="step">
+          <svg class="ill" viewBox="0 0 240 150" role="img" aria-label="Appliance settings with a Finish button">
+            <rect x="14" y="14" width="212" height="122" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <text x="28" y="38" font-size="11" font-weight="600" fill="var(--text)">Appliance settings</text>
+            <g font-size="9.5" fill="var(--muted)">
+              <text x="28" y="56">Name</text><text x="110" y="56" fill="var(--text)">Yathin OS</text>
+              <text x="28" y="71">Guest OS</text><text x="110" y="71" fill="var(--text)">Debian (64-bit)</text>
+              <text x="28" y="86">CPU · RAM</text><text x="110" y="86" fill="var(--text)">2 · 4096 MB</text>
+            </g>
+            <rect x="96" y="104" width="56" height="22" rx="11" fill="var(--tint)"/><text x="110" y="119" font-size="10" fill="var(--muted)">Back</text>
+            <rect x="158" y="104" width="56" height="22" rx="11" fill="#4f5bd5"/><text x="170" y="119" font-size="10" font-weight="600" fill="#fff">Finish</text>
+          </svg>
+          <h3>Press Finish</h3>
+          <p>The settings are already filled in. Press <b>Finish</b> and wait for the progress bar.</p>
+        </li>
+        <li class="step">
+          <svg class="ill" viewBox="0 0 240 150" role="img" aria-label="Yathin OS in the VirtualBox list with the Start arrow">
+            <rect x="14" y="14" width="212" height="122" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <rect x="24" y="44" width="90" height="34" rx="7" fill="color-mix(in srgb, #4f5bd5 18%, transparent)"/>
+            <rect x="30" y="50" width="22" height="22" rx="5" fill="#4f5bd5"/>
+            <text x="58" y="60" font-size="10" font-weight="600" fill="var(--text)">Yathin OS</text>
+            <text x="58" y="72" font-size="8.5" fill="var(--muted)">Powered off</text>
+            <circle cx="170" cy="60" r="22" fill="#00a665"/>
+            <path d="M164 49l18 11-18 11z" fill="#fff"/>
+            <text x="156" y="100" font-size="11" font-weight="600" fill="var(--text)">Start</text>
+            <text x="24" y="122" font-size="9" fill="var(--muted)">Live user: yathin · password: live</text>
+          </svg>
+          <h3>Start</h3>
+          <p>Select <b>Yathin OS</b> and press the green <b>Start</b> arrow. The desktop opens in about a minute.</p>
+        </li>
+      </ol>
+      <div class="note">
+        <b>Changes reset when you turn it off.</b> The appliance runs the live system, so files and settings you change disappear after a restart. To keep them, open <b>Install Yathin OS</b> on the desktop and install onto the empty 25 GB second disk that comes with the appliance. When it finishes, turn the VM off, open <b>Settings → Storage</b>, remove the first disk (the live one) or move it below the second, and start again.
+      </div>
+    </section>
+
+    <section id="iso" aria-labelledby="h-iso">
+      <h2 id="h-iso">Use the ISO instead</h2>
+      <p class="sub">If the .ova isn't ready yet, or you like to set things up yourself.</p>
+      <div class="grid2">
+        <div class="card">
+          <svg class="ill" viewBox="0 0 320 150" role="img" aria-label="New virtual machine: Linux, Debian 64-bit, 4 GB memory, 25 GB disk, ISO attached">
+            <rect x="14" y="14" width="292" height="122" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <g font-size="10.5">
+              <text x="30" y="40" fill="var(--muted)">Type</text><rect x="120" y="28" width="168" height="18" rx="5" fill="var(--tint)"/><text x="128" y="41" fill="var(--text)">Linux · Debian (64-bit)</text>
+              <text x="30" y="64" fill="var(--muted)">Memory</text><rect x="120" y="58" width="168" height="6" rx="3" fill="var(--tint)"/><rect x="120" y="58" width="84" height="6" rx="3" fill="#4f5bd5"/><circle cx="204" cy="61" r="6" fill="#4f5bd5"/><text x="252" y="70" fill="var(--text)" font-size="9.5">4096 MB</text>
+              <text x="30" y="90" fill="var(--muted)">Hard disk</text><rect x="120" y="78" width="168" height="18" rx="5" fill="var(--tint)"/><text x="128" y="91" fill="var(--text)">New · 25 GB · dynamic</text>
+              <text x="30" y="116" fill="var(--muted)">ISO image</text><rect x="120" y="104" width="168" height="18" rx="5" fill="var(--tint)"/><circle cx="132" cy="113" r="5" fill="none" stroke="#4f5bd5" stroke-width="2"/><text x="142" y="117" fill="var(--text)" font-size="9" font-family="var(--mono)">yathinos-amd64.iso</text>
+            </g>
+          </svg>
+          <ol>
+            <li>Download the ISO: <a id="iso-link" href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">Yathin OS ISO</a>.</li>
+            <li>In VirtualBox press <b>New</b>. Name it <b>Yathin OS</b>, Type <b>Linux</b>, Version <b>Debian (64-bit)</b>.</li>
+            <li>Pick the ISO in <b>ISO Image</b> and tick <b>Skip Unattended Installation</b>.</li>
+            <li>Memory <b>4096 MB</b>, processors <b>2</b>.</li>
+            <li>Create a virtual hard disk of <b>25 GB</b> (dynamically allocated).</li>
+            <li>Before starting, open <b>Settings → Display</b> and choose <b>VMSVGA</b> with <b>128 MB</b> video memory.</li>
+            <li>Press <b>Start</b>. Pick the first menu entry to try it live, or run <b>Install Yathin OS</b> to install onto the 25 GB disk.</li>
+          </ol>
+        </div>
+        <div class="card" id="tips">
+          <h3>Tips</h3>
+          <ul>
+            <li><span class="tag blue">Optional</span><b>EFI</b>: Settings → System → Motherboard → <b>Enable EFI</b>. It isn't needed; the appliance boots fine with the normal BIOS.</li>
+            <li><b>Screen too small or too big?</b> Resize the VirtualBox window by dragging its corner and the desktop follows. You can also use View → Virtual Screen to pick a size, or press Host+F for full screen (Host is the right Ctrl key on Windows, ⌘ on a Mac).</li>
+            <li><b>Mouse stuck inside the window?</b> Press the Host key once to release it.</li>
+            <li><b>Faster:</b> give it more CPUs and memory in Settings → System if your computer has them to spare.</li>
+            <li><b>Apple Silicon Macs</b> (M1 and newer) can't run this 64-bit PC version in VirtualBox.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="help" aria-labelledby="h-help">
+      <h2 id="h-help">Troubleshooting</h2>
+      <p class="sub">The most common snags and how to fix them.</p>
+      <details open>
+        <summary><span><span class="tag red">Error</span>“VT-x is disabled in the BIOS” or “AMD-V is disabled”</span></summary>
+        <p>Your computer's virtualization switch is off. Restart, open the BIOS/UEFI setup (often F2, F10, Del or Esc while it starts), and turn on <b>Intel Virtualization Technology (VT-x)</b> or <b>SVM Mode / AMD-V</b>. Save and restart. On Windows, if it's still refused, turn off <b>Hyper-V</b> and <b>Memory integrity</b> (Windows Security → Device security → Core isolation), then restart.</p>
+      </details>
+      <details>
+        <summary><span><span class="tag red">Black screen</span>The window stays black after the boot text</span></summary>
+        <p>Turn the VM off, open <b>Settings → Display</b>, set <b>Graphics Controller</b> to <b>VMSVGA</b>, set video memory to <b>128 MB</b>, untick <b>Enable 3D Acceleration</b>, and start again.</p>
+      </details>
+      <details>
+        <summary><span>“Failed to import appliance” or a checksum error</span></summary>
+        <p>The download was cut short. Delete the file and download it again, then compare it with the <code>.sha256</code> file next to it on the release page. Also check you have about 6 GB of free disk space.</p>
+      </details>
+      <details>
+        <summary><span>No sound</span></summary>
+        <p>In <b>Settings → Audio</b>, make sure <b>Enable Audio</b> and <b>Enable Audio Output</b> are ticked and the Host Audio Driver is <b>Default</b>.</p>
+      </details>
+      <details>
+        <summary><span>No internet inside Yathin OS</span></summary>
+        <p>In <b>Settings → Network</b>, Adapter 1 should be enabled and <b>Attached to: NAT</b>. Make sure your own computer is online.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Yathin OS · Part of <a href="https://yathinlooops.pages.dev/">Yathin Looops</a> · Created by Yathin Pedamallu</p>
+    <p>VirtualBox is a trademark of Oracle. This guide isn't made by Oracle.</p>
+  </footer>
+</div>
+<script>
+(() => {
+  const REPO = "yathinapps/yathin_apps", KEY = "yos-vbox-rel-v1";
+  const btn = document.getElementById("ova-btn"), meta = document.getElementById("ova-meta"), iso = document.getElementById("iso-link");
+  const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const mb = n => (n / 1048576 / 1024 >= 1 ? (n / 1073741824).toFixed(2) + " GB" : Math.round(n / 1048576) + " MB");
+  const pick = rels => {
+    const out = { ova: null, iso: null };
+    rels.filter(r => /^yathinos-v/.test(r.tag_name) && !r.draft)
+        .sort((a, b) => new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at))
+        .forEach(r => (r.assets || []).forEach(a => {
+          const x = { name: a.name, url: a.browser_download_url, size: a.size, page: r.html_url };
+          if (!out.ova && /\.ova$/i.test(a.name)) out.ova = x;
+          if (!out.iso && /\.iso$/i.test(a.name)) out.iso = x;
+        }));
+    return out;
+  };
+  const show = d => {
+    if (d.iso) { iso.href = d.iso.url; iso.textContent = d.iso.name + " (" + mb(d.iso.size) + ")"; }
+    if (d.ova) {
+      btn.className = "btn"; btn.href = d.ova.url; btn.setAttribute("download", d.ova.name);
+      btn.innerHTML = DL + "Download for VirtualBox (.ova)";
+      meta.innerHTML = "<code>" + d.ova.name + "</code> · " + mb(d.ova.size) + ' · <a href="' + d.ova.page + '">checksum &amp; release notes</a>';
+    } else {
+      btn.className = "btn is-off"; btn.href = "#iso"; btn.removeAttribute("download");
+      btn.textContent = "VirtualBox file coming soon — use the ISO steps below";
+      meta.textContent = "";
+    }
+  };
+  let cached = null;
+  try { cached = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
+  if (cached) return show(cached);
+  fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=30", { headers: { Accept: "application/vnd.github+json" } })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(rels => { const d = pick(rels); try { sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} show(d); })
+    .catch(() => {
+      btn.className = "btn"; btn.href = "https://github.com/" + REPO + "/releases/tag/yathinos-v0.1";
+      btn.innerHTML = DL + "Download for VirtualBox (.ova)";
+      meta.textContent = "Opens the release page. Pick the file ending in .ova.";
+    });
+})();
+</script>
+</body>
+</html>

@@ -41,6 +41,15 @@
       .x-cta { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: var(--r-pill); border: 1px solid rgb(29 29 31 / 0.3); background: rgb(255 255 255 / 0.55); color: #1d1d1f; font: var(--weight-medium) 14px var(--sans); text-decoration: none; }
       .x-cta:hover { background: #fff; }
       @media (min-width: 761px) { .hero > .callout { top: auto; bottom: clamp(16px, 2.4vw, 24px); width: min(360px, calc(100% - 32px)); max-height: calc(100% - 2 * clamp(16px, 2.4vw, 24px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } }
+      @media (max-width: 760px) {
+        .hero { min-height: 0 !important; }
+        .hero .hero__copy { padding-top: 96px !important; padding-bottom: 22px !important; }
+        .hero h1 { font-size: clamp(40px, 11vw, 56px) !important; }
+        .hero > .callout { display: none !important; }
+        #yathinos { margin-top: 14px; }
+        #yathinos .yos { gap: 16px; }
+        #yathinos .yos > a { order: -1; }
+      }
       @media (max-width: 760px) { .x-pill { justify-self: stretch; } .hero { border-radius: 28px; } }
       .cards > .x-app { background: var(--x-card); border: 1px solid var(--stroke-secondary); border-radius: 24px; }
       .x-app { display: flex; flex-direction: column; gap: 12px; }

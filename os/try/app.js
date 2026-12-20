@@ -109,12 +109,12 @@
     settings: { name: "Yathin Settings", alias: "wifi wallpaper personalize kids about", icon: A + "yathin-settings.svg", w: 900, h: 640, open: function (b, w, arg) { Settings(b, w, arg || "personalize"); } },
     shield: { name: "Yathin Shield", alias: "security scam", icon: A + "yathin-shield.svg", w: 900, h: 640, open: function (b, w) { Settings(b, w, "shield"); } },
     welcome: { name: "Welcome to Yathin OS", alias: "tour", icon: A + "yathin-welcome.svg", w: 760, h: 560, open: function (b, w) { Tour(b, w); } },
-    word: { name: "Word", ms: "https://www.office.com/launch/word", icon: A + "word.svg", w: 560, h: 440, open: function (b, w) { MS(b, w, "word"); } },
-    outlook: { name: "Outlook", ms: "https://outlook.live.com/mail/", icon: A + "outlook.svg", w: 560, h: 440, open: function (b, w) { MS(b, w, "outlook"); } },
-    clipchamp: { name: "Clipchamp", ms: "https://app.clipchamp.com/", icon: A + "clipchamp.svg", w: 560, h: 440, open: function (b, w) { MS(b, w, "clipchamp"); } }
+    docs: { name: "Docs Online", alias: "documents write", web: "https://www.office.com/launch/word", icon: A + "docs.svg", w: 560, h: 440, open: function (b, w) { WebApp(b, w, "docs"); } },
+    mail: { name: "Mail", alias: "email inbox", web: "https://outlook.live.com/mail/", icon: A + "mail.svg", w: 560, h: 440, open: function (b, w) { WebApp(b, w, "mail"); } },
+    video: { name: "Video Editor", alias: "movie clips", web: "https://app.clipchamp.com/", icon: A + "video.svg", w: 560, h: 440, open: function (b, w) { WebApp(b, w, "video"); } }
   };
   var DOCK = ["ai", "prism", "files", "terminal", "destin", "games", "blocks", "settings", "shield", "welcome"];
-  var GRID = ["ai", "prism", "files", "terminal", "destin", "games", "blocks", "settings", "shield", "welcome", "word", "outlook", "clipchamp"];
+  var GRID = ["ai", "prism", "files", "terminal", "destin", "games", "blocks", "settings", "shield", "welcome", "docs", "mail", "video"];
 
   function frame(body, path, title) {
     var f = h("iframe", { src: path, title: title, loading: "eager", referrerpolicy: "same-origin" });
@@ -124,7 +124,13 @@
   /* ---------------- Window manager ---------------- */
   var WM = { z: 100, wins: {}, n: 0, focused: null };
   var area = function () { return $("#windows").getBoundingClientRect(); };
-  var DOCK_H = 76;
+  /* Space the dock takes at the bottom (like the strut Dash to Dock reserves on the real OS), measured so
+     maximized and new windows reach exactly down to the dock with no strip of wallpaper in between. */
+  var dockH = function () {
+    var d = $("#dock"), a = area();
+    if (!d || d.offsetParent === null) return 0;
+    return Math.max(0, Math.round(a.bottom - d.getBoundingClientRect().top));
+  };
 
   function openApp(id, arg) {
     var app = APPS[id]; if (!app) return;
@@ -141,12 +147,13 @@
   }
 
   function makeWin(id, app, arg) {
-    var a = area(), sm = small();
-    var W = Math.min(app.w, a.width - 24), H = Math.min(app.h, a.height - DOCK_H - 16);
+    var a = area(), sm = small(), avail = a.height - dockH();
+    var W = Math.min(app.w, a.width - 24);
     var off = (WM.n++ % 6) * 28;
-    var x = Math.max(8, (a.width - W) / 2 - 60 + off), y = Math.max(8, (a.height - DOCK_H - H) / 2 - 30 + off);
+    var x = Math.max(8, (a.width - W) / 2 - 60 + off);
     if (x + W > a.width) x = Math.max(0, a.width - W - 8);
-    if (y + H > a.height - DOCK_H) y = Math.max(0, a.height - DOCK_H - H - 4);
+    // like GNOME placing a tall window: from just under the top bar all the way down to the dock
+    var y = Math.max(0, Math.min(8 + off, avail - 300)), H = Math.max(180, avail - y);
     var ttl = h("div", { class: "ttl", text: app.name });
     var bmin = h("button", { "aria-label": "Minimize", html: SVG.min, title: "Minimize" });
     var bmax = h("button", { "aria-label": "Maximize", html: SVG.max, title: "Maximize" });
@@ -190,7 +197,7 @@
     var a = area();
     if (w.max && !force) { w.max = false; w.el.classList.remove("max"); var p = w.prev; setRect(w, p.x, p.y, p.w, p.h); return; }
     if (!w.max) w.prev = { x: w.el.offsetLeft, y: w.el.offsetTop, w: w.el.offsetWidth, h: w.el.offsetHeight };
-    w.max = true; w.el.classList.add("max"); setRect(w, 0, 0, a.width, a.height - DOCK_H);
+    w.max = true; w.el.classList.add("max"); setRect(w, 0, 0, a.width, a.height - dockH());
   }
   function closeWin(w) {
     if (w.onClose) try { w.onClose(); } catch (e) {}
@@ -739,7 +746,7 @@
         case "uname": outT(a[1] === "-a" ? "Linux yathinos 6.1.0-yathin #1 SMP PREEMPT_DYNAMIC Debian 6.1 x86_64 GNU/Linux (demo)" : "Linux"); break;
         case "history": outT(hist.map(function (x, i) { return "  " + (i + 1) + "  " + x; }).join("\n")); break;
         case "open": {
-          var map = { prism: "prism", browser: "prism", files: "files", settings: "settings", destin: "destin", maps: "destin", shield: "shield", blocks: "blocks", ai: "ai", games: "games", word: "word", outlook: "outlook", clipchamp: "clipchamp" };
+          var map = { prism: "prism", browser: "prism", files: "files", settings: "settings", destin: "destin", maps: "destin", shield: "shield", blocks: "blocks", ai: "ai", games: "games", docs: "docs", mail: "mail", video: "video" };
           var id = map[(a[1] || "").toLowerCase()];
           if (id) { openApp(id); outT("Opening " + APPS[id].name + "…", "dim"); } else outT("open: try one of " + Object.keys(map).join(", "), "er");
           break; }
@@ -990,15 +997,15 @@
     drawScript(); trail = []; reset();
   }
 
-  /* ================= MICROSOFT APPS ================= */
-  function MS(body, win, id) {
+  /* ================= ONLINE APPS (web apps that open in Prism) ================= */
+  function WebApp(body, win, id) {
     var app = APPS[id];
     body.appendChild(h("div", { class: "info" }, [h("div", null, [
       h("img", { class: "big", src: app.icon, alt: "" }),
       h("h2", { text: app.name + " opens in Prism" }),
-      h("span", { class: "pill", text: "Microsoft 365 on Yathin OS" }),
-      h("p", { text: "On the real Yathin OS, " + app.name + " opens in Prism as a web app — sign in with your Microsoft account and it works like an app in the dock. This browser demo can't reach Microsoft's site." }),
-      h("div", { class: "acts" }, [h("button", { class: "btn primary", text: "Try it in Prism", onclick: function () { closeWin(win); var p = openApp("prism", app.ms); } }),
+      h("span", { class: "pill", text: "Online Apps on Yathin OS" }),
+      h("p", { text: "On the real Yathin OS, " + app.name + " opens in Prism, the built-in browser — sign in with your account and it works like an app in the dock. This browser demo can't open that site." }),
+      h("div", { class: "acts" }, [h("button", { class: "btn primary", text: "Try it in Prism", onclick: function () { closeWin(win); var p = openApp("prism", app.web); } }),
         h("a", { class: "btn", href: "../", target: "_top", text: "Download Yathin OS" })])
     ])]));
   }

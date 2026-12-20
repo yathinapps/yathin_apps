@@ -66,4 +66,29 @@ assert "PKEXEC_UID" in open(os.path.join(LOGIN, "passwd-helper")).read()
 for f in glob.glob(ROOT + "/etc/polkit-1/rules.d/*.rules"):
     r = open(f).read()
     assert "org.freedesktop.policykit.exec" not in r and "org.yathinos." not in r, f
+# the only YES rule is the Wi-Fi one, and it names its NetworkManager actions one by one (no prefix match)
+for f in glob.glob(ROOT + "/etc/polkit-1/rules.d/*.rules"):
+    r = open(f).read()
+    if "polkit.Result.YES" in r:
+        assert os.path.basename(f) == "50-yathinos-networkmanager.rules", f
+        assert "indexOf(\"org.freedesktop.NetworkManager.\")" not in r, "NetworkManager rule must not match every NM action"
+        allowed = set(re.findall(r'"(org\.freedesktop\.NetworkManager\.[a-z.-]+)"', r))
+        for bad in ("settings.modify.hostname", "settings.modify.global-dns", "reload", "checkpoint-rollback",
+                    "sleep-wake", "wifi.share.open"):
+            assert "org.freedesktop.NetworkManager." + bad not in allowed, bad
+        assert 'isInGroup("netdev")' in r and "subject.local" in r and "subject.active" in r, f
+    assert "auth_self" not in r and "AUTH_SELF" not in r, f
+
+# ---- ufw: the image ships the firewall on with incoming traffic denied
+hook = open(os.path.join(HERE, "..", "config", "hooks", "normal", "0100-yathinos.hook.chroot")).read()
+assert 'DEFAULT_INPUT_POLICY="DROP"' in hook and "ENABLED=yes" in hook and "systemctl enable ufw" in hook
+
+# ---- GRUB: no boot-loader password anywhere in the image config (it would lock people out of their laptop)
+for f in glob.glob(os.path.join(HERE, "..", "config") + "/**/*", recursive=True):
+    if os.path.isfile(f) and ("grub" in f.lower() or f.endswith(".hook.chroot") or f.endswith(".hook.binary")):
+        t = open(f, errors="replace").read()
+        assert not re.search(r"(?m)^[^#]*(password_pbkdf2|set superusers)", t), f
+
+# ---- live USB keeps passwordless sudo (harden never runs there), installed system runs harden every boot
+assert "is_live" in pol and "/usr/lib/yathinos/login/harden" in pol
 print("hardening OK: %d polkit helpers checked" % len(helpers))

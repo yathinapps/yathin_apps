@@ -132,7 +132,7 @@ jobs:
           cat $WORK/out/toolchain.txt
           cat $WORK/out/prism.txt || true
           SIZE=$(stat -c %s $WORK/out/$ISO); echo "ISO size: $SIZE bytes ($(( SIZE / 1048576 )) MiB)"
-          if [ "$SIZE" -gt 1950000000 ]; then echo "::error::ISO is $SIZE bytes, over the 1.95 GB limit (GitHub's per-file limit is 2 GiB). Move big packages to install-on-demand."; exit 1; fi
+          if [ "$SIZE" -ge 1900000000 ]; then echo "::error::ISO is $SIZE bytes, at or over the 1.9 GB limit (GitHub's per-file limit is 2 GiB). Move big packages to install-on-demand."; exit 1; fi
       - name: Laptop input check (apple-bce in the squashfs and the initramfs, boot menu entries)
         run: |
           sudo apt-get install -y -q squashfs-tools initramfs-tools-core xorriso zstd >/dev/null

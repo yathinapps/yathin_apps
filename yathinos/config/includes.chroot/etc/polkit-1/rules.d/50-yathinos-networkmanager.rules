@@ -1,8 +1,18 @@
 // Yathin OS: people in the netdev group (the live user, and every user the installer makes) can turn Wi-Fi
 // on and off, scan, connect, type a Wi-Fi password and forget networks without an admin password,
 // from their own logged-in session at the laptop. Part of Yathin Looops.
+// Only these everyday Wi-Fi actions are allowed; every other NetworkManager action (hostname, global DNS,
+// reload, checkpoints, sleep/wake, sharing) keeps NetworkManager's own default (an admin password).
+var YATHIN_WIFI_ACTIONS = [
+    "org.freedesktop.NetworkManager.network-control",
+    "org.freedesktop.NetworkManager.enable-disable-network",
+    "org.freedesktop.NetworkManager.enable-disable-wifi",
+    "org.freedesktop.NetworkManager.wifi.scan",
+    "org.freedesktop.NetworkManager.settings.modify.own",
+    "org.freedesktop.NetworkManager.settings.modify.system"
+];
 polkit.addRule(function (action, subject) {
-    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+    if (YATHIN_WIFI_ACTIONS.indexOf(action.id) >= 0 &&
         subject.local && subject.active && subject.isInGroup("netdev")) {
         return polkit.Result.YES;
     }

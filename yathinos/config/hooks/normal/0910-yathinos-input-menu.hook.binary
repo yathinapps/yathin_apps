@@ -1,0 +1,64 @@
+#!/bin/sh
+# Extra live boot menu entries for laptops whose built-in keyboard or touchpad doesn't respond
+# (runs after 0900, which renamed the main entry to "Try or Install Yathin OS"):
+#   Yathin OS (safe input mode)   resets the PS/2 (i8042) controller and turns off its multiplexing,
+#                                 loop detection and PnP probing, for laptops whose keyboard/touchpad stay dead
+#   Yathin OS (Mac with T2 chip)  the kernel options t2linux recommends for 2018-2020 Intel Macs
+# Both are copies of the main entry with extra kernel options, in isolinux (BIOS) and GRUB (UEFI).
+SAFE="i8042.reset=1 i8042.nomux=1 i8042.noloop=1 i8042.nopnp=1"
+T2="intel_iommu=on iommu=pt pcie_ports=compat"
+
+add_isolinux() {   # file
+  f="$1"; [ -f "$f" ] || return 0
+  grep -q 'safe input mode' "$f" && return 0
+  awk -v safe="$SAFE" -v t2="$T2" '
+    function flush(   i, k, tag, title, opts) {
+      if (!n) return
+      for (i = 1; i <= n; i++) print blk[i]
+      if (blk[1] ~ /^label / && blk[2] ~ /Try or Install Yathin OS/) {
+        for (k = 1; k <= 2; k++) {
+          tag = (k == 1) ? "safeinput" : "mact2"
+          title = (k == 1) ? "Yathin OS (safe input mode)" : "Yathin OS (Mac with T2 chip)"
+          opts = (k == 1) ? safe : t2
+          print ""
+          for (i = 1; i <= n; i++) {
+            l = blk[i]
+            if (l ~ /^label /) l = l "-" tag
+            else if (l ~ /menu label/) { sub(/menu label.*/, "menu label " title, l) }
+            else if (l ~ /menu default/) continue
+            else if (l ~ /^[ \t]*append /) l = l " " opts
+            if (l != "") print l
+          }
+        }
+        print ""
+      }
+      n = 0
+    }
+    /^label / { flush() }
+    { blk[++n] = $0 }
+    END { flush() }' "$f" > "$f.new" && mv "$f.new" "$f"
+  grep -q 'safe input mode' "$f" && echo "boot menu: input entries added to $f" || echo "WARN: no main entry found in $f"
+}
+
+add_grub() {   # file
+  f="$1"; [ -f "$f" ] || return 0
+  grep -q 'safe input mode' "$f" && return 0
+  awk -v safe="$SAFE" -v t2="$T2" '
+    function emit(title, opts,   i, l) {
+      for (i = 1; i <= n; i++) {
+        l = blk[i]
+        if (i == 1) { sub(/"[^"]*"/, "\"" title "\"", l); sub(/ --hotkey=[^ {]*/, "", l); sub(/ --id[= ][^ {]*/, "", l) }
+        else if (l ~ /^[ \t]*linux[ \t]/) l = l " " opts
+        print l
+      }
+    }
+    inb == 0 && /^[ \t]*menuentry "Try or Install Yathin OS"/ { inb = 1; n = 0; ind = $0; sub(/menuentry.*/, "", ind) }
+    { print }
+    inb == 1 { blk[++n] = $0; if ($0 == ind "}") { emit("Yathin OS (safe input mode)", safe); emit("Yathin OS (Mac with T2 chip)", t2); inb = 2 } }
+  ' "$f" > "$f.new" && mv "$f.new" "$f"
+  grep -q 'safe input mode' "$f" && echo "boot menu: input entries added to $f" || echo "WARN: no main entry found in $f"
+}
+
+add_isolinux isolinux/live.cfg
+add_grub boot/grub/grub.cfg
+true

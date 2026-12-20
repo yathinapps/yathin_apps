@@ -1,0 +1,11 @@
+#!/bin/sh
+# Yathin OS Terminal: the yathin command, language in the prompt and the startup tip.
+set -e
+chmod 755 /usr/bin/yathin
+chmod 644 /etc/profile.d/yathin-term.sh
+# gnome-terminal starts non-login shells, which read /etc/bash.bashrc but not /etc/profile.d
+if ! grep -q "yathin-term.sh" /etc/bash.bashrc 2>/dev/null; then
+  printf '\n# Yathin OS: coding language in the prompt + tip (yathin help)\n[ -r /etc/profile.d/yathin-term.sh ] && . /etc/profile.d/yathin-term.sh\n' >> /etc/bash.bashrc
+fi
+python3 -m py_compile /usr/lib/yathinos/yathin_cli.py
+yathin help >/dev/null

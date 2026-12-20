@@ -1,0 +1,3 @@
+#!/bin/sh
+# yathin: coding helper for the Terminal (Python: /usr/lib/yathinos/yathin_cli.py). Try: yathin help
+exec /usr/bin/python3 /usr/lib/yathinos/yathin_cli.py "$@"

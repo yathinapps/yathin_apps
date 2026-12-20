@@ -3,7 +3,7 @@
 Kids Mode, Feedback & Help and About Yathin OS.
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page wifi|personalize|shield|magic|face|ai|kids|hardware|feedback|about|account]
+  yathin-settings [--page wifi|personalize|accounts|shield|magic|face|ai|kids|hardware|feedback|about|account]
   yathin-settings --magic on|off|toggle      (Quick Settings toggle)
   yathin-settings --apply                    (login: push saved shortcuts + style into GNOME)
 """
@@ -50,6 +50,7 @@ CSS = """
 PAGES = [  # name, title, icon
     ("wifi", "Wi-Fi & Internet", "network-wireless-symbolic"),
     ("personalize", "Personalize", "preferences-desktop-wallpaper-symbolic"),
+    ("accounts", "Accounts", "system-users-symbolic"),
     ("shield", "Yathin Shield", "yathin-shield-symbolic"),
     ("magic", "Magic Cursor", "yathin-magic-cursor-symbolic"),
     ("face", "Face Cursor", "yathin-face-cursor-symbolic"),
@@ -229,7 +230,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.toasts.set_child(root)
         self.set_content(self.toasts)
 
-        builders = {"wifi": self.wifi_page, "personalize": self.personalize_page, "shield": self.shield_page,
+        builders = {"wifi": self.wifi_page, "personalize": self.personalize_page, "accounts": self.accounts_page, "shield": self.shield_page,
                     "magic": self.magic_page,
                     "face": self.face_page, "ai": self.ai_page, "kids": self.kids_page,
                     "feedback": self.feedback_page, "hardware": self.hardware_page,
@@ -942,6 +943,11 @@ class SettingsWindow(Adw.ApplicationWindow):
                        else "Thanks! Feedback #%s sent." % rid, 5)
             return False
         threading.Thread(target=work, daemon=True).start()
+
+    # ---------------------------------------------------------------- Accounts
+    def accounts_page(self):
+        from accounts_page import AccountsPage
+        return AccountsPage(self.toast, lambda: self)
 
     # ---------------------------------------------------------------- Hardware
     def hardware_page(self):

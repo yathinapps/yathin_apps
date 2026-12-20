@@ -1,0 +1,209 @@
+#!/usr/bin/python3
+"""Cue Store root helper (run through pkexec; polkit action org.yathinos.cuestore).
+
+  cuestore-helper install APP_ID...     flatpak install --system --app flathub APP_ID...
+  cuestore-helper remove APP_ID...      flatpak uninstall --system --app APP_ID... (Flathub apps only)
+  cuestore-helper update [APP_ID...]    flatpak update --system (all apps, or the given Flathub apps)
+  cuestore-helper apt-install PKG       Debian packages Cue Store curates (see APT_ALLOWED)
+  cuestore-helper apt-remove PKG
+
+Nothing else is allowed: every argument is checked before anything runs. Output is plain lines for the
+store to read:  PROGRESS <0-100>  |  STATUS <text>  |  DONE  |  ERROR <text>
+
+Yathin OS · Created by Yathin Pedamallu · Part of Yathin Looops
+"""
+import os
+import re
+import subprocess
+import sys
+
+FLATHUB = "flathub"
+FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+# Debian packages Cue Store may install. Waydroid isn't in Debian 12, so it comes from the Waydroid
+# project's own free repository (repo.waydro.id), added only when someone installs it.
+APT_ALLOWED = {
+    "waydroid": ["waydroid", "weston"],     # weston runs Android in a window on the Xorg desktop
+}
+WAYDROID_KEY = "/usr/share/keyrings/waydroid.gpg"
+WAYDROID_LIST = "/etc/apt/sources.list.d/waydroid.list"
+WAYDROID_LINE = "deb [signed-by=%s] https://repo.waydro.id/ bookworm main\n" % WAYDROID_KEY
+
+# A Flatpak application ID: reverse-DNS, 3+ parts, letters/digits/_ (and - after the first part),
+# no part starting with a digit in the first segment, at most 255 chars. No refs, no branches, no options.
+_ID_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_][A-Za-z0-9_-]*){2,}$")
+# runtimes, SDKs and extensions are never apps a person installs from the store
+_NOT_APPS = ("org.freedesktop.", "org.gnome.Platform", "org.gnome.Sdk", "org.kde.Platform", "org.kde.Sdk",
+             "org.gtk.Gtk3theme.")
+_PCT = re.compile(r"(\d{1,3})%")
+
+
+class Refused(Exception):
+    pass
+
+
+def valid_app_id(app_id):
+    if not isinstance(app_id, str) or not 3 <= len(app_id) <= 255:
+        return False
+    if not _ID_RE.match(app_id):
+        return False
+    if any(app_id.startswith(p) for p in _NOT_APPS):
+        return False
+    if app_id.endswith((".Debug", ".Locale", ".Sources")):
+        return False
+    return True
+
+
+def check(argv):
+    """Validates the whole command line. Returns (action, args) or raises Refused."""
+    if not argv:
+        raise Refused("no action")
+    action, args = argv[0], list(argv[1:])
+    if action in ("install", "remove"):
+        if not args:
+            raise Refused("%s needs at least one app ID" % action)
+    elif action == "update":
+        pass
+    elif action in ("apt-install", "apt-remove"):
+        if len(args) != 1 or args[0] not in APT_ALLOWED:
+            raise Refused("not an allowed package: %s" % " ".join(args))
+        return action, args
+    else:
+        raise Refused("not allowed: %s" % action)
+    if len(args) > 16:
+        raise Refused("too many apps at once")
+    for a in args:
+        if not valid_app_id(a):
+            raise Refused("not a Flathub app ID: %r" % a)
+    if len(set(args)) != len(args):
+        raise Refused("duplicate app ID")
+    return action, args
+
+
+def flatpak_cmd(action, args):
+    """The exact flatpak command for a checked action (always --system, always apps, never interactive)."""
+    if action == "install":
+        return ["flatpak", "install", "--system", "--app", "-y", "--noninteractive", FLATHUB] + args
+    if action == "remove":
+        return ["flatpak", "uninstall", "--system", "--app", "-y", "--noninteractive"] + args
+    if action == "update":
+        return ["flatpak", "update", "--system", "--app", "-y", "--noninteractive"] + args
+    raise Refused(action)
+
+
+def say(*parts):
+    print(" ".join(str(p) for p in parts), flush=True)
+
+
+def run_streamed(cmd):
+    """Runs cmd in a pseudo-terminal so flatpak/apt print their live progress; turns it into PROGRESS lines."""
+    import pty
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ["LANG"] = os.environ["LC_ALL"] = "C.UTF-8"
+        os.environ["DEBIAN_FRONTEND"] = "noninteractive"
+        os.environ["TERM"] = "xterm"
+        try:
+            os.execvp(cmd[0], cmd)
+        finally:
+            os._exit(127)
+    buf, last = b"", -1
+    while True:
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        buf += chunk
+        parts = re.split(rb"[\r\n]", buf)
+        buf = parts.pop()
+        for p in parts:
+            line = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", p.decode("utf-8", "replace")).strip()
+            if not line:
+                continue
+            m = _PCT.findall(line)
+            if m:
+                pct = min(100, int(m[-1]))
+                if pct != last:
+                    say("PROGRESS", pct)
+                    last = pct
+            else:
+                say("STATUS", line[:200])
+    _, status = os.waitpid(pid, 0)
+    return os.waitstatus_to_exitcode(status)
+
+
+def origin(app_id):
+    try:
+        r = subprocess.run(["flatpak", "info", "--system", "--show-origin", app_id], capture_output=True, text=True,
+                           timeout=60)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def ensure_flathub():
+    r = subprocess.run(["flatpak", "remotes", "--system", "--columns=name"], capture_output=True, text=True)
+    if FLATHUB not in r.stdout.split():
+        say("STATUS", "Adding Flathub")
+        subprocess.run(["flatpak", "remote-add", "--system", "--if-not-exists", FLATHUB, FLATHUB_URL], check=True)
+
+
+def ensure_waydroid_repo():
+    if not os.path.exists(WAYDROID_KEY):
+        say("STATUS", "Getting the Waydroid signing key")
+        subprocess.run(["curl", "-fsSL", "--proto", "=https", "https://repo.waydro.id/waydroid.gpg", "-o",
+                        WAYDROID_KEY], check=True)
+    if not os.path.exists(WAYDROID_LIST):
+        with open(WAYDROID_LIST, "w") as f:
+            f.write(WAYDROID_LINE)
+
+
+def apt(action, pkg):
+    names = APT_ALLOWED[pkg]
+    if action == "apt-install":
+        if pkg == "waydroid":
+            ensure_waydroid_repo()
+        say("STATUS", "Updating package lists")
+        subprocess.run(["apt-get", "update", "-q"], stdout=subprocess.DEVNULL)
+        rc = run_streamed(["apt-get", "install", "-y", "-q", "--no-install-recommends", "-o",
+                           "Dpkg::Progress-Fancy=0", "-o", "APT::Status-Fd=1"] + names)
+        if rc == 0 and pkg == "waydroid":
+            subprocess.run(["systemctl", "enable", "--now", "waydroid-container.service"])
+            say("STATUS", "Downloading Android (this can take a while)")
+            rc = run_streamed(["waydroid", "init"])
+        return rc
+    return run_streamed(["apt-get", "remove", "-y", "-q", names[0]])
+
+
+def main(argv):
+    if os.geteuid() != 0:
+        say("ERROR", "cuestore-helper must run as root (through pkexec)")
+        return 1
+    try:
+        action, args = check(argv)
+        if action.startswith("apt-"):
+            rc = apt(action, args[0])
+        else:
+            ensure_flathub()
+            if action in ("remove", "update"):
+                for a in args:
+                    if origin(a) != FLATHUB:
+                        raise Refused("%s is not an installed Flathub app" % a)
+            rc = run_streamed(flatpak_cmd(action, args))
+    except Refused as e:
+        say("ERROR", "refused:", e)
+        return 2
+    except Exception as e:  # noqa: BLE001
+        say("ERROR", e)
+        return 1
+    if rc == 0:
+        say("PROGRESS", 100)
+        say("DONE")
+    else:
+        say("ERROR", "exit code %d" % rc)
+    return 0 if rc == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

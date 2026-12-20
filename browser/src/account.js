@@ -83,7 +83,7 @@ async function finish(credential) {
 }
 
 // The small "Finish signing in in your browser" window shown while Prism waits. A local data: page with no
-// preload; its two buttons only change the URL hash, which the main process watches.
+// preload; its two buttons only change document.title, which the main process watches.
 const WAIT_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Sign in to Prism</title><style>
 html,body{margin:0;height:100%;font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;background:#fdfbff;color:#1c1b22;user-select:none}
 @media(prefers-color-scheme:dark){html,body{background:#131318;color:#e6e1f0}button.l{color:#a8c7fa!important}}
@@ -95,8 +95,8 @@ button{font:inherit;border:0;border-radius:999px;padding:8px 18px;cursor:pointer
 button.c{background:#e8e3f7;color:#1c1b22}button.l{background:none;color:#0b57d0}
 </style></head><body><main><div class="bar"></div><div class="spin"></div><h1>Finish signing in in your browser</h1>
 <p>We opened a Google sign-in page in your web browser. Come back here when it says you're signed in.</p>
-<button class="l" onclick="location.hash='reopen-'+Date.now()">Open the page again</button>
-<button class="c" onclick="location.hash='cancel-'+Date.now()">Cancel</button></main></body></html>`;
+<button class="l" onclick="document.title='prism:reopen:'+Date.now()">Open the page again</button>
+<button class="c" onclick="document.title='prism:cancel:'+Date.now()">Cancel</button></main></body></html>`;
 
 function focusWin(w) {
   if (!w || w.isDestroyed()) return;
@@ -123,10 +123,11 @@ async function startSignIn(parent, opts) {
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  win.webContents.on('did-navigate-in-page', (e, u) => {
-    const h = String(u).split('#')[1] || '';
-    if (h.startsWith('reopen')) Promise.resolve(open(url)).catch(() => {});
-    else if (h.startsWith('cancel')) lb.cancel();
+  // The buttons signal by setting document.title (hash changes on a data: page don't reach the main process).
+  win.on('page-title-updated', (e, t) => {
+    e.preventDefault();
+    if (/^prism:reopen:/.test(t)) Promise.resolve(open(url)).catch(() => {});
+    else if (/^prism:cancel:/.test(t)) lb.cancel();
   });
   win.once('ready-to-show', () => win.show());
   win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(WAIT_HTML)).catch(() => {});

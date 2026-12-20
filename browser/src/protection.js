@@ -53,7 +53,7 @@ const BRANDS = {
   icloud: ['icloud.com', 'apple.com'],
   google: ['google.com', 'googleusercontent.com', 'gstatic.com', 'googleapis.com', 'youtube.com', 'gmail.com', 'goo.gl', 'g.co', 'withgoogle.com', 'blog.google', 'google'],
   gmail: ['gmail.com', 'google.com'],
-  microsoft: ['microsoft.com', 'live.com', 'office.com', 'outlook.com', 'microsoftonline.com', 'msn.com', 'bing.com', 'xbox.com', 'azure.com', 'windows.com', 'office365.com', 'sharepoint.com', 'skype.com'],
+  microsoft: ['microsoft.com', 'live.com', 'office.com', 'outlook.com', 'microsoftonline.com', 'msn.com', 'bing.com', 'xbox.com', 'azure.com', 'windows.com', 'office365.com', 'sharepoint.com', 'skype.com', 'microsoft365.com', 'onenote.com', 'onedrive.com', 'clipchamp.com', 'cloud.microsoft', 'microsoft'],
   outlook: ['outlook.com', 'live.com', 'microsoft.com', 'office.com'],
   office365: ['office365.com', 'office.com', 'microsoft.com'],
   amazon: ['amazon.com', 'amazon.in', 'amazon.co.uk', 'amazon.de', 'amazon.ca', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.co.jp', 'amazon.com.au', 'amazonaws.com', 'media-amazon.com', 'a2z.com', 'amazon.dev'],

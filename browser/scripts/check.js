@@ -20,5 +20,18 @@ function walk(dir) {
   }
 }
 walk(root);
+// Scam Guard must not flag the web apps Yathin OS opens (Microsoft's *.cloud.microsoft, live.com, clipchamp.com)
+// and must still catch typosquats.
+try {
+  const prot = require(path.join(root, 'src', 'protection.js'));
+  for (const h of ['word.cloud.microsoft', 'excel.cloud.microsoft', 'powerpoint.cloud.microsoft', 'onenote.cloud.microsoft',
+                   'outlook.live.com', 'to-do.live.com', 'app.clipchamp.com', 'teams.live.com', 'drive.google.com']) {
+    const r = prot.lookalike(h);
+    if (r) { bad++; console.error('✗ Scam Guard false positive:', h, r); }
+  }
+  for (const h of ['paypa1.com', 'icl0ud.com', 'paypal.com.evil.net', 'microsoft-login-verify.xyz']) {
+    if (!prot.lookalike(h)) { bad++; console.error('✗ Scam Guard missed:', h); }
+  }
+} catch (e) { bad++; console.error('✗ protection checks', e.message); }
 console.log(bad ? `${bad} problem(s) in ${n} files` : `ok: ${n} files checked`);
 process.exit(bad ? 1 : 0);

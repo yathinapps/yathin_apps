@@ -25,22 +25,22 @@ Prism uses the Chromium engine, so websites work just like they do in Chrome. It
 
 ## Download
 
-Get the latest version from the **[Cue Prism 1.0.3 release](https://github.com/yathinapps/yathin_apps/releases/tag/cue-prism-v1.0.3)**.
+Get the latest version from the **[Cue Prism 1.0.4 release](https://github.com/yathinapps/yathin_apps/releases/tag/cue-prism-v1.0.4)**.
 
 | Your computer | File |
 |---|---|
-| Windows 10 / 11 (installer) | `CuePrism-Setup-1.0.3.exe` |
-| Windows (portable, no install) | `CuePrism-Portable-1.0.3.exe` |
-| macOS (Intel and Apple Silicon) | `CuePrism-1.0.3.dmg` |
-| Linux (any distro) | `CuePrism-1.0.3.AppImage` |
-| Debian / Ubuntu / Yathin OS | `cue-prism_1.0.3_amd64.deb` |
+| Windows 10 / 11 (installer) | `CuePrism-Setup-1.0.4.exe` |
+| Windows (portable, no install) | `CuePrism-Portable-1.0.4.exe` |
+| macOS (Intel and Apple Silicon) | `CuePrism-1.0.4.dmg` |
+| Linux (any distro) | `CuePrism-1.0.4.AppImage` |
+| Debian / Ubuntu / Yathin OS | `cue-prism_1.0.4_amd64.deb` |
 
 ## Opening Prism the first time
 
 Prism is free, so it isn't signed with a paid certificate. Your computer will ask you to confirm the first time you open it. That's normal.
 
 ### Windows: "Windows protected your PC" (SmartScreen)
-1. Run `CuePrism-Setup-1.0.3.exe` (or the portable `.exe`).
+1. Run `CuePrism-Setup-1.0.4.exe` (or the portable `.exe`).
 2. When the blue SmartScreen box appears, click **More info**.
 3. Click **Run anyway**.
 
@@ -54,8 +54,8 @@ If macOS says the app "is damaged", open Terminal and run:
 On newer macOS versions you can also go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ### Linux
-- **AppImage**: `chmod +x CuePrism-1.0.3.AppImage && ./CuePrism-1.0.3.AppImage` (some distros need `libfuse2`).
-- **.deb**: `sudo apt install ./cue-prism_1.0.3_amd64.deb`, then open **Prism** from your apps menu.
+- **AppImage**: `chmod +x CuePrism-1.0.4.AppImage && ./CuePrism-1.0.4.AppImage` (some distros need `libfuse2`).
+- **.deb**: `sudo apt install ./cue-prism_1.0.4_amd64.deb`, then open **Prism** from your apps menu.
 
 ## Make Prism your default browser
 Go to **⋮ → Prism settings → Default browser → Make default**. On Windows, this opens *Settings → Default apps*, where you pick **Prism** as your web browser.

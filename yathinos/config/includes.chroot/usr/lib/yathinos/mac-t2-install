@@ -4,6 +4,7 @@
 # On an installed system it also rebuilds them automatically after every kernel update and adds the
 # kernel options t2linux recommends (intel_iommu=on iommu=pt pcie_ports=compat).
 set -e
+[ $# -eq 0 ] || { echo "usage: mac-t2-install (takes no arguments; fixed package set)"; exit 2; }
 KVER=$(uname -r)
 export DEBIAN_FRONTEND=noninteractive
 PK="linux-headers-$KVER linux-headers-amd64 git gcc make"

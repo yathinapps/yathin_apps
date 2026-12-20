@@ -2,6 +2,7 @@
 # Runs as root via pkexec: add Google's official Chrome apt repo (same file name/format
 # Chrome's own package uses, so its updater keeps it) and install google-chrome-stable.
 set -e
+[ $# -eq 0 ] || { echo "usage: get-chrome-root (takes no arguments; installs only google-chrome-stable)"; exit 2; }
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q || true
 apt-get install -y -q curl gnupg ca-certificates

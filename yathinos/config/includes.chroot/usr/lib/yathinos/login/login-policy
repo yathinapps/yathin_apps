@@ -24,6 +24,9 @@ if is_live; then
   exit 0
 fi
 
+# every boot of the installed system: no passwordless sudo, root locked, no guest, firewall on (first boot)
+/usr/lib/yathinos/login/harden || true
+
 [ -f "$STAMP" ] && exit 0
 if [ -f "$CONF" ]; then
   sed -i -e 's/^[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable = false/' \

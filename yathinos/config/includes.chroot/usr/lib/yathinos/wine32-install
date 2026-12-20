@@ -2,6 +2,7 @@
 # Yathin OS: installs the 32-bit half of Wine (run through pkexec on the first Windows app run).
 # The ISO ships 64-bit Wine only, to stay under 1.9 GB; most Windows installers are 32-bit.
 set -e
+[ $# -eq 0 ] || { echo "usage: wine32-install (takes no arguments; installs only wine32:i386)"; exit 2; }
 export DEBIAN_FRONTEND=noninteractive
 dpkg --print-foreign-architectures | grep -qx i386 || dpkg --add-architecture i386
 PKGS="wine32:i386 libwine:i386 libgl1-mesa-dri:i386"

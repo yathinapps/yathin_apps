@@ -6,7 +6,7 @@ set -e
 
 chmod 755 /usr/lib/yathinos/login/login-policy /usr/lib/yathinos/login/patch-gdm-theme \
           /usr/lib/yathinos/login/accounts-helper /usr/lib/yathinos/login/passwd-helper \
-          /usr/lib/yathinos/login/kids-first-login
+          /usr/lib/yathinos/login/kids-first-login /usr/lib/yathinos/login/harden
 chmod 644 /usr/lib/yathinos/login/accountslib.py /usr/share/polkit-1/actions/org.yathinos.accounts.policy
 
 # boot-time policy (runs before GDM)

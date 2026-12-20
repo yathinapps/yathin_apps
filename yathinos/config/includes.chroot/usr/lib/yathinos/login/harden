@@ -1,0 +1,43 @@
+#!/bin/sh
+# Yathin OS hardening for the INSTALLED system (run by login-policy at every boot, before the login
+# screen; never on the live USB, where passwordless sudo is fine because there is no password yet).
+#  - no passwordless sudo: drop NOPASSWD sudoers files/lines (live-config's /etc/sudoers.d/live etc.)
+#  - root stays locked (people use their own admin account + sudo/pkexec)
+#  - no guest session (LightDM, if one was ever installed)
+#  - first boot only: the firewall is on (deny incoming); after that Shield's switch is the source of truth
+# Shield's automatic security updates are left as they are.
+# Tests: ROOT=<dir> RUN=echo harden   (works on a copy, prints the commands instead of running them)
+set -u
+ROOT="${ROOT:-}"
+RUN="${RUN:-}"
+run() { if [ -n "$RUN" ]; then echo "RUN: $*"; else "$@" >/dev/null 2>&1; fi; }
+D="$ROOT/etc/sudoers.d"
+if [ -d "$D" ]; then
+  for f in "$D"/*; do
+    [ -f "$f" ] || continue
+    if grep -qE '^[^#]*NOPASSWD' "$f"; then rm -f "$f"; echo "harden: removed passwordless sudo file $(basename "$f")"; fi
+  done
+fi
+if [ -f "$ROOT/etc/sudoers" ] && grep -qE '^[^#]*NOPASSWD' "$ROOT/etc/sudoers"; then
+  sed -i -E 's/^([^#]*NOPASSWD.*)$/# disabled by Yathin OS: \1/' "$ROOT/etc/sudoers"
+  echo "harden: disabled NOPASSWD lines in /etc/sudoers"
+fi
+run passwd -l root || true
+for f in "$ROOT"/etc/lightdm/lightdm.conf "$ROOT"/etc/lightdm/lightdm.conf.d/*.conf; do
+  [ -f "$f" ] || continue
+  if grep -q '^allow-guest' "$f"; then sed -i 's/^allow-guest.*/allow-guest=false/' "$f"; fi
+done
+if [ -d "$ROOT/etc/lightdm" ]; then
+  mkdir -p "$ROOT/etc/lightdm/lightdm.conf.d"
+  printf '[Seat:*]\nallow-guest=false\n' > "$ROOT/etc/lightdm/lightdm.conf.d/50-yathinos-no-guest.conf"
+fi
+STAMP="$ROOT/var/lib/yathinos/firewall-firstboot.done"
+if [ ! -f "$STAMP" ]; then
+  if [ -n "$RUN" ] || command -v ufw >/dev/null 2>&1; then
+    run ufw default deny incoming || true
+    run ufw default allow outgoing || true
+    run ufw --force enable || true
+  fi
+  mkdir -p "$(dirname "$STAMP")" && touch "$STAMP"
+fi
+exit 0

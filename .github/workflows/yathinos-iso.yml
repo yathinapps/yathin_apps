@@ -16,25 +16,31 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.2-amd64.iso
+  ISO: yathinos-0.2.3-amd64.iso
 
 jobs:
   t2-driver:
-    name: Apple T2 driver builds for the Debian 12 kernel
+    # informational only: Macs boot the t2linux kernel ("Yathin OS (Mac with T2 chip)"), which has the T2
+    # drivers built in; apple-bce for the default 6.12 backports kernel is best effort
+    name: Apple T2 driver builds for the bookworm-backports kernel (non-blocking)
     runs-on: ubuntu-latest
     container: debian:bookworm
     timeout-minutes: 20
+    continue-on-error: true
     steps:
       - name: Git for checkout
         run: apt-get update -q && apt-get install -y -q git ca-certificates
       - uses: actions/checkout@v4
         with:
           sparse-checkout: yathinos
-      - name: Compile apple-bce (+ Touch Bar) against linux-headers-amd64
+      - name: Compile apple-bce (+ Touch Bar) against bookworm-backports linux-headers-amd64
         run: |
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends linux-headers-amd64 gcc make kmod
+          echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/bookworm-backports.list
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -t bookworm-backports linux-headers-amd64
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends gcc make kmod
           KVER=$(ls /lib/modules | sort -V | tail -1)
-          echo "Debian 12 kernel headers: $KVER"
+          echo "bookworm-backports kernel headers: $KVER"
           sh yathinos/config/includes.chroot/usr/lib/yathinos/build-apple-t2 "$KVER" /tmp/t2src
           ls -la /lib/modules/$KVER/updates
           modinfo /lib/modules/$KVER/updates/apple-bce.ko | grep -E '^(filename|vermagic|alias)'
@@ -65,27 +71,14 @@ jobs:
           done
           sh -n yathinos/config/hooks/normal/0100-yathinos.hook.chroot && bash -n yathinos/build.sh
           A=yathinos/config/includes.chroot/usr/share/applications
-          desktop-file-validate $A/yathin-web-*.desktop $A/yathin-wifi.desktop \
-            $A/yathin-wine.desktop $A/yathin-terminal.desktop $A/yathin-code.desktop $A/yathin-dev.desktop \
-            $A/yathin-blocks.desktop $A/yathin-scratch.desktop \
-            yathinos/config/includes.chroot/etc/xdg/autostart/yathin-demo-tour.desktop
-          echo "desktop-file-validate: new .desktop files OK"
-          python3 yathinos/tests/test_kids_mode.py
-          python3 yathinos/tests/test_dev.py
-          python3 yathinos/tests/test_face_logic.py
-          python3 yathinos/tests/test_scam_check.py
-          python3 yathinos/tests/test_feedback.py
-          python3 yathinos/tests/test_nmwifi.py
-          python3 yathinos/tests/test_webapps.py
-          python3 yathinos/tests/test_hwinfo.py
+          # every launcher and autostart entry the image ships
+          desktop-file-validate $A/*.desktop yathinos/config/includes.chroot/etc/xdg/autostart/*.desktop
+          echo "desktop-file-validate: $(ls $A/*.desktop yathinos/config/includes.chroot/etc/xdg/autostart/*.desktop | wc -l) .desktop files OK"
           python3 -m py_compile $L/cuestore/*.py $L/cuestore/cuestore-helper && sh -n yathinos/config/hooks/normal/0500-cuestore.hook.chroot
-          desktop-file-validate $A/yathin-cuestore.desktop $A/yathin-open-foreign.desktop
-          python3 yathinos/tests/test_cuestore_helper.py
-          python3 yathinos/tests/test_cuestore.py
-          python3 yathinos/tests/test_open_foreign.py
-          python3 yathinos/tests/test_term.py
-          python3 yathinos/tests/test_system_tools.py
-          python3 yathinos/tests/test_hardening.py
+          for h in yathinos/config/hooks/normal/*.hook.chroot; do sh -n "$h"; done
+          bash -n yathinos/tests/qemu_qa.sh
+          # every unit test in yathinos/tests
+          for t in yathinos/tests/test_*.py; do echo "== $t"; python3 "$t"; done
           for f in build-apple-t2 mac-t2-install t2-notice; do sh -n $L/$f; done
           sh -n yathinos/config/hooks/normal/0110-laptop-input.hook.chroot
           sh -n yathinos/config/hooks/normal/0910-yathinos-input-menu.hook.binary
@@ -104,9 +97,8 @@ jobs:
 
   iso:
     name: Build ISO + release + QEMU boot
-    needs: t2-driver
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,29 +125,47 @@ jobs:
           cat $WORK/out/prism.txt || true
           SIZE=$(stat -c %s $WORK/out/$ISO); echo "ISO size: $SIZE bytes ($(( SIZE / 1048576 )) MiB)"
           if [ "$SIZE" -ge 1900000000 ]; then echo "::error::ISO is $SIZE bytes, at or over the 1.9 GB limit (GitHub's per-file limit is 2 GiB). Move big packages to install-on-demand."; exit 1; fi
-      - name: Laptop input check (apple-bce in the squashfs and the initramfs, boot menu entries)
+      - name: Mac check (T2 kernel + t2bce modules, Mac boot entries, grub.d script, Mac Wi-Fi firmware tool, T2 audio)
         run: |
           sudo apt-get install -y -q squashfs-tools initramfs-tools-core xorriso zstd >/dev/null
           SQ=$WORK/lb/binary/live/filesystem.squashfs
-          sudo unsquashfs -l "$SQ" 2>/dev/null | grep -E 'apple-(bce|ibridge|touchbar)\.ko' | tee /tmp/sq.txt || true
-          grep -q 'apple-bce\.ko' /tmp/sq.txt || { echo "::error::apple-bce.ko is not in the squashfs"; exit 1; }
-          # the ISO's own files, still in live-build's binary tree
-          mkdir -p /tmp/isoc && B=$WORK/lb/binary
-          sudo cp $B/live/initrd.img* $B/boot/grub/grub.cfg $B/isolinux/live.cfg /tmp/isoc/ 2>/dev/null || true
-          sudo chmod -R a+rX /tmp/isoc
-          for I in /tmp/isoc/initrd.img*; do
-            echo "== $(basename $I)"
-            lsinitramfs "$I" | grep -E '/(apple-bce|applespi|i2c-hid-acpi|hid-multitouch|intel-ish-ipc|amd_sfh|psmouse|pinctrl-[a-z]+)\.ko(\.xz|\.zst)?$' | sed 's#.*/##' | sort -u | tee /tmp/ird.txt
-            grep -q 'apple-bce\.ko' /tmp/ird.txt || { echo "::error::apple-bce is not in the initramfs ($I)"; exit 1; }
-            # unpack with Debian's own initramfs-tools (the runner's Ubuntu may use dracut or a newer format)
-            M=/tmp/conf-modules.txt
-            sudo docker run --rm -v "$(dirname "$I"):/i:ro" debian:bookworm sh -c \
-              "apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends initramfs-tools-core zstd xz-utils cpio >/dev/null \
-               && D=\$(mktemp -d) && unmkinitramfs /i/$(basename "$I") \$D && cat \$(find \$D -path '*/conf/modules' | head -1)" > "$M" || true
-            grep -qE '^[[:space:]]*apple-bce([[:space:]].*)?$' "$M" 2>/dev/null || { echo "::error::apple-bce is not listed in the initramfs conf/modules ($I)"; cat "$M"; exit 1; }
-            echo "conf/modules lists $(grep -vc '^#' "$M") modules, apple-bce included"
+          B=$WORK/lb/binary
+          sudo unsquashfs -l "$SQ" > /tmp/sq-all.txt 2>/dev/null
+          T2V=$(sudo unsquashfs -cat "$SQ" etc/yathinos/t2-kernel 2>/dev/null | tr -d '[:space:]')
+          echo "T2 kernel recorded in the image: '$T2V'"
+          [ -n "$T2V" ] || { echo "::error::/etc/yathinos/t2-kernel missing (0120-mac-t2 hook)"; exit 1; }
+          grep -q "/boot/vmlinuz-$T2V\$" /tmp/sq-all.txt || { echo "::error::T2 kernel /boot/vmlinuz-$T2V not in the squashfs"; exit 1; }
+          for m in t2bce_core t2bce_vhci t2bce_audio; do
+            grep -qE "/lib/modules/$T2V/.*/$m\.ko(\.xz|\.zst)?\$" /tmp/sq-all.txt \
+              && echo "OK $m.ko for $T2V" || { echo "::error::$m.ko not in /lib/modules/$T2V"; exit 1; }
           done
-          grep -c 'safe input mode' /tmp/isoc/grub.cfg /tmp/isoc/live.cfg || echo "::warning::safe input mode boot entry missing"
+          grep -qE '/lib/modules/[^/]*-amd64/updates/apple-bce\.ko' /tmp/sq-all.txt && echo "OK apple-bce for the default kernel (best effort)" \
+            || echo "::warning::apple-bce not built for the default kernel (Macs use the T2 entry)"
+          # live boot files for the Mac entry, and its initrd has the t2bce modules
+          ls -la $B/live/
+          [ -s "$B/live/vmlinuz-$T2V" ] && [ -s "$B/live/initrd.img-$T2V" ] || { echo "::error::live/vmlinuz-$T2V or live/initrd.img-$T2V missing on the ISO"; exit 1; }
+          lsinitramfs "$B/live/initrd.img-$T2V" | grep -oE 't2bce_[a-z]+\.ko' | sort -u | tee /tmp/t2ird.txt
+          grep -q 't2bce_core\.ko' /tmp/t2ird.txt || { echo "::error::t2bce modules are not in the T2 initrd"; exit 1; }
+          # boot menu: Mac entry in grub.cfg + Apple SMBIOS auto-pick in config.cfg
+          grep -n 'yathin-mac-t2\|Mac with T2 chip' $B/boot/grub/grub.cfg || { echo "::error::no Mac (T2) entry in the ISO grub.cfg"; exit 1; }
+          grep -q "vmlinuz-$T2V" $B/boot/grub/grub.cfg || { echo "::error::Mac entry does not boot vmlinuz-$T2V"; exit 1; }
+          grep -q 'pm_async=off' $B/boot/grub/grub.cfg || { echo "::error::T2 kernel options missing in grub.cfg"; exit 1; }
+          grep -q 'smbios --type 1' $B/boot/grub/config.cfg && grep -q 'Apple Inc.' $B/boot/grub/config.cfg \
+            && grep -q 'default=yathin-mac-t2' $B/boot/grub/config.cfg || { echo "::error::Apple SMBIOS check missing in boot/grub/config.cfg"; exit 1; }
+          grep -q 'Mac with T2 chip' $B/isolinux/live.cfg || echo "::warning::isolinux has no Mac (T2) entry"
+          grep -c 'safe input mode' $B/boot/grub/grub.cfg $B/isolinux/live.cfg || echo "::warning::safe input mode boot entry missing"
+          # installed systems: grub.d script, Mac Wi-Fi firmware tool, T2 audio config
+          for f in etc/grub.d/09_yathin_mac_t2 usr/lib/yathinos/mac-wifi-firmware usr/lib/yathinos/macfw.py \
+                   usr/share/polkit-1/actions/org.yathinos.macwifi.policy; do
+            grep -q "/$f\$" /tmp/sq-all.txt && echo "OK /$f" || { echo "::error::/$f not in the squashfs"; exit 1; }
+          done
+          sudo unsquashfs -lls "$SQ" etc/grub.d/09_yathin_mac_t2 2>/dev/null | grep -q -- '-rwx' || { echo "::error::09_yathin_mac_t2 is not executable"; exit 1; }
+          sudo unsquashfs -cat "$SQ" var/lib/dpkg/status > /tmp/dpkg-status
+          for p in apple-t2-audio-config tiny-dfr-adv apple-firmware-script "linux-image-$T2V"; do
+            awk -v p="$p" '$0=="Package: "p{f=1} f&&/^Status:/{print; exit}' /tmp/dpkg-status | grep -q 'install ok installed' \
+              && echo "OK package $p" || { echo "::error::package $p not installed in the image"; exit 1; }
+          done
+          grep -iE 'alsa/cards/.*t2|apple.?t2|AppleT2' /tmp/sq-all.txt | head -5 || echo "::warning::no T2 audio profile files matched by name"
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -165,6 +175,26 @@ jobs:
             ${{ env.WORK }}/out/build.log
             ${{ env.WORK }}/out/toolchain.txt
             ${{ env.WORK }}/out/prism.txt
+          if-no-files-found: ignore
+      - name: QEMU tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ovmf parted qemu-system-x86 ffmpeg python3-pil xorriso squashfs-tools dosfstools e2fsprogs >/dev/null
+          ls /usr/share/OVMF/
+      - name: Installed-system boot test (qemu_qa.sh install, blocking)
+        timeout-minutes: 70
+        run: |
+          rc=0
+          sudo bash yathinos/tests/qemu_qa.sh install $WORK/lb/binary/live/filesystem.squashfs $WORK/qa-install qa-install || rc=$?
+          sudo rm -f $WORK/qa-install/disk.img; sudo chown -R "$(id -u):$(id -g)" qa-install || true
+          echo "---- qemu_qa.sh install results ----"; cat qa-install/result.txt || true
+          exit $rc
+      - name: Upload install test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-install
+          path: qa-install/
           if-no-files-found: ignore
       - name: Prepare release files (split if over 2 GB)
         run: |
@@ -188,7 +218,7 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.2 (amd64)"
+            echo "## Yathin OS 0.2.3 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
             echo
@@ -204,20 +234,33 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.2" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.3" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.2" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.3" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'
+      - name: Live session checks (qemu_qa.sh live, non-blocking)
+        continue-on-error: true
+        timeout-minutes: 100
+        run: |
+          sudo bash yathinos/tests/qemu_qa.sh live $WORK/out/rel/$ISO $WORK/qa-live qa-live || true
+          sudo chown -R "$(id -u):$(id -g)" qa-live || true
+          echo "---- qemu_qa.sh live results ----"; cat qa-live/result.txt || true
+      - name: Upload live session screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-live-screenshots
+          path: qa-live/
+          if-no-files-found: ignore
       - name: Boot the ISO in QEMU and take screenshots
         continue-on-error: true
-        timeout-minutes: 75
+        timeout-minutes: 60
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q qemu-system-x86 python3-pil xorriso >/dev/null
           ACCEL="-accel tcg"
           if [ -e /dev/kvm ]; then
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -248,7 +291,7 @@ jobs:
           shot() { mon "screendump /tmp/q.ppm"
             python3 -c "from PIL import Image; Image.open('/tmp/q.ppm').save('qemu-shots/$1.png')" && echo "shot $1"; }
           N=0; SEEN=0; T0=$(date +%s)
-          while kill -0 $QPID 2>/dev/null && [ $(( $(date +%s) - T0 )) -lt 4200 ]; do
+          while kill -0 $QPID 2>/dev/null && [ $(( $(date +%s) - T0 )) -lt 3300 ]; do
             sleep 2
             EL=$(( $(date +%s) - T0 ))
             if [ $EL -ge 120 ] && [ ! -f qemu-shots/t120_desktop.png ]; then shot t120_desktop; fi

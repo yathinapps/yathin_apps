@@ -159,7 +159,8 @@ P
   else
     res "FAIL installed system did not reach the GDM sign-in"; exit 1
   fi
-  boot_disk installed-mac -smbios type=1,manufacturer="Apple Inc.",product="MacBookPro16,1"
+  # qemu option values: a literal comma is written as ",," (MacBookPro16,1 -> MacBookPro16,,1)
+  boot_disk installed-mac -smbios "type=1,manufacturer=Apple Inc.,product=MacBookPro16,,1"
   K=$(grep -a 'YINST kernel' "$S/installed-mac-markers.txt" | awk '{print $3}')
   case "$K" in *t2*) res "OK installed system on 'Apple Inc.' SMBIOS: GRUB picked the T2 kernel $K" ;;
                "") res "WARN installed system as a Mac: no kernel marker" ;;
@@ -207,6 +208,9 @@ UI=$(id -u $U)
 E="XDG_RUNTIME_DIR=/run/user/$UI DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UI/bus $(ev DISPLAY) $(ev WAYLAND_DISPLAY) $(ev XAUTHORITY) $(ev XDG_SESSION_TYPE) $(ev XDG_CURRENT_DESKTOP)"
 asu() { runuser -u $U -- env $E "$@"; }
 o env $E
+# close the Welcome window (and the Mac keyboard notice) so the screenshots show the desktop
+pkill -u $U -f 'yathin_welcome|yathin-welcome' ; pkill -u $U -f 't2-notice' ; sleep 3
+o welcome-open $(pgrep -u $U -f 'yathin_welcome|yathin-welcome' | wc -l)
 o clock-format $(asu gsettings get org.gnome.desktop.interface clock-format)
 o automatic-timezone $(asu gsettings get org.gnome.desktop.datetime automatic-timezone)
 o ntp $(timedatectl show -p NTP --value) timesyncd $(systemctl is-active systemd-timesyncd) tz $(timedatectl show -p Timezone --value)
@@ -292,9 +296,10 @@ fi
 # the ISO's own boot menu under UEFI: a PC, and a machine that says it is made by Apple
 for who in pc mac; do
   cp "$VARS" "$W/vars-grub-$who.fd"
-  SM=""; [ $who = mac ] && SM='-smbios type=1,manufacturer=Apple Inc.,product=MacBookPro16,1'
+  SM=()   # two separate arguments: -smbios and its value
+  [ $who = mac ] && SM=(-smbios "type=1,manufacturer=Apple Inc.,product=MacBookPro16,,1")
   qstart "grub-$who" -machine q35 -drive if=pflash,format=raw,readonly=on,file="$CODE" \
-    -drive if=pflash,format=raw,file="$W/vars-grub-$who.fd" -cdrom "$ISO" ${SM:+"$SM"}
+    -drive if=pflash,format=raw,file="$W/vars-grub-$who.fd" -cdrom "$ISO" "${SM[@]}"
   for t in 4 7 10; do sleep 3; shot "isogrub_${who}_${t}s"; done
   qstop
 done

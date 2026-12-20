@@ -66,10 +66,24 @@ assert "PKEXEC_UID" in open(os.path.join(LOGIN, "passwd-helper")).read()
 for f in glob.glob(ROOT + "/etc/polkit-1/rules.d/*.rules"):
     r = open(f).read()
     assert "org.freedesktop.policykit.exec" not in r and "org.yathinos." not in r, f
-# the only YES rule is the Wi-Fi one, and it names its NetworkManager actions one by one (no prefix match)
+# the only YES rules are the Wi-Fi one and the Power one; each names its actions one by one (no prefix match)
+POWER_ACTIONS = {"org.freedesktop.login1." + a for a in (
+    "power-off", "power-off-multiple-sessions", "reboot", "reboot-multiple-sessions",
+    "suspend", "suspend-multiple-sessions")}
+yes_rules = set()
 for f in glob.glob(ROOT + "/etc/polkit-1/rules.d/*.rules"):
     r = open(f).read()
+    if "polkit.Result.YES" in r and os.path.basename(f) == "50-yathinos-power.rules":
+        yes_rules.add(os.path.basename(f))
+        code = re.sub(r"(?m)//.*$", "", r)
+        assert set(re.findall(r'"(org\.freedesktop\.[A-Za-z0-9.-]+)"', code)) == POWER_ACTIONS, f
+        assert "indexOf(\"org.freedesktop.login1.\")" not in code and "startsWith" not in code, f
+        assert "ignore-inhibit" not in code and "NetworkManager" not in code, f
+        assert "subject.local" in code and "subject.active" in code, f
+        assert "auth_self" not in r and "AUTH_SELF" not in r, f
+        continue
     if "polkit.Result.YES" in r:
+        yes_rules.add(os.path.basename(f))
         assert os.path.basename(f) == "50-yathinos-networkmanager.rules", f
         assert "indexOf(\"org.freedesktop.NetworkManager.\")" not in r, "NetworkManager rule must not match every NM action"
         allowed = set(re.findall(r'"(org\.freedesktop\.NetworkManager\.[a-z.-]+)"', r))
@@ -78,6 +92,7 @@ for f in glob.glob(ROOT + "/etc/polkit-1/rules.d/*.rules"):
             assert "org.freedesktop.NetworkManager." + bad not in allowed, bad
         assert 'isInGroup("netdev")' in r and "subject.local" in r and "subject.active" in r, f
     assert "auth_self" not in r and "AUTH_SELF" not in r, f
+assert yes_rules <= {"50-yathinos-networkmanager.rules", "50-yathinos-power.rules"}, yes_rules
 
 # ---- ufw: the image ships the firewall on with incoming traffic denied
 hook = open(os.path.join(HERE, "..", "config", "hooks", "normal", "0100-yathinos.hook.chroot")).read()

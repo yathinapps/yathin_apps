@@ -68,20 +68,18 @@ def blobs(w, h, pal, seed=7, scale=1.0):
     return Image.blend(img, noise, 0.018)
 
 
-def logo_mark(size, fg=(255, 255, 255), bg=ACCENT):
-    """Rounded-square 'Y' mark."""
-    s = size * 4
-    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, s - 1, s - 1), radius=int(s * 0.3), fill=bg)
-    w = int(s * 0.1)
-    c = s / 2
-    d.line((s * 0.3, s * 0.27, c, s * 0.52), fill=fg, width=w)
-    d.line((s * 0.7, s * 0.27, c, s * 0.52), fill=fg, width=w)
-    d.line((c, s * 0.5, c, s * 0.75), fill=fg, width=w)
-    for x, y in ((s * 0.3, s * 0.27), (s * 0.7, s * 0.27), (c, s * 0.75)):
-        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=fg)
-    return im.resize((size, size), Image.LANCZOS)
+def logo_mark(size, fg=None, bg=None):
+    """The Yathin OS app icon: ribbon logo on a rounded near-black tile (art/brand_logo.py)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import brand_logo
+    return brand_logo.tile(size)
+
+
+def logo_bare(size):
+    """The ribbon logo on transparent, centred in a size x size square (for dark backgrounds)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import brand_logo
+    return brand_logo.mark_square(size)
 
 
 def centered(d, img_w, y, text, f, fill):
@@ -93,7 +91,7 @@ def boot_screen(w, h, subtitle=True):
     im = blobs(w, h, DARK, seed=3).convert("RGBA")
     d = ImageDraw.Draw(im)
     m = int(h * 0.16)
-    im.alpha_composite(logo_mark(m), ((w - m) // 2, int(h * 0.12)))
+    im.alpha_composite(logo_bare(m), ((w - m) // 2, int(h * 0.12)))
     centered(d, w, int(h * 0.12) + m + int(h * 0.03), "Yathin OS", font(int(h * 0.075), True), (255, 255, 255))
     if subtitle:
         centered(d, w, int(h * 0.12) + m + int(h * 0.13), "by Yathin Looops", font(int(h * 0.03)), (210, 200, 235))
@@ -108,7 +106,7 @@ def main(out, walls_only=False):
     wallpapers(out)
     # GDM login screen logo: mark + wordmark on transparent (the greeter background is dark)
     gl = Image.new("RGBA", (300, 64), (0, 0, 0, 0))
-    gl.alpha_composite(logo_mark(56), (0, 4))
+    gl.alpha_composite(logo_bare(60), (0, 2))
     ImageDraw.Draw(gl).text((70, 8), "Yathin OS", font=font(38, True), fill=(255, 255, 255))
     gl.save(os.path.join(out, "gdm-logo.png"))
     boot_screen(800, 600).save(os.path.join(out, "grub-live-splash.png"))          # live ISO GRUB (800x600)
@@ -116,7 +114,7 @@ def main(out, walls_only=False):
     boot_screen(1920, 1080).save(os.path.join(out, "grub-background.png"))        # installed system GRUB
     # Plymouth: transparent logo + wordmark, and a dot for the progress animation
     pl = Image.new("RGBA", (520, 300), (0, 0, 0, 0))
-    pl.alpha_composite(logo_mark(150), (185, 0))
+    pl.alpha_composite(logo_bare(170), (175, -10))
     d = ImageDraw.Draw(pl)
     centered(d, 520, 175, "Yathin OS", font(72, True), (255, 255, 255))
     pl.save(os.path.join(out, "plymouth-logo.png"))

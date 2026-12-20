@@ -55,8 +55,14 @@ def quiet_env():
     return env
 
 
+def prefix_version():
+    """Wine's version plus whether the 32-bit half is there: a prefix made without it has no 32-bit
+    Windows DLLs, so it is updated (wineboot -u) once wine32 arrives."""
+    return wine_version() + (" +wine32" if wine32_ready() else "")
+
+
 def prefix_ready(version=None):
-    version = version if version is not None else wine_version()
+    version = version if version is not None else prefix_version()
     try:
         with open(MARK) as f:
             return os.path.isdir(os.path.join(PREFIX, "drive_c")) and f.read().strip() == version
@@ -74,7 +80,7 @@ def setup_prefix(notify=True):
     os.makedirs(yc.RUNTIME_DIR, exist_ok=True)
     with open(lock_path, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        ver = wine_version()
+        ver = prefix_version()
         if prefix_ready(ver):
             return True
         if notify:
@@ -116,21 +122,47 @@ def wine32_ready(exists=os.path.exists):
                                     "/usr/lib/i386-linux-gnu/wine/i386-unix"))
 
 
-def ensure_wine32():
-    """First Windows app run: install wine32:i386 through pkexec. Keeps going with 64-bit Wine if it fails."""
-    if wine32_ready() or not os.path.exists(WINE32_HELPER):
-        return True
-    yc.notify("Getting Windows apps ready", "Adding 32-bit Windows app support (one time, about 400 MB).",
-              "system-software-install")
+def pe_arch(path):
+    """'x86', 'x64', 'arm64' or '' from a Windows program's PE header; 'msi' for .msi (pure, unit-tested)."""
+    if path.lower().endswith(".msi"):
+        return "msi"
     try:
-        ok = subprocess.run(["pkexec", WINE32_HELPER], stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, timeout=1800).returncode == 0
-    except Exception:  # noqa: BLE001
-        ok = False
-    if not ok:
-        yc.notify("32-bit support wasn't added", "64-bit Windows apps still work. Check your internet "
-                  "connection and open the app again.", "dialog-warning")
-    return ok
+        with open(path, "rb") as f:
+            head = f.read(4096)
+        if head[:2] != b"MZ":
+            return ""
+        off = int.from_bytes(head[0x3C:0x40], "little")
+        if off + 6 > len(head):
+            with open(path, "rb") as f:
+                f.seek(off)
+                pe = f.read(6)
+        else:
+            pe = head[off:off + 6]
+        if pe[:4] != b"PE\0\0":
+            return ""
+        machine = int.from_bytes(pe[4:6], "little")
+        return {0x14C: "x86", 0x8664: "x64", 0xAA64: "arm64"}.get(machine, "")
+    except OSError:
+        return ""
+
+
+def needs_wine32(path):
+    """32-bit programs, installers we can't read and .msi packages (their custom actions are usually 32-bit)."""
+    return pe_arch(path) != "x64"
+
+
+def ensure_wine32(path=""):
+    """Before a Windows app runs: the 32-bit half of Wine is install on click (yathin-get wine32 shows
+    "Installing Windows app support (32-bit)…", or a clear "Connect to the internet…" dialog when offline).
+    Returns True when the app can run."""
+    if wine32_ready():
+        return True
+    if path and not needs_wine32(path):
+        return True                       # a 64-bit program runs on the 64-bit Wine in the ISO
+    if not shutil.which("yathin-get"):
+        return os.path.exists(WINE32_HELPER) and subprocess.run(["pkexec", WINE32_HELPER]).returncode == 0
+    subprocess.run(["yathin-get", "wine32"])
+    return wine32_ready()
 
 
 def run_file(path):
@@ -138,7 +170,14 @@ def run_file(path):
     if not wine_bin():
         yc.notify("Windows apps aren't available", "Wine is not installed.", "dialog-error")
         return 1
-    ensure_wine32()
+    try:
+        import shield_scan
+        if not shield_scan.precheck(path):     # ClamAV (if installed) said it's a threat: quarantined
+            return 1
+    except Exception:
+        pass
+    if not ensure_wine32(path):
+        return 1                          # yathin-get already told the person why (offline or failed)
     if not prefix_ready():
         setup_prefix()
     env = base_env()

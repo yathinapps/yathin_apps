@@ -1,64 +1,152 @@
-#!/bin/sh
-# Extra live boot menu entries for laptops whose built-in keyboard or touchpad doesn't respond
-# (runs after 0900, which renamed the main entry to "Try or Install Yathin OS"):
-#   Yathin OS (safe input mode)   resets the PS/2 (i8042) controller and turns off its multiplexing,
-#                                 loop detection and PnP probing, for laptops whose keyboard/touchpad stay dead
-#   Yathin OS (Mac with T2 chip)  the kernel options t2linux recommends for 2018-2020 Intel Macs
-# Both are copies of the main entry with extra kernel options, in isolinux (BIOS) and GRUB (UEFI).
-SAFE="i8042.reset=1 i8042.nomux=1 i8042.noloop=1 i8042.nopnp=1"
-T2="intel_iommu=on iommu=pt pcie_ports=compat"
+#!/usr/bin/env python3
+"""Yathin OS live boot menu (runs in binary/ after 0900 renamed the main entry to "Try or Install Yathin OS").
 
-add_isolinux() {   # file
-  f="$1"; [ -f "$f" ] || return 0
-  grep -q 'safe input mode' "$f" && return 0
-  awk -v safe="$SAFE" -v t2="$T2" '
-    function flush(   i, k, tag, title, opts) {
-      if (!n) return
-      for (i = 1; i <= n; i++) print blk[i]
-      if (blk[1] ~ /^label / && blk[2] ~ /Try or Install Yathin OS/) {
-        for (k = 1; k <= 2; k++) {
-          tag = (k == 1) ? "safeinput" : "mact2"
-          title = (k == 1) ? "Yathin OS (safe input mode)" : "Yathin OS (Mac with T2 chip)"
-          opts = (k == 1) ? safe : t2
-          print ""
-          for (i = 1; i <= n; i++) {
-            l = blk[i]
-            if (l ~ /^label /) l = l "-" tag
-            else if (l ~ /menu label/) { sub(/menu label.*/, "menu label " title, l) }
-            else if (l ~ /menu default/) continue
-            else if (l ~ /^[ \t]*append /) l = l " " opts
-            if (l != "") print l
-          }
-        }
-        print ""
-      }
-      n = 0
-    }
-    /^label / { flush() }
-    { blk[++n] = $0 }
-    END { flush() }' "$f" > "$f.new" && mv "$f.new" "$f"
-  grep -q 'safe input mode' "$f" && echo "boot menu: input entries added to $f" || echo "WARN: no main entry found in $f"
-}
+GRUB (UEFI) and isolinux (BIOS) end up with:
+  Try or Install Yathin OS          the Debian kernel (bookworm-backports), default on every PC
+  Yathin OS (safe graphics)         live-build's fail-safe entry, kept
+  Yathin OS (safe input mode)       resets the PS/2 controller, for laptops whose keyboard/touchpad stay dead
+  Yathin OS (Mac with T2 chip)      the t2linux kernel + t2linux's kernel options; GRUB picks it by default on
+                                    Apple hardware (bootloaders/grub-pc/config.cfg, menuentry --id yathin-mac-t2)
+live-build's per-kernel "Yathin OS, kernel X" entries are dropped (the two above cover both kernels), and
+/live/vmlinuz + /live/initrd.img (isolinux, CI) are pointed at the Debian kernel: live-build links them
+to the newest version, which would be the Mac kernel.
+"""
+import glob
+import os
+import re
+import sys
 
-add_grub() {   # file
-  f="$1"; [ -f "$f" ] || return 0
-  grep -q 'safe input mode' "$f" && return 0
-  awk -v safe="$SAFE" -v t2="$T2" '
-    function emit(title, opts,   i, l) {
-      for (i = 1; i <= n; i++) {
-        l = blk[i]
-        if (i == 1) { sub(/"[^"]*"/, "\"" title "\"", l); sub(/ --hotkey=[^ {]*/, "", l); sub(/ --id[= ][^ {]*/, "", l) }
-        else if (l ~ /^[ \t]*linux[ \t]/) l = l " " opts
-        print l
-      }
-    }
-    inb == 0 && /^[ \t]*menuentry "Try or Install Yathin OS"/ { inb = 1; n = 0; ind = $0; sub(/menuentry.*/, "", ind) }
-    { print }
-    inb == 1 { blk[++n] = $0; if ($0 == ind "}") { emit("Yathin OS (safe input mode)", safe); emit("Yathin OS (Mac with T2 chip)", t2); inb = 2 } }
-  ' "$f" > "$f.new" && mv "$f.new" "$f"
-  grep -q 'safe input mode' "$f" && echo "boot menu: input entries added to $f" || echo "WARN: no main entry found in $f"
-}
+SAFE = "i8042.reset=1 i8042.nomux=1 i8042.noloop=1 i8042.nopnp=1"
+# https://wiki.t2linux.org/guides/postinstall/ (2026): intel_iommu=on iommu=pt pm_async=off.
+# pcie_ports=compat (the older t2linux advice) is kept too: harmless on T2 Macs and some 2018 models need it.
+T2 = "intel_iommu=on iommu=pt pm_async=off pcie_ports=compat"
 
-add_isolinux isolinux/live.cfg
-add_grub boot/grub/grub.cfg
-true
+
+def t2_version():
+    try:
+        return open("../chroot/etc/yathinos/t2-kernel").read().strip()
+    except OSError:
+        pass
+    vs = [os.path.basename(p)[len("vmlinuz-"):] for p in glob.glob("live/vmlinuz-*-t2-*")]
+    return sorted(vs)[-1] if vs else ""
+
+
+def debian_version():
+    vs = [os.path.basename(p)[len("vmlinuz-"):] for p in glob.glob("live/vmlinuz-*-amd64")]
+    return sorted(vs, key=lambda v: [int(x) if x.isdigit() else x for x in re.split(r"[.+-]", v)])[-1] if vs else ""
+
+
+def relink(deb):
+    for src, dst in (("live/vmlinuz-" + deb, "live/vmlinuz"), ("live/initrd.img-" + deb, "live/initrd.img")):
+        if os.path.exists(src):
+            if os.path.lexists(dst):
+                os.remove(dst)
+            os.link(src, dst)
+            print("boot menu: %s -> %s" % (dst, src))
+
+
+def grub(path, t2ver):
+    if not os.path.exists(path):
+        return
+    text = open(path).read()
+    if "safe input mode" in text:
+        return
+    lines = text.split("\n")
+    out, i, main_blk = [], 0, None
+    while i < len(lines):
+        ln = lines[i]
+        m = re.match(r'^(\s*)menuentry "([^"]*)"', ln)
+        if m:
+            ind, title = m.group(1), m.group(2)
+            j = i
+            while j < len(lines) and lines[j] != ind + "}":
+                j += 1
+            blk = lines[i:j + 1]
+            if re.match(r"^Yathin OS, kernel ", title):          # live-build's per-kernel entries
+                i = j + 1
+                continue
+            out.extend(blk)
+            if title == "Try or Install Yathin OS" and main_blk is None:
+                main_blk = blk
+                out.extend(variant(blk, "Yathin OS (safe input mode)", SAFE))
+                if t2ver:
+                    out.extend(variant(blk, "Yathin OS (Mac with T2 chip)", T2, t2ver, "yathin-mac-t2"))
+            i = j + 1
+            continue
+        out.append(ln)
+        i += 1
+    if main_blk is None:
+        print("WARN: no main entry in %s" % path)
+    open(path, "w").write("\n".join(out))
+    print("boot menu: entries written to %s (Mac kernel: %s)" % (path, t2ver or "none"))
+
+
+def variant(blk, title, opts, kver=None, mid=None):
+    res = []
+    for k, l in enumerate(blk):
+        if k == 0:
+            l = re.sub(r'"[^"]*"', '"%s"' % title, l, count=1)
+            l = re.sub(r" --hotkey=\S+", "", l)
+            l = re.sub(r" --id[= ]\S+", "", l)
+            if mid:
+                l = l.replace("menuentry \"%s\"" % title, "menuentry \"%s\" --id %s" % (title, mid))
+        elif re.match(r"^\s*linux\s", l):
+            if kver:
+                l = re.sub(r"/live/vmlinuz\S*", "/live/vmlinuz-" + kver, l)
+            l = l + " " + opts
+        elif re.match(r"^\s*initrd\s", l) and kver:
+            l = re.sub(r"/live/initrd\S*", "/live/initrd.img-" + kver, l)
+        res.append(l)
+    return res
+
+
+def isolinux(path, t2ver):
+    if not os.path.exists(path):
+        return
+    text = open(path).read()
+    if "safe input mode" in text:
+        return
+    blocks = re.split(r"\n(?=label )", text)
+    out = []
+    for b in blocks:
+        out.append(b)
+        if b.startswith("label ") and "Try or Install Yathin OS" in b:
+            for tag, title, opts, kver in (("safeinput", "Yathin OS (safe input mode)", SAFE, None),
+                                           ("mact2", "Yathin OS (Mac with T2 chip)", T2, t2ver)):
+                if tag == "mact2" and not t2ver:
+                    continue
+                nb = []
+                for l in b.split("\n"):
+                    if l.startswith("label "):
+                        l = l.rstrip() + "-" + tag
+                    elif "menu label" in l:
+                        l = re.sub(r"menu label.*", "menu label " + title, l)
+                    elif "menu default" in l:
+                        continue
+                    elif re.match(r"^\s*linux\s", l) and kver:
+                        l = re.sub(r"/live/vmlinuz\S*", "/live/vmlinuz-" + kver, l)
+                    elif re.match(r"^\s*initrd\s", l) and kver:
+                        l = re.sub(r"/live/initrd\S*", "/live/initrd.img-" + kver, l)
+                    elif re.match(r"^\s*append\s", l):
+                        if kver:
+                            l = re.sub(r"initrd=/live/initrd\S*", "initrd=/live/initrd.img-" + kver, l)
+                        l = l + " " + opts
+                    nb.append(l)
+                out.append("\n".join(nb).rstrip("\n") + "\n")
+    open(path, "w").write("\n".join(out))
+    print("boot menu: entries written to %s" % path)
+
+
+def main():
+    t2 = t2_version()
+    deb = debian_version()
+    print("boot menu: Debian kernel %s, Mac kernel %s" % (deb or "?", t2 or "none"))
+    if deb:
+        relink(deb)
+    grub("boot/grub/grub.cfg", t2)
+    isolinux("isolinux/live.cfg", t2)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

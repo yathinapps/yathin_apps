@@ -12,6 +12,8 @@ import sys
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hwinfo  # noqa: E402
+import macfw  # noqa: E402
 import nmwifi  # noqa: E402
 import yathinos_common as yc  # noqa: E402
 
@@ -100,6 +102,16 @@ class WifiPanel(Adw.PreferencesPage):
         self.wifi_row.add_suffix(self.wifi_sw)
         self.wifi_row.set_activatable_widget(self.wifi_sw)
         g1.add(self.wifi_row)
+        # T2 Macs: the Broadcom Wi-Fi needs Apple's firmware from macOS (shown only when it's missing)
+        self.fw_row = Adw.ActionRow(title=esc(macfw.LABEL), subtitle=esc(macfw.HINT), visible=False)
+        self.fw_row.add_prefix(Gtk.Image(icon_name="computer-apple-symbolic"))
+        self.fw_btn = Gtk.Button(label="Get it", valign=Gtk.Align.CENTER, css_classes=["suggested-action", "yw-pill"])
+        self.fw_btn.connect("clicked", lambda *_: self.on_mac_firmware())
+        self.fw_row.add_suffix(self.fw_btn)
+        self.fw_bar = Gtk.ProgressBar(visible=False, valign=Gtk.Align.CENTER, width_request=120)
+        self.fw_row.add_suffix(self.fw_bar)
+        g1.add(self.fw_row)
+        self.fw_running = False
         self.add(g1)
 
         self.nets = Adw.PreferencesGroup(title="Networks nearby",
@@ -135,6 +147,30 @@ class WifiPanel(Adw.PreferencesPage):
             self.refresh(rescan=False)
         return True
 
+    # ------------------------------------------------------------------ Mac Wi-Fi firmware
+    def on_mac_firmware(self):
+        if self.fw_running:
+            return
+        self.fw_running = True
+        self.fw_btn.set_sensitive(False)
+        self.fw_bar.set_visible(True)
+        self.fw_bar.set_fraction(0.02)
+
+        def event(kind, val):
+            if kind == "progress":
+                self.fw_bar.set_fraction(val / 100.0)
+            elif kind in ("status", "error") and val:
+                self.fw_row.set_subtitle(esc(val))
+
+        def finish(ok, msg):
+            self.fw_running = False
+            self.fw_btn.set_sensitive(True)
+            self.fw_bar.set_visible(False)
+            self.fw_row.set_subtitle(esc(msg if not ok else msg + ". " + macfw.LIVE_NOTE))
+            self.toast(("Wi-Fi firmware installed" if ok else "Wi-Fi firmware: " + msg))
+            GLib.timeout_add_seconds(4, lambda: (self.refresh(rescan=True), False)[1])
+        macfw.run(event, finish, idle=lambda f, *a: GLib.idle_add(lambda: (f(*a), False)[1]))
+
     # ------------------------------------------------------------------ refresh
     def refresh(self, rescan=False):
         if self.busy:
@@ -165,6 +201,7 @@ class WifiPanel(Adw.PreferencesPage):
         self.wifi_sw.set_active(st["wifi_on"])
         self._sw_guard = False
         self.wifi_sw.set_sensitive(st["nmcli"] and st["wifi_hw"])
+        self.fw_row.set_visible(self.fw_running or (not st["wifi_hw"] and hwinfo.mac_wifi_needs_firmware()))
         if not st["wifi_hw"]:
             self.wifi_row.set_subtitle(esc("No Wi-Fi adapter found. It may need firmware; Ethernet still works"))
         else:
@@ -197,6 +234,9 @@ class WifiPanel(Adw.PreferencesPage):
             self.set_hero("ok", "network-wired-symbolic", "Connected with a cable", "You're online through Ethernet")
         elif failed:
             self.set_hero("warn", "network-wireless-offline-symbolic", "Couldn't connect", failed[1])
+        elif not st["wifi_hw"] and hwinfo.mac_wifi_needs_firmware():
+            self.set_hero("warn", "network-wireless-offline-symbolic", "Your Mac's Wi-Fi needs Apple's firmware",
+                          "Press \u201c%s\u201d below. It copies it from macOS on this Mac." % macfw.LABEL)
         elif not st["wifi_hw"]:
             self.set_hero("warn", "network-wireless-offline-symbolic", "No Wi-Fi adapter",
                           "Plug in an Ethernet cable or a USB Wi-Fi adapter, or use USB tethering from a phone.")

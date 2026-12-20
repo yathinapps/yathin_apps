@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WhatsApp (web)
+Comment=Chats from your phone, in a window
+Exec=/usr/bin/yathin-webapp https://web.whatsapp.com/
+Icon=yathin-web-chat
+Terminal=false
+Categories=Network;X-Yathin-WebApps;

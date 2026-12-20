@@ -5,10 +5,10 @@ echo "== Yathin OS hook =="
 
 # ---- identity: os-release / issue / lsb ----
 cat > /usr/lib/os-release <<'OSR'
-PRETTY_NAME="Yathin OS 0.2.2"
+PRETTY_NAME="Yathin OS 0.2.3"
 NAME="Yathin OS"
-VERSION_ID="0.2.2"
-VERSION="0.2.2 (bookworm)"
+VERSION_ID="0.2.3"
+VERSION="0.2.3 (bookworm)"
 VERSION_CODENAME=bookworm
 ID=yathinos
 ID_LIKE=debian
@@ -18,13 +18,13 @@ BUG_REPORT_URL="https://github.com/yathinapps/yathin_apps/issues"
 LOGO=yathin-os
 OSR
 ln -sf ../usr/lib/os-release /etc/os-release
-echo 'Yathin OS 0.2.2 \n \l' > /etc/issue
-echo 'Yathin OS 0.2.2' > /etc/issue.net
+echo 'Yathin OS 0.2.3 \n \l' > /etc/issue
+echo 'Yathin OS 0.2.3' > /etc/issue.net
 cat > /etc/lsb-release <<'LSB'
 DISTRIB_ID=YathinOS
-DISTRIB_RELEASE=0.2.2
+DISTRIB_RELEASE=0.2.3
 DISTRIB_CODENAME=bookworm
-DISTRIB_DESCRIPTION="Yathin OS 0.2.2"
+DISTRIB_DESCRIPTION="Yathin OS 0.2.3"
 LSB
 
 # ---- adw-gtk3 theme (rounded libadwaita look for GTK3 apps), not packaged in bookworm ----
@@ -35,21 +35,9 @@ for v in v6.5 v5.3; do
 done
 ls /usr/share/themes | grep -i adw || echo "WARN: adw-gtk3 missing, GTK3 apps fall back to Adwaita"
 
-# ---- Face Cursor venv: MediaPipe Face Mesh + OpenCV (offline at runtime) ----
-python3 -m venv --system-site-packages /opt/yathinos/venv
-/opt/yathinos/venv/bin/pip install --no-cache-dir --disable-pip-version-check -q --no-deps mediapipe==0.10.18
-/opt/yathinos/venv/bin/pip install --no-cache-dir --disable-pip-version-check -q \
-    absl-py attrs flatbuffers "numpy<2" "protobuf>=4.25.3,<5" "opencv-python-headless==4.10.0.84"
-/opt/yathinos/venv/bin/python3 - <<'PY'
-import sys, types
-m = types.ModuleType("matplotlib"); m.pyplot = types.ModuleType("matplotlib.pyplot")
-sys.modules["matplotlib"] = m; sys.modules["matplotlib.pyplot"] = m.pyplot
-import numpy as np, cv2, evdev
-from mediapipe.python.solutions import face_mesh
-fm = face_mesh.FaceMesh(max_num_faces=1)
-fm.process(np.zeros((240, 320, 3), np.uint8))
-print("Face Cursor stack OK: opencv", cv2.__version__)
-PY
+# ---- Face Cursor (MediaPipe + OpenCV, ~310 MB) is install-on-click since 0.2.3: the first start runs
+# /usr/lib/yathinos/facecursor-install through yathin-get (keeps the ISO small) ----
+chmod 755 /usr/lib/yathinos/facecursor-install
 
 # ---- Windows apps: Wine 64-bit in the ISO; the 32-bit half (wine32:i386, ~400 MB) is installed on the
 # first .exe run by /usr/lib/yathinos/wine32-install (keeps the ISO under 1.9 GB) ----
@@ -156,10 +144,10 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i -e 's/^componentName:.*/componentName:   yathinos/' \
          -e 's/productName: .*/productName:         Yathin OS/' \
          -e 's/shortProductName: .*/shortProductName:    Yathin OS/' \
-         -e 's/  version: .*/  version:             0.2.2/' \
-         -e 's/shortVersion: .*/shortVersion:        0.2.2/' \
-         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.2/' \
-         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.2/' \
+         -e 's/  version: .*/  version:             0.2.3/' \
+         -e 's/shortVersion: .*/shortVersion:        0.2.3/' \
+         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.3/' \
+         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.3/' \
          -e 's/bootloaderEntryName: .*/bootloaderEntryName: Yathin OS/' \
          -e 's#productUrl: .*#productUrl:          https://yathinlooops.pages.dev/#' \
          -e 's#supportUrl: .*#supportUrl:          https://yathinlooops.pages.dev/#' \
@@ -221,8 +209,13 @@ chmod 755 /usr/lib/yathinos/build-apple-t2 /usr/lib/yathinos/mac-t2-install
 # Apple T2: build apple-bce (+ Touch Bar) from t2linux's free source for the ISO's kernel, then drop the headers
 dpkg-query -W -f='${Package}\n' | sort > /tmp/pkgs-before-t2
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "linux-headers-$KVER" gcc make libc6-dev
-/usr/lib/yathinos/build-apple-t2 "$KVER" /usr/src || { echo "ERROR: Apple T2 driver build failed"; exit 1; }
-[ -f "/lib/modules/$KVER/updates/apple-bce.ko" ] || { echo "ERROR: apple-bce.ko missing"; exit 1; }
+# (best effort since 0.2.3: Macs boot the t2linux kernel from "Yathin OS (Mac with T2 chip)", which has
+# the T2 drivers built in; apple-bce here only helps a Mac that boots the default entry)
+if /usr/lib/yathinos/build-apple-t2 "$KVER" /usr/src && [ -f "/lib/modules/$KVER/updates/apple-bce.ko" ]; then
+  echo "apple-bce: built for $KVER"
+else
+  echo "WARN: apple-bce could not be built for $KVER (the Mac boot entry has its own T2 kernel)"
+fi
 DEBIAN_FRONTEND=noninteractive apt-get purge -y -q "linux-headers-$KVER" "linux-headers-${KVER%-amd64}-common" \
   'linux-kbuild-*' 'linux-compiler-gcc-*' >/dev/null 2>&1 || true
 # drop the build-only toolchain again (gcc, make, libc6-dev ... whatever the step above added)

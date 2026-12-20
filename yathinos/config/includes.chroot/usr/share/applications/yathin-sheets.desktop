@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Sheets
+GenericName=Spreadsheets
+Comment=Tables, budgets and charts (installed the first time you open it)
+Exec=/usr/bin/yathin-get yathin-sheets -- %U
+Icon=yathin-sheets
+Terminal=false
+StartupNotify=true
+StartupWMClass=libreoffice-calc
+Categories=Office;X-Yathin-Office;
+MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;application/vnd.oasis.opendocument.spreadsheet;text/csv;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin AI Web
+Comment=Chat, code and create with Yathin AI in the browser
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/yathinai-next/
+Icon=yathin-app-yathinai-next
+Terminal=false
+Categories=Utility;X-Yathin-Apps;
+Keywords=Yathin;Looops;YathinAIWeb;

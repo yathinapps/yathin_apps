@@ -1,0 +1,4 @@
+# Yathin OS: not in filesystem.squashfs. The live USB boots the initrds in /live on the ISO; an install
+# makes its own (Calamares runs update-initramfs -c -k all), so these copies only cost space.
+boot/initrd.img*
+boot/System.map-*

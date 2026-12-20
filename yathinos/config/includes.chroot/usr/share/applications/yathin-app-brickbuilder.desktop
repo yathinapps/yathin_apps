@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Brick Builder
+Comment=Build with bricks in 3D
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/brickbuilder/
+Icon=yathin-app-brickbuilder
+Terminal=false
+Categories=Game;X-Yathin-Apps;
+Keywords=Yathin;Looops;BrickBuilder;

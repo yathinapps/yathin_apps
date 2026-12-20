@@ -31,8 +31,9 @@ SPI_MODELS = {
     "MacBookPro14,2": "MacBook Pro (13-inch, 2017, Touch Bar)", "MacBookPro14,3": "MacBook Pro (15-inch, 2017)",
 }
 
-T2_NOTICE = ("Your Mac's built-in keyboard needs the T2 driver — use a USB keyboard and run "
-             "Settings → Hardware → Install Mac T2 support")
+T2_NOTICE = ("Your Mac's built-in keyboard needs the T2 driver. Restart and pick \"Yathin OS (Mac with T2 chip)\" "
+             "in the boot menu, or use a USB keyboard and run Settings → Hardware → Install Mac T2 support")
+WIFI_FW_TOOL = "/usr/lib/yathinos/mac-wifi-firmware"
 
 
 def _read(path):
@@ -112,8 +113,47 @@ def module_loaded(name):
     return os.path.isdir(os.path.join(SYS, "module", name))     # built into the kernel
 
 
+def t2_kernel():
+    """True when running the t2linux kernel (T2 drivers t2bce_* are part of it)."""
+    try:
+        return "-t2-" in os.uname().release or os.path.isdir(os.path.join(SYS, "module", "t2bce_core"))
+    except Exception:
+        return False
+
+
 def t2_driver_ok():
-    return module_loaded("apple_bce")
+    """apple-bce (out-of-tree, older kernels) or t2bce (the t2linux kernel's driver) is loaded."""
+    return module_loaded("apple_bce") or module_loaded("t2bce_vhci") or module_loaded("t2bce_core")
+
+
+def t2_driver_name():
+    return "t2bce" if (module_loaded("t2bce_core") or module_loaded("t2bce_vhci")) else "apple-bce"
+
+
+def wifi_present():
+    """Any wireless network interface (a Wi-Fi adapter whose driver and firmware are working)."""
+    base = os.path.join(SYS, "class", "net")
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return False
+    return any(os.path.isdir(os.path.join(base, n, "wireless")) or os.path.exists(os.path.join(base, n, "phy80211"))
+               for n in names)
+
+
+BROADCOM_MAC_WIFI = {("0x14e4", "0x4464"), ("0x14e4", "0x4425"), ("0x14e4", "0x4433"), ("0x14e4", "0x4488")}
+
+
+def mac_wifi_needs_firmware():
+    """A T2 Mac whose Broadcom Wi-Fi (BCM4364/4377/4378/4387) has no working interface yet: it needs
+    Apple's firmware, copied from macOS (Settings > Hardware > Get Mac Wi-Fi firmware)."""
+    if not t2_present() or wifi_present():
+        return False
+    return True
+
+
+def touchbar_ok():
+    return module_loaded("hid_appletb_kbd") or module_loaded("apple_touchbar")
 
 
 def t2_needs_driver():
@@ -124,8 +164,8 @@ def input_summary():
     """[(what, driver, loaded)] for the Hardware page."""
     rows = []
     if t2_present():
-        rows.append(("Keyboard, trackpad, audio (Apple T2)", "apple-bce", t2_driver_ok()))
-        rows.append(("Touch Bar", "apple-touchbar", module_loaded("apple_touchbar")))
+        rows.append(("Keyboard, trackpad, audio, camera (Apple T2)", t2_driver_name(), t2_driver_ok()))
+        rows.append(("Touch Bar", "hid-appletb-kbd" if t2_kernel() else "apple-touchbar", touchbar_ok()))
     elif mac_keyboard_kind() == "spi":
         rows.append(("Keyboard and trackpad (2015–2017 Macs)", "applespi", module_loaded("applespi")))
     elif is_mac():

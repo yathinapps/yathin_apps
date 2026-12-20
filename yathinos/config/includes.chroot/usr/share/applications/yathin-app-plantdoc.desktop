@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Plant Doc
+Comment=Find out what's wrong with a plant from a photo
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/plantdoc/
+Icon=yathin-app-plantdoc
+Terminal=false
+Categories=Education;Science;X-Yathin-Apps;
+Keywords=Yathin;Looops;PlantDoc;

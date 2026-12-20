@@ -18,5 +18,10 @@ else
 fi
 rm -rf $CHROOT/usr/share/yathinos/debs
 sed -i "s/#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/g" $CHROOT/etc/default/grub 2>/dev/null
+# Yathin OS 0.2.3: the ISO's filesystem.squashfs has no /boot/initrd.img-* (saves ~150 MB); make them here,
+# before update-grub, so GRUB's entries get their initrd lines (Calamares' initramfs step later re-makes them)
+for k in $(ls $CHROOT/lib/modules 2>/dev/null); do
+  [ -e "$CHROOT/boot/initrd.img-$k" ] || chroot $CHROOT update-initramfs -c -k "$k"
+done
 chroot $CHROOT /usr/sbin/update-grub
 exit 0

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Slides
+GenericName=Presentations
+Comment=Slide shows and presentations (installed the first time you open it)
+Exec=/usr/bin/yathin-get yathin-slides -- %U
+Icon=yathin-slides
+Terminal=false
+StartupNotify=true
+StartupWMClass=libreoffice-impress
+Categories=Office;X-Yathin-Office;
+MimeType=application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.ms-powerpoint;application/vnd.oasis.opendocument.presentation;

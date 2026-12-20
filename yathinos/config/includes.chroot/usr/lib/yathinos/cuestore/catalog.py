@@ -4,7 +4,7 @@ Pure data and small helpers, no GTK, so tests can import it.
 Yathin OS · Created by Yathin Pedamallu · Part of Yathin Looops
 """
 
-FLATPAK, APT = "flatpak", "apt"
+FLATPAK, APT, YATHIN = "flatpak", "apt", "yathin"
 
 
 def _app(app_id, name, summary, source=FLATPAK, kid_safe=False, icon=None):
@@ -61,6 +61,71 @@ FEATURED = [
      "colors": ("#e91e63", "#6750a4")},
 ]
 
+def _yathin(desktop, name, summary, icon, kid_safe=True, shot=None):
+    """A Yathin OS launcher (always "installed"; the big ones install on first click through yathin-get)."""
+    return {"id": desktop, "name": name, "summary": summary, "source": YATHIN, "kid_safe": kid_safe, "icon": icon,
+            "shot": shot}
+
+
+SITE = "https://yathinlooops.pages.dev/"
+# Yathin Office: our names for LibreOffice's modules (install on click) and Maker 2.0
+YATHIN_OFFICE = [
+    _yathin("yathin-write.desktop", "Yathin Write", "Documents, letters and reports. Opens .docx, .doc and .odt",
+            "yathin-write"),
+    _yathin("yathin-sheets.desktop", "Yathin Sheets", "Spreadsheets. Opens .xlsx, .xls, .csv and .ods",
+            "yathin-sheets"),
+    _yathin("yathin-slides.desktop", "Yathin Slides", "Presentations. Opens .pptx, .ppt and .odp", "yathin-slides"),
+    _yathin("yathin-design.desktop", "Yathin Design (Maker 2.0)",
+            "Posts, posters, thumbnails and cards, with templates", "yathin-design",
+            shot=SITE + "hub-img/maker.webp"),
+]
+# Everyday apps: third-party apps under their real names (Flathub / web); our own labels stay generic
+EVERYDAY = [
+    _app("us.zoom.Zoom", "Zoom", "Video meetings and calls"),
+    _app("com.google.Chrome", "Google Chrome", "Google's web browser"),
+    _app("com.spotify.Client", "Spotify", "Music and podcasts"),
+    _app("com.discordapp.Discord", "Discord", "Chat, talk and hang out with friends"),
+    _app("com.slack.Slack", "Slack", "Team chat"),
+    _app("org.telegram.desktop", "Telegram", "Fast, secure messaging"),
+    _app("org.videolan.VLC", "VLC", "Plays almost any video or music file", kid_safe=True),
+    _app("com.obsproject.Studio", "OBS Studio", "Record and stream your screen", kid_safe=True),
+    _app("com.visualstudio.code", "Code Editor (Visual Studio Code)", "Code editor with extensions and Git"),
+    _app("org.shotcut.Shotcut", "Yathin Video Editor (Shotcut)", "Edit long videos: cut, titles, music, export MP4",
+         kid_safe=True),
+    _yathin("yathin-web-whatsapp.desktop", "WhatsApp (web)", "Chats from your phone, in a window", "yathin-web-chat",
+            kid_safe=False),
+    _yathin("yathin-web-teams.desktop", "Microsoft Teams (web)", "Meetings and chat, in a window", "yathin-web-chat",
+            kid_safe=False),
+    _yathin("yathin-web-meet.desktop", "Google Meet (web)", "Video meetings, in a window", "yathin-web-video",
+            kid_safe=False),
+]
+
+
+def yathin_apps(path="/usr/share/yathinos/app-folders.json", apps_dir="/usr/share/applications"):
+    """All Yathin Looops apps (the Yathin Apps folder), read from the launchers themselves."""
+    import json
+    import os
+    try:
+        ids = json.load(open(path)).get("apps", [])
+    except Exception:
+        return []
+    out = []
+    for d in ids:
+        name, summary, icon = d[:-8], "", d[:-8]
+        try:
+            for ln in open(os.path.join(apps_dir, d), encoding="utf-8"):
+                if ln.startswith("Name="):
+                    name = ln[5:].strip()
+                elif ln.startswith("Comment="):
+                    summary = ln[8:].strip()
+                elif ln.startswith("Icon="):
+                    icon = ln[5:].strip()
+        except OSError:
+            continue
+        out.append(_yathin(d, name, summary, icon))
+    return out
+
+
 GAMING = ["com.valvesoftware.Steam", "net.lutris.Lutris"]
 STEAM_NOTE = ("In Steam: Settings \u2192 Compatibility \u2192 Enable Steam Play for all titles, "
               "to run Windows games with Proton.")
@@ -75,7 +140,7 @@ CATEGORIES = [
     {"key": "kids", "name": "Kids", "icon": "face-smile-big-symbolic", "flathub": None},
 ]
 
-_BY_ID = {a["id"]: a for a in ESSENTIALS + KIDS}
+_BY_ID = {a["id"]: a for a in ESSENTIALS + KIDS + EVERYDAY + YATHIN_OFFICE}
 
 
 def get(app_id):

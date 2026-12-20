@@ -131,8 +131,35 @@ class YathinIndicator extends QuickSettings.SystemIndicator {
     }
 });
 
+/* App grid / dock right-click: "Add to desktop" (copies the launcher to ~/Desktop for Desktop Icons NG). */
+let AppMenuMod = null;
+try { AppMenuMod = imports.ui.appMenu; } catch (e) { AppMenuMod = null; }
+let _origSetApp = null;
+function patchAppMenu() {
+    if (!AppMenuMod || !AppMenuMod.AppMenu || _origSetApp) return;
+    const proto = AppMenuMod.AppMenu.prototype;
+    _origSetApp = proto.setApp;
+    proto.setApp = function (app) {
+        _origSetApp.call(this, app);
+        try {
+            if (!this._yosDesktop) {
+                this._yosDesktop = this.addAction('Add to desktop', () => {
+                    const a = this._app;
+                    if (a && a.get_id()) run(['yathin-desktop-icon', 'add', a.get_id()]);
+                });
+            }
+            this._yosDesktop.visible = !!(app && app.get_id());
+        } catch (e) { logError(e); }
+    };
+}
+function unpatchAppMenu() {
+    if (AppMenuMod && _origSetApp) AppMenuMod.AppMenu.prototype.setApp = _origSetApp;
+    _origSetApp = null;
+}
+
 class Extension {
     enable() {
+        patchAppMenu();
         this._ind = new YathinIndicator();
         QuickSettingsMenu._indicators.add_child(this._ind);
         QuickSettingsMenu._addItems(this._ind.quickSettingsItems);
@@ -142,6 +169,7 @@ class Extension {
         } catch (e) { logError(e); }
     }
     disable() {
+        unpatchAppMenu();
         if (this._wifi) { this._wifi.destroy(); this._wifi = null; }
         if (this._ind) { this._ind.destroy(); this._ind = null; }
     }

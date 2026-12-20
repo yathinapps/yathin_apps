@@ -10,6 +10,7 @@ import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hwinfo  # noqa: E402
+import macfw  # noqa: E402
 
 import gi  # noqa: E402
 gi.require_version("Gtk", "4.0")
@@ -84,9 +85,12 @@ class HardwarePage(Adw.PreferencesPage):
 
         if t2:
             tg = Adw.PreferencesGroup(title="Mac T2 support",
-                                      description="Builds the free t2linux driver for this kernel (needs the "
-                                                  "internet and your password, about 2 minutes). Run it again "
-                                                  "after a kernel update if the keyboard stops working.")
+                                      description=("You're running the Mac kernel (Yathin OS (Mac with T2 chip)): "
+                                                   "keyboard, trackpad, Touch Bar, audio and camera drivers are "
+                                                   "built in." if hwinfo.t2_kernel() else
+                                                   "Best: restart and pick \"Yathin OS (Mac with T2 chip)\" in the "
+                                                   "boot menu. Or build the free t2linux driver for this kernel "
+                                                   "(needs the internet and your password, about 2 minutes)."))
             self.t2_row = _row("Install Mac T2 support",
                                "Keyboard, trackpad, Touch Bar and audio" if need else
                                "Already working — reinstall only if something stopped working")
@@ -95,7 +99,14 @@ class HardwarePage(Adw.PreferencesPage):
             self.t2_btn.connect("clicked", self.on_install)
             self.t2_row.add_suffix(self.t2_btn)
             tg.add(self.t2_row)
-            wr = _row("Built-in Wi-Fi on T2 Macs", "Needs Apple's firmware, copied from macOS. See the t2linux guide")
+            self.fw_row = _row(macfw.LABEL, ("Wi-Fi is working" if hwinfo.wifi_present() else macfw.HINT))
+            self.fw_btn = Gtk.Button(label="Get firmware", valign=Gtk.Align.CENTER,
+                                     css_classes=(["suggested-action", "yos-pill"] if hwinfo.mac_wifi_needs_firmware()
+                                                  else ["yos-pill"]))
+            self.fw_btn.connect("clicked", self.on_firmware)
+            self.fw_row.add_suffix(self.fw_btn)
+            tg.add(self.fw_row)
+            wr = _row("Wi-Fi and Bluetooth guide", "t2linux's guide, if the button above doesn't work")
             lb = Gtk.Button(label="Open guide", valign=Gtk.Align.CENTER, css_classes=["yos-pill"])
             lb.connect("clicked", lambda *_: subprocess.Popen(["xdg-open", hwinfo.T2_GUIDE]))
             wr.add_suffix(lb)
@@ -115,6 +126,23 @@ class HardwarePage(Adw.PreferencesPage):
     def _add(self, g):
         self.add(g)
         self.groups.append(g)
+
+    def on_firmware(self, *_):
+        self.fw_btn.set_sensitive(False)
+        self.fw_row.set_subtitle(_esc("Starting…"))
+
+        def event(kind, val):
+            if kind in ("status", "error") and val:
+                self.fw_row.set_subtitle(_esc(val))
+            elif kind == "progress":
+                self.fw_btn.set_label("%d%%" % val)
+
+        def finish(ok, msg):
+            self.fw_btn.set_label("Get firmware")
+            self.fw_btn.set_sensitive(True)
+            self.fw_row.set_subtitle(_esc(msg + (". " + macfw.LIVE_NOTE if ok else "")))
+            self.toast("Wi-Fi firmware installed" if ok else "Wi-Fi firmware: " + msg)
+        macfw.run(event, finish, idle=lambda f, *a: GLib.idle_add(lambda: (f(*a), False)[1]))
 
     def on_install(self, *_):
         self.t2_btn.set_sensitive(False)
@@ -159,8 +187,9 @@ def t2_notice_main(argv=None):
     def activate(a):
         win = Gtk.ApplicationWindow(application=a)       # invisible parent for the dialog
         d = Adw.MessageDialog(heading="Your Mac's built-in keyboard needs the T2 driver",
-                              body="Use a USB keyboard and run Settings → Hardware → Install Mac T2 support. "
-                                   "It needs the internet and takes about 2 minutes.",
+                              body="Restart and pick \"Yathin OS (Mac with T2 chip)\" in the boot menu (it is "
+                                   "picked automatically on Macs). Or use a USB keyboard and run Settings → "
+                                   "Hardware → Install Mac T2 support (needs the internet, about 2 minutes).",
                               transient_for=win, modal=True)
         d.add_response("later", "Later")
         d.add_response("open", "Open Hardware settings")

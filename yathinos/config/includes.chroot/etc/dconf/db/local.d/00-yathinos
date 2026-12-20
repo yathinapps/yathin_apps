@@ -10,8 +10,14 @@ enable-hot-corners=false
 show-battery-percentage=true
 clock-show-weekday=true
 enable-animations=true
-clock-format='24h'
+clock-format='12h'
 text-scaling-factor=1.0
+
+[org/gnome/desktop/datetime]
+automatic-timezone=true
+
+[org/gnome/system/location]
+enabled=true
 
 [org/gnome/desktop/wm/preferences]
 titlebar-font='Roboto Bold 11'
@@ -33,18 +39,30 @@ natural-scroll=true
 
 [org/gnome/shell]
 favorite-apps=['yathin-ai.desktop', 'chromium.desktop', 'yathin-web-docs.desktop', 'yathin-web-mail.desktop', 'yathin-web-video.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Cheese.desktop', 'yathin-destin.desktop', 'yathin-game-center.desktop', 'yathin-settings.desktop', 'yathin-shield.desktop', 'install-debian.desktop']
-enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com', 'yathinos-quick@yathinlooops', 'yathinos-lock@yathinlooops']
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com', 'ding@rastersoft.com', 'yathinos-quick@yathinlooops', 'yathinos-lock@yathinlooops']
 disable-user-extensions=false
 welcome-dialog-last-shown-version='999'
 
 [org/gnome/desktop/app-folders]
-folder-children=['YathinWebApps']
+folder-children=['YathinWebApps', 'YathinApps', 'YathinOffice']
 
 [org/gnome/desktop/app-folders/folders/YathinWebApps]
 name='Online Apps'
 translate=false
 categories=['X-Yathin-WebApps']
 apps=['yathin-web-apps.desktop', 'yathin-web-docs.desktop', 'yathin-web-sheets.desktop', 'yathin-web-slides.desktop', 'yathin-web-mail.desktop', 'yathin-web-drive.desktop', 'yathin-web-chat.desktop', 'yathin-web-notes.desktop', 'yathin-web-tasks.desktop', 'yathin-web-video.desktop']
+
+[org/gnome/desktop/app-folders/folders/YathinApps]
+name='Yathin Apps'
+translate=false
+categories=['X-Yathin-Apps']
+apps=['yathin-app-hub.desktop', 'yathin-app-fridgechef.desktop', 'yathin-app-plantdoc.desktop', 'yathin-app-studybuddy.desktop', 'yathin-app-textlift.desktop', 'yathin-app-screenread.desktop', 'yathin-app-snapkit.desktop', 'yathin-app-tripready.desktop', 'yathin-app-whattowear.desktop', 'yathin-app-pettranslator.desktop', 'yathin-app-quizlooop.desktop', 'yathin-app-shopncode.desktop', 'yathin-app-brickbuilder.desktop', 'yathin-app-finko.desktop', 'yathin-app-dinorun.desktop', 'yathin-app-classview.desktop', 'yathin-app-yathinai.desktop', 'yathin-app-yathinai-next.desktop', 'yathin-destin.desktop', 'yathin-game-center.desktop']
+
+[org/gnome/desktop/app-folders/folders/YathinOffice]
+name='Yathin Office'
+translate=false
+categories=['X-Yathin-Office']
+apps=['yathin-write.desktop', 'yathin-sheets.desktop', 'yathin-slides.desktop', 'yathin-design.desktop']
 
 [org/gnome/shell/extensions/dash-to-dock]
 # a fixed dock that runs edge to edge (panel mode): the space it reserves is exactly the bar you see, so
@@ -100,3 +118,10 @@ night-light-enabled=false
 
 [org/gnome/software]
 first-run=false
+
+[org/gnome/shell/extensions/ding]
+show-home=true
+show-trash=true
+show-volumes=false
+icon-size='standard'
+start-corner='top-left'

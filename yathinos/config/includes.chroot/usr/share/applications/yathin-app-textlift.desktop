@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TextLift
+Comment=Pull the text out of any video
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/textlift/
+Icon=yathin-app-textlift
+Terminal=false
+Categories=Utility;X-Yathin-Apps;
+Keywords=Yathin;Looops;TextLift;

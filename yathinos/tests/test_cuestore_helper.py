@@ -53,7 +53,19 @@ assert h.flatpak_cmd("install", ["com.spotify.Client"]) == [
     "flatpak", "install", "--system", "--app", "-y", "--noninteractive", "flathub", "com.spotify.Client"]
 assert h.flatpak_cmd("remove", ["com.spotify.Client"])[:3] == ["flatpak", "uninstall", "--system"]
 assert "--app" in h.flatpak_cmd("update", [])
-assert h.APT_ALLOWED == {"waydroid": ["waydroid", "weston"]}
+assert h.APT_ALLOWED["waydroid"] == ["waydroid", "weston"]
+# install-on-click ids (yathin-get): office modules, ClamAV, 32-bit Wine, Face Cursor; nothing else
+assert set(h.APT_ALLOWED) == {"waydroid", "yathin-write", "yathin-sheets", "yathin-slides", "clamav", "wine32",
+                              "facecursor"}
+assert h.APT_ALLOWED["yathin-write"][0] == "libreoffice-writer"
+assert h.check(["apt-install", "yathin-sheets"]) == ("apt-install", ["yathin-sheets"])
+for bad in (["apt-install", "libreoffice"], ["apt-install", "yathin-write", "x"], ["apt-install", "rm -rf /"]):
+    try:
+        h.check(bad)
+        raise AssertionError("allowed: %r" % bad)
+    except h.Refused:
+        pass
+assert set(h.SCRIPTS) == {"wine32", "facecursor"} and all(v.startswith("/usr/lib/yathinos/") for v in h.SCRIPTS.values())
 
 # not root -> refuses to do anything
 if os.geteuid() != 0:

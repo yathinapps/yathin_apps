@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ClassView
+Comment=Classroom screen monitor
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/classview/
+Icon=yathin-app-classview
+Terminal=false
+Categories=Education;X-Yathin-Apps;
+Keywords=Yathin;Looops;ClassView;

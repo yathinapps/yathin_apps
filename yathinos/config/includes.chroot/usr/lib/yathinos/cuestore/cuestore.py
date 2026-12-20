@@ -135,13 +135,15 @@ class IconLoader:
 
     def apply(self, image, app, size):
         image.set_pixel_size(size)
+        if app.get("source") == "yathin" and app.get("icon") and not app.get("icon_name"):
+            app = dict(app, icon_name=app["icon"])
         for name in (app.get("icon_name"), app["id"]):
             if name and self.theme.has_icon(name):
                 image.set_from_icon_name(name)
                 return
         image.set_from_icon_name("application-x-executable")
         url = app.get("icon") if isinstance(app.get("icon"), str) else None
-        if app.get("source") == "apt" or app.get("community_source") in ("deb", "appimage", "web") and not url:
+        if app.get("source") in ("apt", "yathin") or app.get("community_source") in ("deb", "appimage", "web") and not url:
             return
 
         def work():
@@ -290,6 +292,25 @@ class CueStore(Adw.Application):
             flow.append(b)
         box.append(flow)
 
+        # ---- Yathin OS 0.2.3: Yathin Office, all Yathin apps, everyday apps ----
+        box.append(label("Yathin Office", "cs-title"))
+        box.append(label("Write, Sheets and Slides install the first time you open them. Design is Maker 2.0.",
+                         "cs-sub"))
+        box.append(self.app_list(catalog.YATHIN_OFFICE))
+        tile = Gtk.Box(spacing=14, css_classes=["cs-submit"], margin_top=12)
+        tile.append(Gtk.Image(icon_name="yathin-os", pixel_size=40))
+        tt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        tt.append(label("All Yathin apps", "cs-appname"))
+        tt.append(label("Every Yathin Looops app: Fridge Chef, Plant Doc, Study Buddy, games and more", "cs-sub"))
+        tile.append(tt)
+        ab = Gtk.Button(label="See all", valign=Gtk.Align.CENTER, css_classes=["suggested-action", "pill"])
+        ab.connect("clicked", lambda *_: self.open_yathin_apps())
+        tile.append(ab)
+        box.append(tile)
+        box.append(label("Everyday apps", "cs-title"))
+        box.append(label("The apps people use every day, one click each.", "cs-sub"))
+        box.append(self.app_list([a for a in catalog.EVERYDAY if a["kid_safe"] or not self.kids]))
+
         self.community_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, visible=False)
         box.append(self.community_box)
 
@@ -378,8 +399,28 @@ class CueStore(Adw.Application):
         lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list", "cs-list"])
         for app in apps:
             lb.append(self.app_row(norm(app)))
-        lb.connect("row-activated", lambda _l, r: self.open_details(r.app))
+        lb.connect("row-activated", lambda _l, r: self.launch_yathin(r.app) if r.app.get("source") == "yathin"
+                   else self.open_details(r.app))
         return lb
+
+    def launch_yathin(self, app):
+        """Yathin OS launchers: open them (the big ones show "Installing <name>…" the first time)."""
+        try:
+            info = Gio.DesktopAppInfo.new(app["id"])
+            if info is not None:
+                info.launch([], None)
+                return
+        except Exception:
+            pass
+        self.toasts.add_toast(Adw.Toast(title="%s isn't available" % app["name"]))
+
+    def open_yathin_apps(self):
+        box = self.page_box()
+        box.append(label("All Yathin apps", "cs-title"))
+        box.append(label("Made by Yathin Looops. They open in their own window; some work offline after the "
+                         "first visit.", "cs-sub"))
+        box.append(self.app_list(catalog.yathin_apps()))
+        self.show_page("yathin-apps", self.scroller(box))
 
     def app_row(self, app):
         row = Gtk.ListBoxRow(activatable=True)
@@ -401,6 +442,8 @@ class CueStore(Adw.Application):
         return row
 
     def is_installed(self, app):
+        if app.get("source") == "yathin":
+            return True
         if app.get("source") == "apt":
             if app["id"] not in self.apt_installed:
                 self.apt_installed[app["id"]] = backend.installed_apt(app["id"])
@@ -420,6 +463,11 @@ class CueStore(Adw.Application):
         if app["id"] in self.busy:
             b = Gtk.Button(label=self.busy[app["id"]], sensitive=False, css_classes=cls)
             box.append(b)
+            return
+        if app.get("source") == "yathin":
+            o = Gtk.Button(label="Open", css_classes=cls + ["suggested-action"])
+            o.connect("clicked", lambda *_: self.launch_yathin(app))
+            box.append(o)
             return
         if self.is_installed(app):
             o = Gtk.Button(label="Open", css_classes=cls + ["suggested-action"])

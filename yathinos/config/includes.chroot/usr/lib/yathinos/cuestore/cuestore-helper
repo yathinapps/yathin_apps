@@ -23,7 +23,16 @@ FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 # project's own free repository (repo.waydro.id), added only when someone installs it.
 APT_ALLOWED = {
     "waydroid": ["waydroid", "weston"],     # weston runs Android in a window on the Xorg desktop
+    # Yathin OS 0.2.3 install-on-click (yathin-get): shown everywhere, installed on the first click
+    "yathin-write": ["libreoffice-writer", "libreoffice-gtk3", "libreoffice-style-colibre"],
+    "yathin-sheets": ["libreoffice-calc", "libreoffice-gtk3", "libreoffice-style-colibre"],
+    "yathin-slides": ["libreoffice-impress", "libreoffice-gtk3", "libreoffice-style-colibre"],
+    "clamav": ["clamav", "clamav-freshclam"],
+    "wine32": ["wine32:i386", "libwine:i386", "libgl1-mesa-dri:i386"],      # via wine32-install
+    "facecursor": [],                                                     # via facecursor-install (pip)
 }
+# ids installed by a fixed Yathin script instead of a plain apt-get install
+SCRIPTS = {"wine32": "/usr/lib/yathinos/wine32-install", "facecursor": "/usr/lib/yathinos/facecursor-install"}
 WAYDROID_KEY = "/usr/share/keyrings/waydroid.gpg"
 WAYDROID_LIST = "/etc/apt/sources.list.d/waydroid.list"
 WAYDROID_LINE = "deb [signed-by=%s] https://repo.waydro.id/ bookworm main\n" % WAYDROID_KEY
@@ -161,6 +170,9 @@ def ensure_waydroid_repo():
 
 def apt(action, pkg):
     names = APT_ALLOWED[pkg]
+    if action == "apt-install" and pkg in SCRIPTS:
+        say("STATUS", "Getting it ready")
+        return run_streamed([SCRIPTS[pkg]])
     if action == "apt-install":
         if pkg == "waydroid":
             ensure_waydroid_repo()
@@ -168,6 +180,11 @@ def apt(action, pkg):
         subprocess.run(["apt-get", "update", "-q"], stdout=subprocess.DEVNULL)
         rc = run_streamed(["apt-get", "install", "-y", "-q", "--no-install-recommends", "-o",
                            "Dpkg::Progress-Fancy=0", "-o", "APT::Status-Fd=1"] + names)
+        if rc == 0 and pkg == "clamav":
+            say("STATUS", "Downloading virus signatures (about 200 MB)")
+            subprocess.run(["systemctl", "stop", "clamav-freshclam.service"], stderr=subprocess.DEVNULL)
+            rc = run_streamed(["freshclam", "--stdout"])
+            subprocess.run(["systemctl", "enable", "--now", "clamav-freshclam.service"], stderr=subprocess.DEVNULL)
         if rc == 0 and pkg == "waydroid":
             subprocess.run(["systemctl", "enable", "--now", "waydroid-container.service"])
             say("STATUS", "Downloading Android (this can take a while)")

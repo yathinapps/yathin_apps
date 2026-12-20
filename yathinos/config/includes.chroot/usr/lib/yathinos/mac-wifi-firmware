@@ -1,0 +1,136 @@
+#!/bin/bash
+# "Get Mac Wi-Fi firmware" (Yathin Settings > Hardware, and the Wi-Fi page / onboarding on a T2 Mac with no
+# Wi-Fi adapter yet), run as root through pkexec. Apple's Wi-Fi/Bluetooth firmware is not redistributable,
+# so it is never in the ISO; this copies it from the Mac itself, the way t2linux's get-apple-firmware does:
+#   1. the Mac's own macOS partition (APFS, mounted read-only with the T2 kernel's apfs driver), no internet
+#   2. a copy left on the EFI partition by t2linux's script run in macOS (firmware-raw.tar.gz)
+#   3. otherwise Apple's macOS Recovery image (needs internet: USB tethering from a phone, or Ethernet)
+# then renames the files the way brcmfmac wants them (get-apple-firmware rename_only), installs them to
+# /lib/firmware/brcm and reloads brcmfmac (+ hci_bcm4377 for Bluetooth).
+# Output for the GUI: STATUS <text> | PROGRESS <0-100> | DONE | ERROR <text>
+#   usage: mac-wifi-firmware [auto|macos|efi|online]      (default auto = 1, then 2, then 3)
+set -u
+MODE=${1:-auto}
+case "$MODE" in auto|macos|efi|online) ;; *) echo "ERROR usage: mac-wifi-firmware [auto|macos|efi|online]"; exit 2 ;; esac
+[ "$(id -u)" = 0 ] || { echo "ERROR must run as root (through pkexec)"; exit 1; }
+GAF=/usr/bin/get-apple-firmware
+FW=/lib/firmware/brcm
+WORK=$(mktemp -d /tmp/yathin-macfw.XXXXXX)
+MNT=$WORK/mnt
+mkdir -p "$MNT" "$FW"
+say() { echo "$@"; }
+cleanup() {
+  for m in $(awk -v w="$WORK" '$2 ~ "^"w {print $2}' /proc/mounts | sort -r); do umount "$m" 2>/dev/null || umount -l "$m" 2>/dev/null; done
+  [ -n "${LOOP:-}" ] && losetup -d "$LOOP" 2>/dev/null
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+install_tree() {   # DIR with wifi/ (and bluetooth/) from macOS's /usr/share/firmware
+  local src=$1
+  say "STATUS Renaming the firmware for Linux"
+  say "PROGRESS 70"
+  if ! "$GAF" rename_only "$src" "$WORK/fw.tar" >"$WORK/rename.log" 2>&1 || [ ! -s "$WORK/fw.tar" ]; then
+    say "STATUS rename failed: $(tail -1 "$WORK/rename.log")"
+    return 1
+  fi
+  tar -xf "$WORK/fw.tar" -C "$FW" || return 1
+  say "STATUS Installed $(tar -tf "$WORK/fw.tar" | wc -l) firmware files to $FW"
+  say "PROGRESS 85"
+  say "STATUS Restarting the Wi-Fi driver"
+  modprobe -r brcmfmac_wcc 2>/dev/null; modprobe -r brcmfmac 2>/dev/null; modprobe brcmfmac 2>/dev/null
+  modprobe -r hci_bcm4377 2>/dev/null; modprobe hci_bcm4377 2>/dev/null
+  return 0
+}
+
+from_macos() {
+  say "STATUS Looking for macOS on this Mac"
+  say "PROGRESS 10"
+  modprobe apfs 2>/dev/null
+  grep -qw apfs /proc/filesystems || { say "STATUS This kernel can't read macOS's disk (APFS). Boot \"Yathin OS (Mac with T2 chip)\""; return 1; }
+  local found="" dev i
+  for dev in $(lsblk -lnpo NAME,FSTYPE | awk '$2=="apfs"{print $1}'); do
+    for i in 0 1 2 3 4 5 6 7; do
+      mkdir -p "$MNT/v$i"
+      if mount -t apfs -o ro,vol=$i "$dev" "$MNT/v$i" 2>/dev/null; then
+        if [ -d "$MNT/v$i/usr/share/firmware/wifi" ]; then found="$MNT/v$i/usr/share/firmware"; break 2; fi
+        umount "$MNT/v$i" 2>/dev/null
+      fi
+    done
+  done
+  [ -n "$found" ] || { say "STATUS macOS's firmware folder wasn't found on this Mac"; return 1; }
+  say "STATUS Found macOS's firmware (read-only, nothing on macOS is changed)"
+  say "PROGRESS 50"
+  install_tree "$found"
+}
+
+from_efi() {
+  local esp
+  esp=$(lsblk -lnpo NAME,PARTTYPE | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}' | head -1)
+  [ -n "$esp" ] || return 1
+  mkdir -p "$MNT/efi"
+  mount -o ro "$esp" "$MNT/efi" 2>/dev/null || return 1
+  [ -f "$MNT/efi/firmware-raw.tar.gz" ] || return 1
+  say "STATUS Found a firmware copy on the EFI partition"
+  mkdir -p "$WORK/raw"
+  tar --warning=no-unknown-keyword -xzf "$MNT/efi/firmware-raw.tar.gz" -C "$WORK/raw" || return 1
+  install_tree "$WORK/raw"
+}
+
+online() {
+  say "STATUS Checking the internet connection"
+  if ! curl -fsS --max-time 15 -o /dev/null https://osrecovery.apple.com/ 2>/dev/null \
+      && ! curl -fsS --max-time 15 -o /dev/null http://osrecovery.apple.com/ 2>/dev/null; then
+    say "ERROR No internet. Plug in your phone with USB tethering on, or an Ethernet adapter, then try again"
+    return 2
+  fi
+  command -v dmg2img >/dev/null || { say "ERROR dmg2img is missing"; return 1; }
+  say "STATUS Downloading macOS Sonoma Recovery from Apple (about 800 MB)"
+  say "PROGRESS 15"
+  ( cd "$WORK" && python3 /usr/lib/yathinos/macrecovery.py -s sonoma >"$WORK/dl.log" 2>&1 ) \
+    || { say "STATUS download failed: $(tail -1 "$WORK/dl.log")"; return 1; }
+  [ -f "$WORK/com.apple.recovery.boot/BaseSystem.dmg" ] && mv "$WORK/com.apple.recovery.boot/BaseSystem.dmg" "$WORK/"
+  [ -f "$WORK/BaseSystem.dmg" ] || { say "STATUS download failed (no BaseSystem.dmg)"; return 1; }
+  say "STATUS Unpacking the recovery image"
+  say "PROGRESS 45"
+  dmg2img -s "$WORK/BaseSystem.dmg" "$WORK/fw.img" >/dev/null 2>&1 || { say "STATUS dmg2img failed"; return 1; }
+  rm -f "$WORK/BaseSystem.dmg"
+  LOOP=$(losetup -fP --show "$WORK/fw.img") || return 1
+  local part found=""
+  modprobe apfs 2>/dev/null; modprobe hfsplus 2>/dev/null
+  for part in $(lsblk -lnpo NAME "$LOOP" | tail -n +2) "$LOOP"; do
+    mkdir -p "$MNT/r"
+    if mount -o ro "$part" "$MNT/r" 2>/dev/null; then
+      [ -d "$MNT/r/usr/share/firmware/wifi" ] && { found="$MNT/r/usr/share/firmware"; break; }
+      umount "$MNT/r"
+    fi
+  done
+  [ -n "$found" ] || { say "STATUS the recovery image has no firmware folder"; return 1; }
+  say "PROGRESS 60"
+  install_tree "$found"
+}
+
+[ -x "$GAF" ] || { say "ERROR get-apple-firmware is missing"; exit 1; }
+rc=1
+case "$MODE" in
+  macos) from_macos; rc=$? ;;
+  efi) from_efi; rc=$? ;;
+  online) online; rc=$? ;;
+  auto)
+    from_macos; rc=$?
+    if [ $rc != 0 ]; then from_efi; rc=$?; fi
+    if [ $rc != 0 ]; then say "STATUS Not found on this Mac, getting it from Apple instead"; online; rc=$?; fi ;;
+esac
+if [ $rc = 0 ]; then
+  sleep 3
+  if ls /sys/class/net/*/wireless >/dev/null 2>&1 || ls /sys/class/net/*/phy80211 >/dev/null 2>&1; then
+    say "STATUS Wi-Fi is on"
+  else
+    say "STATUS Firmware installed. If Wi-Fi doesn't show up in a minute, restart the Mac"
+  fi
+  say "PROGRESS 100"
+  say "DONE"
+  exit 0
+fi
+[ $rc = 2 ] || say "ERROR Couldn't get the Wi-Fi firmware. Connect to the internet (USB tethering or Ethernet) and try again"
+exit 1

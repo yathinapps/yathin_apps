@@ -86,7 +86,7 @@ python3 -c 'import gi; gi.require_version("WebKit", "6.0"); from gi.repository i
 # ---- QEMU demo (CI screenshots only): with yathinos.demo=1 on the kernel command line ----
 mkdir -p /etc/systemd/system/multi-user.target.wants
 ln -sf /etc/systemd/system/yathin-demo-serial.service /etc/systemd/system/multi-user.target.wants/
-chmod 755 /usr/lib/yathinos/demo-tour /usr/lib/yathinos/dev-install /usr/lib/yathinos/wine32-install
+chmod 755 /usr/lib/yathinos/demo-tour /usr/lib/yathinos/dev-install /usr/lib/yathinos/wine32-install /usr/lib/yathinos/qa-tour
 
 # ---- Plymouth boot splash ----
 plymouth-set-default-theme yathinos || true

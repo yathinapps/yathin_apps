@@ -1,0 +1,339 @@
+#!/usr/bin/python3
+"""CI only (yathinos.demo=1): a customer-style test of the live session, run at the end of demo-tour.
+
+Opens every app in the app grid one by one and checks that a window appears within 20 s, then walks the
+Settings pages, Cue Store, the online apps, the terminal commands, Yathin Dev/Blocks, Kids Mode, opening
+.exe/.apk/.dmg files, lock/unlock, the animated background, maximize, and dark mode.
+It talks to the host over the first serial port:
+  YDEMO qa_<name>        take a screenshot now
+  YDEMO key <keys>       press keys (QEMU sendkey syntax), e.g. "meta_l-l", "esc"
+  YQA <text>             a log line for qa-log.txt
+Windows are read with org.gnome.Shell.Introspect.GetWindows (needs org.gnome.shell introspect=true).
+"""
+import glob
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+
+S = "/dev/ttyS0"
+OUT = "/tmp/qa"
+os.makedirs(OUT, exist_ok=True)
+HOME = os.path.expanduser("~")
+RESULTS = []
+
+
+def ser(line):
+    line = line.replace("\n", " ").replace("\r", " ")[:900]
+    try:
+        with open(S, "w") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+    with open(os.path.join(OUT, "qa.txt"), "a") as f:
+        f.write(line + "\n")
+
+
+def log(text):
+    ser("YQA " + text)
+
+
+def shot(name):
+    ser("YDEMO qa_" + re.sub(r"[^A-Za-z0-9_.-]", "_", name))
+    time.sleep(6)
+
+
+def key(keys, wait=5):
+    ser("YDEMO key " + keys)
+    time.sleep(wait)
+
+
+def sh(cmd, timeout=60, inp=None):
+    try:
+        r = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, timeout=timeout,
+                           input=inp, cwd=HOME)
+        return r.returncode, (r.stdout or "") + (r.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        return 124, "TIMEOUT " + str(e)
+    except Exception as e:  # noqa: BLE001
+        return 127, str(e)
+
+
+def windows():
+    """{id: (title, wm_class, w, h)} of the normal windows on screen."""
+    try:
+        from gi.repository import Gio, GLib
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        v = bus.call_sync("org.gnome.Shell", "/org/gnome/Shell/Introspect", "org.gnome.Shell.Introspect",
+                          "GetWindows", None, GLib.VariantType("(a{ta{sv}})"), 0, 5000, None).unpack()[0]
+        return {wid: (d.get("title", ""), d.get("wm-class", ""), d.get("width", 0), d.get("height", 0))
+                for wid, d in v.items() if not d.get("is-hidden", False)}
+    except Exception as e:  # noqa: BLE001
+        return {"error": (str(e)[:200], "", 0, 0)}
+
+
+def launch(argv, name):
+    err = open(os.path.join(OUT, name + ".err"), "w")
+    return subprocess.Popen(argv, stdout=err, stderr=subprocess.STDOUT, cwd=HOME, start_new_session=True)
+
+
+def stop(p):
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except Exception:  # noqa: BLE001
+        pass
+    time.sleep(1.5)
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def tracebacks(name):
+    try:
+        txt = open(os.path.join(OUT, name + ".err"), errors="replace").read()
+    except OSError:
+        return ""
+    if "Traceback" in txt:
+        return txt[txt.index("Traceback"):][:600]
+    m = re.search(r"(?im)^.*(critical|segmentation fault|core dumped|error:).*$", txt)
+    return m.group(0)[:300] if m else ""
+
+
+def try_app(name, argv, wait=20, shot_it=True, keep=False):
+    before = set(windows())
+    p = launch(argv, name)
+    t0 = time.time()
+    new = {}
+    while time.time() - t0 < wait:
+        time.sleep(1)
+        now = windows()
+        new = {k: v for k, v in now.items() if k not in before and k != "error"}
+        if new:
+            break
+    took = time.time() - t0
+    time.sleep(3)
+    alive = p.poll() is None
+    if shot_it:
+        shot(name)
+    tb = tracebacks(name)
+    if new:
+        title = list(new.values())[0]
+        status = "OK"
+        log("app %s OK %.0fs window=%r class=%r %sx%s%s" % (name, took, title[0][:50], title[1], title[2], title[3],
+                                                          (" STDERR: " + tb) if tb else ""))
+    else:
+        status = "NOWIN"
+        log("app %s NOWIN after %ds (%s rc=%s)%s" % (name, wait, "running" if alive else "exited", p.poll(),
+                                                    (" STDERR: " + tb) if tb else ""))
+    RESULTS.append((name, status))
+    if not keep:
+        stop(p)
+        time.sleep(1)
+    return p, new
+
+
+def desktop_apps():
+    """The launchers the app grid shows: (id, argv)."""
+    out = []
+    seen = set()
+    dirs = ["/usr/share/applications", "/usr/local/share/applications", HOME + "/.local/share/applications"]
+    for d in dirs:
+        for f in sorted(glob.glob(d + "/*.desktop")):
+            i = os.path.basename(f)
+            if i in seen:
+                continue
+            seen.add(i)
+            txt = open(f, errors="replace").read().split("\n[Desktop Action")[0]
+            g = lambda k: (re.search(r"(?m)^%s=(.*)$" % k, txt) or [None, ""])[1].strip()  # noqa: E731
+            if g("Type") != "Application" or g("NoDisplay").lower() == "true" or g("Hidden").lower() == "true":
+                continue
+            osi, nsi = g("OnlyShowIn"), g("NotShowIn")
+            if (osi and "GNOME" not in osi) or "GNOME" in nsi:
+                continue
+            te = g("TryExec")
+            if te and not (os.path.isabs(te) and os.path.exists(te)) and not shutil_which(te):
+                continue
+            ex = [a for a in shlex.split(g("Exec")) if not re.match(r"^%[a-zA-Z]$", a)]
+            if ex:
+                out.append((i[:-8], ex))
+    return out
+
+
+def shutil_which(c):
+    import shutil
+    return shutil.which(c)
+
+
+def main():
+    sh("gsettings set org.gnome.shell introspect true")
+    sh("gsettings set org.gnome.desktop.screensaver lock-enabled true")
+    sh("gsettings set org.gnome.desktop.session idle-delay 0")
+    ser("YDEMO qastart")
+    log("windows at start: %r" % list(windows().values())[:5])
+
+    # 1. every app in the app grid
+    skip = {"yathin-get-chrome"}             # downloads Chrome; covered by its own unit test
+    apps = desktop_apps()
+    log("grid apps: %d: %s" % (len(apps), " ".join(a for a, _ in apps)))
+    for aid, argv in apps:
+        if aid in skip:
+            continue
+        try_app("grid_" + aid, argv)
+
+    # 2. Settings pages
+    for page in ("wifi", "accounts", "hardware", "updates", "power", "kids", "personalize"):
+        try_app("settings_" + page, ["yathin-settings", "--page", page], wait=20)
+
+    # 3. Cue Store: Home, search "discord", Details, Submit opened then cancelled
+    try_app("store_home", ["yathin-cuestore", "--page", "home"])
+    try_app("store_search_discord", ["yathin-cuestore", "--search", "discord"])
+    try_app("store_details", ["yathin-cuestore", "--details", "com.discordapp.Discord"])
+    p, _ = try_app("store_submit", ["yathin-cuestore", "--page", "submit"], keep=True)
+    key("esc")
+    shot("store_submit_cancelled")
+    log("store submit after Esc: %s" % ("still running" if p.poll() is None else "exited rc=%s" % p.poll()))
+    stop(p)
+
+    # 4. renamed online apps
+    for aid in ("yathin-web-docs", "yathin-web-mail"):
+        f = "/usr/share/applications/%s.desktop" % aid
+        name = (re.search(r"(?m)^Name=(.*)$", open(f).read()) or [None, "?"])[1] if os.path.exists(f) else "MISSING"
+        log("online app %s is named %r" % (aid, name))
+        try_app("online_" + aid, ["gtk-launch", aid], wait=25)
+        sh("pkill -f 'cue-prism|firefox-esr|yathin-webapp' ", 10)
+
+    # 5. terminal commands
+    os.makedirs(HOME + "/Code", exist_ok=True)
+    for cmd in ("yathin help", "yathin lang python </dev/null", "cd ~/Code && yathin new hi </dev/null",
+                "cd ~/Code && ls -la . hi* 2>&1 | head; cd ~/Code && (yathin run hi.py || yathin run hi/hi.py) </dev/null"):
+        rc, out = sh(cmd, 60)
+        log("term `%s` rc=%s: %s" % (cmd.split("&&")[-1].strip(), rc, out.strip()[-500:]))
+    p, _ = try_app("terminal_yathin", ["gnome-terminal", "--wait", "--", "sh", "-c",
+                                       "yathin help; echo; cd ~/Code; yathin run hi.py </dev/null; sleep 40"],
+                   wait=20, keep=True)
+    stop(p)
+
+    # 6. Yathin Dev, Blocks (Run), Kids Mode on/off
+    try_app("dev", ["yathin-dev"])
+    try_app("blocks_run", ["yathin-blocks", "--demo"], wait=25)
+    kid = "import sys; sys.path.insert(0, '/usr/lib/yathinos'); import kids_mode as k; print(k.set_mode(%s), k.is_on())"
+    rc, out = sh(["python3", "-c", kid % "True"], 60)
+    log("kids on rc=%s %s" % (rc, out.strip()[-300:]))
+    sh("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell "
+       "--method org.gnome.Shell.ShowApplications", 10)
+    time.sleep(6)
+    shot("kids_on_grid")
+    key("esc")
+    rc, out = sh(["python3", "-c", kid % "False"], 60)
+    log("kids off rc=%s %s" % (rc, out.strip()[-300:]))
+    sh("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell "
+       "--method org.gnome.Shell.ShowApplications", 10)
+    time.sleep(6)
+    shot("kids_off_grid")
+    key("esc")
+
+    # 7. .exe / .apk / .dmg on the Desktop, opened the way a double-click opens them
+    desk = HOME + "/Desktop"
+    os.makedirs(desk, exist_ok=True)
+    exe = (glob.glob("/usr/lib/x86_64-linux-gnu/wine/x86_64-windows/notepad.exe") +
+           glob.glob("/usr/lib/wine/x86_64-windows/notepad.exe") + [""])[0]
+    if exe:
+        subprocess.run(["cp", exe, desk + "/test.exe"])
+    else:
+        log("no notepad.exe from Wine to copy")
+    import zipfile
+    with zipfile.ZipFile(desk + "/test.apk", "w") as z:
+        z.writestr("AndroidManifest.xml", "<manifest/>")
+    with open(desk + "/test.dmg", "wb") as f:
+        f.write(b"\0" * 4096)
+    for ext in ("exe", "apk", "dmg"):
+        rc, out = sh(["gio", "mime", {"exe": "application/x-ms-dos-executable",
+                                      "apk": "application/vnd.android.package-archive",
+                                      "dmg": "application/x-apple-diskimage"}[ext]], 10)
+        log("mime %s handler: %s" % (ext, out.strip().splitlines()[0] if out.strip() else "?"))
+        wait = 45 if ext == "exe" else 20
+        p, new = try_app("open_" + ext, ["gio", "open", desk + "/test." + ext], wait=wait, keep=True)
+        if ext == "exe":
+            # the first .exe asks to add 32-bit support (pkexec): screenshot it, cancel, and 64-bit Wine goes on
+            key("esc", 5)
+            time.sleep(25)
+            shot("open_exe_after_cancel")
+            log("exe windows after cancel: %r" % [v[0] for v in windows().values()][:6])
+        stop(p)
+        sh("pkill -f 'wine|notepad|yathin_wine|open_foreign'", 10)
+        sh("wineserver -k", 20)
+
+    # 8. lock with Super+L and unlock
+    key("meta_l-l", 6)
+    shot("locked")
+    rc, out = sh("gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver "
+                 "--method org.gnome.ScreenSaver.GetActive", 10)
+    log("lock active after Super+L: %s" % out.strip())
+    key("esc", 3)
+    for c in "live":   # the live user's password; harmless if none is asked
+        key(c, 3)
+    key("ret", 6)
+    rc, out = sh("gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver "
+                 "--method org.gnome.ScreenSaver.GetActive", 10)
+    log("lock active after unlock: %s" % out.strip())
+    shot("unlocked")
+
+    # 9. animated background off and on
+    p, _ = try_app("settings_personalize_live", ["yathin-settings", "--page", "personalize"], keep=True)
+    stop(p)
+    rc, out = sh("yathin-live-wallpaper --stop", 20)
+    time.sleep(4)
+    shot("animated_off")
+    log("live wallpaper stop rc=%s %s" % (rc, out.strip()[-200:]))
+    lw = launch(["yathin-live-wallpaper"], "live_wallpaper")
+    time.sleep(10)
+    shot("animated_on")
+    log("live wallpaper running=%s %s" % (lw.poll() is None, tracebacks("live_wallpaper")))
+
+    # 10. resize and maximize: no gap above the dock
+    p, new = try_app("editor_window", ["gnome-text-editor"], keep=True)
+    key("meta_l-up", 4)
+    shot("maximized")
+    log("windows maximized: %r" % [v for v in windows().values()][:4])
+    key("meta_l-down", 4)
+    shot("restored")
+    stop(p)
+
+    # 11. dark mode on and off
+    sh("gsettings set org.gnome.desktop.interface color-scheme prefer-dark")
+    p, _ = try_app("dark_settings", ["yathin-settings"], keep=True)
+    shot("dark_on")
+    sh("gsettings set org.gnome.desktop.interface color-scheme default")
+    time.sleep(4)
+    shot("dark_off")
+    stop(p)
+
+    # logs
+    bad = [n for n, s in RESULTS if s != "OK"]
+    log("SUMMARY %d checked, %d without a window: %s" % (len(RESULTS), len(bad), " ".join(bad)))
+    for f in sorted(glob.glob(OUT + "/*.err")):
+        tb = tracebacks(os.path.basename(f)[:-4])
+        if tb:
+            log("TRACE %s: %s" % (os.path.basename(f)[:-4], tb))
+    rc, out = sh("journalctl -b -p err --no-pager -o short | tail -n 60", 30)
+    for ln in out.splitlines():
+        log("JOURNAL " + ln)
+    for f in (HOME + "/.xsession-errors", HOME + "/.cache/gdm/session.log"):
+        if os.path.exists(f):
+            for ln in open(f, errors="replace").read().splitlines()[-40:]:
+                log("XSESS " + ln)
+    ser("YDEMO qadone")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        log("QA TOUR CRASHED: " + traceback.format_exc()[-700:])
+        ser("YDEMO qadone")
+    sys.exit(0)

@@ -211,7 +211,7 @@ jobs:
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'
       - name: Boot the ISO in QEMU and take screenshots
         continue-on-error: true
-        timeout-minutes: 35
+        timeout-minutes: 75
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q qemu-system-x86 python3-pil xorriso >/dev/null
           ACCEL="-accel tcg"
@@ -244,7 +244,7 @@ jobs:
           shot() { mon "screendump /tmp/q.ppm"
             python3 -c "from PIL import Image; Image.open('/tmp/q.ppm').save('qemu-shots/$1.png')" && echo "shot $1"; }
           N=0; SEEN=0; T0=$(date +%s)
-          while kill -0 $QPID 2>/dev/null && [ $(( $(date +%s) - T0 )) -lt 1500 ]; do
+          while kill -0 $QPID 2>/dev/null && [ $(( $(date +%s) - T0 )) -lt 4200 ]; do
             sleep 2
             EL=$(( $(date +%s) - T0 ))
             if [ $EL -ge 120 ] && [ ! -f qemu-shots/t120_desktop.png ]; then shot t120_desktop; fi
@@ -256,12 +256,17 @@ jobs:
               NAME=$(echo "$LINE" | awk '{print $2}')
               case "$NAME" in
                 start|wifi|office|dev|blocks|kids|winesetup) N=$((N + 1)); shot "$(printf %02d $N)_$NAME" ;;
+                qa_*) N=$((N + 1)); shot "$(printf %03d $N)_$NAME" ;;
+                key) mon "sendkey $(echo "$LINE" | awk '{print $3}')" ;;
               esac
               [ "$NAME" = office ] && mon "sendkey esc"
               [ "$NAME" = done ] && break 2
             done
           done
-          grep '^YDEMO' serial.log || echo "no demo markers on the serial port"
+          grep '^YDEMO' serial.log | grep -v ' qa_\| key ' || echo "no demo markers on the serial port"
+          # customer-style QA tour (qa-tour in the image): every grid app, Settings, Cue Store, files, lock, dark mode
+          grep '^YQA' serial.log | tr -d '\r' > qemu-shots/qa-log.txt || true
+          echo "---- QA summary ----"; grep -E 'NOWIN|SUMMARY|TRACE|CRASHED' qemu-shots/qa-log.txt | cut -c1-400 || true
           shot zz_last || true
           kill $QPID || true
           cp serial.log qemu-shots/serial.log

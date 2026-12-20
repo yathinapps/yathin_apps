@@ -1,0 +1,36 @@
+#!/bin/sh
+# Yathin OS 0.2.2: Wi-Fi works out of the box. NetworkManager on at boot, and people in the netdev group
+# (live user + installed users) manage Wi-Fi without an admin password (polkit rule in
+# /etc/polkit-1/rules.d/50-yathinos-networkmanager.rules).
+set -e
+echo "== Yathin OS hook: Wi-Fi =="
+command -v nmcli >/dev/null || { echo "ERROR: network-manager is not installed"; exit 1; }
+systemctl enable NetworkManager.service
+systemctl enable wpa_supplicant.service 2>/dev/null || true
+systemctl is-enabled NetworkManager.service
+
+# polkit rule must be readable by polkitd
+R=/etc/polkit-1/rules.d/50-yathinos-networkmanager.rules
+if [ -f "$R" ]; then
+  chmod 644 "$R"
+  chown root:root "$R"
+  if getent passwd polkitd >/dev/null; then chown root:polkitd /etc/polkit-1/rules.d 2>/dev/null || true; fi
+fi
+
+# live user: netdev (live-config). Make sure it is there even if config.conf.d is rewritten later.
+mkdir -p /etc/live/config.conf.d
+F=/etc/live/config.conf.d/yathinos.conf
+if [ -f "$F" ] && ! grep -q 'netdev' "$F"; then
+  sed -i 's/^LIVE_USER_DEFAULT_GROUPS="\(.*\)"/LIVE_USER_DEFAULT_GROUPS="\1 netdev"/' "$F"
+fi
+[ -f "$F" ] || echo 'LIVE_USER_DEFAULT_GROUPS="audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth input"' > "$F"
+grep LIVE_USER_DEFAULT_GROUPS "$F"
+
+# installed users (Calamares): netdev in defaultGroups (Debian's list has it; add it if a later change drops it)
+U=/etc/calamares/modules/users.conf
+if [ -f "$U" ] && grep -q '^defaultGroups:' "$U" && ! grep -q -- '- netdev' "$U"; then
+  sed -i 's/^defaultGroups:.*/&\n    - netdev/' "$U"
+  echo "calamares: netdev added to defaultGroups"
+fi
+getent group netdev >/dev/null || groupadd -r netdev
+echo "== Wi-Fi hook done =="

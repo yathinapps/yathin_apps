@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Wi-Fi & Internet
-Comment=Connect to a Wi-Fi network, turn Wi-Fi on or off, and see Ethernet status
+Name=Wi-Fi
+Comment=Connect to Wi-Fi: pick a network and type its password. Also turns Wi-Fi on or off and shows Ethernet
 Exec=yathin-wifi
 Icon=network-wireless
 StartupWMClass=yathin-wifi

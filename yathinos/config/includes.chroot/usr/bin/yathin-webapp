@@ -1,18 +1,54 @@
 #!/bin/sh
-# Opens a web app (the Online Apps launchers, yathin-web-*.desktop) in the built-in browser.
+# Opens a web app (the Online Apps launchers, yathin-web-*.desktop) in the browser.
 #   yathin-webapp URL
-# Cue Prism (Electron) has no --app=URL window mode yet; it opens URLs given on its command line
-# as a tab, and it is the default browser when bundled, so xdg-open lands there. If a later Prism
-# adds app windows, set APPMODE=1 in /etc/yathinos/browser.conf and this uses BIN --app=URL.
+# Order: the user's default browser (gio open, which does not depend on desktop detection), then Prism,
+# Firefox ESR, Chromium/Chrome, then xdg-open. Prism (Electron) has no --app=URL window mode yet; it opens
+# URLs given on its command line as a tab. If a later Prism adds app windows, set APPMODE=1 in
+# /etc/yathinos/browser.conf and this uses BIN --app=URL.
+# YATHIN_WEBAPP_DRYRUN=1 prints the command instead of running it (tests).
 URL=""
-for a in "$@"; do case "$a" in -*) ;; *) URL="$a" ;; esac; done
+for a in "$@"; do
+  case "$a" in
+    -*) ;;
+    *) URL="$a" ;;
+  esac
+done
 [ -n "$URL" ] || { echo "usage: yathin-webapp URL" >&2; exit 2; }
-CONF=/etc/yathinos/browser.conf
+case "$URL" in
+  http://*|https://*) ;;
+  *) echo "yathin-webapp: not a web address: $URL" >&2; exit 2 ;;
+esac
+
+run() {
+  if [ "${YATHIN_WEBAPP_DRYRUN:-0}" = 1 ]; then echo "$*"; exit 0; fi
+  exec "$@"
+}
+
+CONF=${YATHIN_BROWSER_CONF:-/etc/yathinos/browser.conf}
+BIN=""
+APPMODE=""
 if [ -r "$CONF" ]; then
-  BIN=$(sed -n 's/^BIN=//p' "$CONF" | head -1)
-  APPMODE=$(sed -n 's/^APPMODE=//p' "$CONF" | head -1)
-  if [ "$APPMODE" = 1 ] && [ -n "$BIN" ] && [ -x "$BIN" ]; then
-    exec "$BIN" --app="$URL"
-  fi
+  BIN=$(sed -n 's/^BIN=//p' "$CONF" | head -n 1)
+  APPMODE=$(sed -n 's/^APPMODE=//p' "$CONF" | head -n 1)
 fi
-exec xdg-open "$URL"
+if [ "$APPMODE" = 1 ] && [ -n "$BIN" ] && [ -x "$BIN" ]; then
+  run "$BIN" --app="$URL"
+fi
+
+# 1. the default browser (x-scheme-handler/https), straight through GIO: works in every session
+#    (xdg-open only uses GIO when it detects GNOME, and its fallback can't run an Exec path with a space)
+if command -v gio >/dev/null 2>&1 && [ "${YATHIN_WEBAPP_DRYRUN:-0}" != 1 ]; then
+  if gio open "$URL" 2>/dev/null; then exit 0; fi
+fi
+if [ "${YATHIN_WEBAPP_DRYRUN:-0}" = 1 ] && [ "${YATHIN_WEBAPP_NOGIO:-0}" != 1 ] && command -v gio >/dev/null 2>&1; then
+  run gio open "$URL"
+fi
+
+# 2. no default browser set or it is broken: Prism, then Firefox ESR, then Chromium / Chrome
+if [ -n "$BIN" ] && [ -x "$BIN" ]; then run "$BIN" "$URL"; fi
+for b in cue-prism firefox-esr firefox chromium chromium-browser google-chrome-stable google-chrome; do
+  if command -v "$b" >/dev/null 2>&1; then run "$b" "$URL"; fi
+done
+
+# 3. last resort
+run xdg-open "$URL"

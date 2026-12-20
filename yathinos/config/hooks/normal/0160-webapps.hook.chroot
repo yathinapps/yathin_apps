@@ -1,0 +1,55 @@
+#!/bin/sh
+# Yathin OS 0.2.2: the Online Apps launchers (yathin-web-*.desktop) must open in the browser.
+# Runs after 0100-yathinos (which installs Prism and writes /etc/yathinos/browser.conf).
+set -e
+echo "== Yathin OS hook: web apps =="
+A=/usr/share/applications
+CONF=/etc/yathinos/browser.conf
+
+# ---- Prism: a binary path without spaces, and a .desktop Exec line every launcher can run ----
+if [ -f "$CONF" ] && [ -f "$A/cue-prism.desktop" ]; then
+  if [ -x /usr/bin/cue-prism ]; then
+    sed -i 's#^BIN=.*#BIN=/usr/bin/cue-prism#' "$CONF"        # was /bin/cue-prism (merged /usr PATH order)
+    # electron-builder writes Exec="/opt/Cue Prism/cue-prism" %U; xdg-open's fallback (no GNOME detected)
+    # cuts that at the space and opens Chromium instead. /usr/bin/cue-prism is the same program.
+    sed -i 's#^Exec=.*#Exec=/usr/bin/cue-prism %U#' "$A/cue-prism.desktop"
+    update-alternatives --install /usr/bin/x-www-browser x-www-browser /usr/bin/cue-prism 210 || true
+    update-alternatives --set x-www-browser /usr/bin/cue-prism || true
+  fi
+  grep -q '^Name=Prism$' "$A/cue-prism.desktop" || sed -i '0,/^Name=.*/s//Name=Prism/' "$A/cue-prism.desktop"
+  # Chromium's sandbox helper: setuid root, so Prism also starts on kernels without user namespaces
+  SB="/opt/Cue Prism/chrome-sandbox"
+  if [ -f "$SB" ]; then chown root:root "$SB"; chmod 4755 "$SB"; fi
+  echo "Prism: $(sed -n 's/^Exec=//p' "$A/cue-prism.desktop"), $(tr '\n' ' ' < "$CONF")"
+fi
+
+# ---- the default browser in mimeapps must be a .desktop file that exists ----
+for f in /etc/xdg/mimeapps.list /etc/xdg/gnome-mimeapps.list; do
+  [ -f "$f" ] || continue
+  d=$(sed -n 's/^x-scheme-handler\/https=//p' "$f" | head -n 1)
+  if [ -z "$d" ] || [ ! -f "$A/$d" ]; then
+    for c in cue-prism.desktop firefox-esr.desktop chromium.desktop; do
+      if [ -f "$A/$c" ]; then
+        sed -i -e "s#^\(x-scheme-handler/https\?\)=.*#\1=$c#" -e "s#^\(text/html\|application/xhtml+xml\)=.*#\1=$c#" "$f"
+        echo "WARN: $f had '$d' as the browser; now $c"
+        break
+      fi
+    done
+  fi
+  echo "$f: https -> $(sed -n 's/^x-scheme-handler\/https=//p' "$f")"
+done
+
+# ---- every web launcher: Exec program and icon exist ----
+chmod 755 /usr/bin/yathin-webapp
+for f in "$A"/yathin-web-*.desktop; do
+  [ -f "$f" ] || continue
+  exe=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | cut -d' ' -f1)
+  ico=$(sed -n 's/^Icon=//p' "$f" | head -n 1)
+  [ -x "$exe" ] || { echo "ERROR: $f: $exe is not executable"; exit 1; }
+  [ -f "/usr/share/icons/hicolor/scalable/apps/$ico.svg" ] || echo "WARN: $f: icon $ico missing"
+done
+YATHIN_WEBAPP_DRYRUN=1 YATHIN_WEBAPP_NOGIO=1 /usr/bin/yathin-webapp https://www.office.com/launch/word || true
+
+update-desktop-database -q "$A" || true
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+echo "== web apps hook done =="

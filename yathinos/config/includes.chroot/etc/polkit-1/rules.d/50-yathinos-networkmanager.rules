@@ -1,0 +1,9 @@
+// Yathin OS: people in the netdev group (the live user, and every user the installer makes) can turn Wi-Fi
+// on and off, scan, connect, type a Wi-Fi password and forget networks without an admin password,
+// from their own logged-in session at the laptop. Part of Yathin Looops.
+polkit.addRule(function (action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.local && subject.active && subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+});

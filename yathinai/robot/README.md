@@ -11,6 +11,8 @@ Everything here is free.
 | `esp32_yathin.ino` | ESP32 on its own: asks Yathin AI over Wi-Fi and runs the moves it sends back |
 | `studio/` | **Yathin Robot Studio**: code your robot with blocks or Python, try it in the simulator, then send it over USB or Wi-Fi. Open it at https://yathinlooops.pages.dev/yathinai/robot/studio/ |
 
+In the zip, each `.ino` sits in a folder with the same name (`robot_firmware/`, `esp32_yathin/`), so the Arduino IDE opens it straight away.
+
 ## 1. Get a free API key
 Sign in at **https://yathinlooops.pages.dev/yathinai/api/** and click **Create key**. Copy it: you'll only see it once.
 (Kids: ask a parent to make the key on their account.) Free keys get 200 requests a day and 20 a minute.

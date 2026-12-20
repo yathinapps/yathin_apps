@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yathin Robot · Build a talking robot with Yathin AI</title>
+<link rel="canonical" href="https://yathinlooops.pages.dev/yathinai/robot/">
+<meta name="description" content="Build a homemade robot that talks with Yathin AI. Say “Hey Yathin”, ask anything, and it answers and drives around. Free kit for Raspberry Pi, Arduino and ESP32, plus Yathin Robot Studio for block coding.">
+<meta property="og:title" content="Yathin Robot · Free robot kit"><meta property="og:description" content="Build a talking robot with Yathin AI. Free kit and block coding studio."><meta property="og:image" content="https://yathinlooops.pages.dev/promo/yathin-ai-free-app.jpg">
+<link rel="icon" href="studio/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d1d1f;background:radial-gradient(1200px 600px at 10% -10%,#f9d6ef 0,transparent 60%),radial-gradient(900px 500px at 100% 0,#dcd3ff 0,transparent 60%),#f6f3fb;min-height:100vh}
+a{color:#7c3aed}
+header{display:flex;align-items:center;gap:12px;max-width:1000px;margin:0 auto;padding:18px 20px;flex-wrap:wrap}
+header img{width:40px;height:40px;border-radius:12px}
+header .t{font-weight:800;font-size:20px;background:linear-gradient(90deg,#ec4899,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent}
+header nav{margin-left:auto;display:flex;gap:14px;font-size:14px;flex-wrap:wrap}
+header nav a{text-decoration:none;color:#444}
+main{max-width:1000px;margin:0 auto;padding:0 20px 40px}
+.hero{padding:26px 0 8px}
+.hero h1{font-size:clamp(30px,5vw,46px);margin:0 0 10px;letter-spacing:-.02em}
+.hero h1 span{background:linear-gradient(90deg,#ec4899,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:18px;color:#555;max-width:660px;margin:0}
+.ctas{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 6px}
+.btn{display:inline-block;text-decoration:none;border:0;border-radius:999px;padding:12px 20px;font:700 15px system-ui,sans-serif;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff}
+.btn.s{background:#fff;color:#7c3aed;border:1px solid #d9c8f5}
+.card{background:rgba(255,255,255,.8);border:1px solid #eee3f7;border-radius:20px;padding:22px;margin:18px 0;box-shadow:0 8px 30px rgba(124,58,237,.06)}
+.card h2{margin:0 0 10px;font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.mini{background:#fff;border:1px solid #efe6f8;border-radius:16px;padding:16px}
+.mini h3{margin:0 0 6px;font-size:16px}
+.muted{color:#666;font-size:14px}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace}
+p code,li code{background:#f3ecfd;border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+pre{background:#1b1530;color:#f3e8ff;border-radius:14px;padding:16px;overflow:auto;font-size:13px;line-height:1.5;margin:10px 0 0}
+ol{padding-left:20px;line-height:1.6}
+footer{text-align:center;color:#777;font-size:13px;padding:30px 20px}
+footer a{color:inherit}
+@media (max-width:600px){header nav{margin-left:0;width:100%}main{padding:0 12px 30px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <img src="studio/icon-192.png" alt="Yathin Robot">
+  <div class="t">Yathin Robot</div>
+  <nav><a href="studio/">Robot Studio</a><a href="#kit">Kit</a><a href="#start">Start</a><a href="../api/">API</a><a href="../voice/">Voice</a><a href="../">Yathin AI</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <h1>Build a robot that talks with <span>Yathin AI</span></h1>
+    <p>Say <b>“Hey Yathin”</b>, ask anything, and your robot answers out loud. It can drive around, light up, beep, set alarms and timers, do math and check the weather. Use a Raspberry Pi, an Arduino or an ESP32. Everything is free.</p>
+    <div class="ctas"><a class="btn" href="studio/">🧩 Open Robot Studio</a><a class="btn s" href="yathin-robot-kit.zip" download>⬇️ Download the kit</a></div>
+  </section>
+
+  <section class="card">
+    <h2>🧩 Yathin Robot Studio</h2>
+    <p>Code your robot with blocks: move, turn, LED colors, beep, say, wait, repeat, if, variables, and <b>ask Yathin AI</b>. See the same program in Python, test it on a robot in the simulator, then send it to a real robot over a USB cable (Chrome or Edge) or Wi-Fi.</p>
+    <a class="btn" href="studio/">Open Robot Studio</a>
+  </section>
+
+  <section class="card" id="kit">
+    <h2>📦 The kit</h2>
+    <div class="grid">
+      <div class="mini"><h3>yathin_robot.py</h3><p class="muted">The robot brain for a Raspberry Pi or any computer. Offline wake word and speech with Vosk, answers from Yathin AI, motors and LED from action tags.</p><a href="yathin_robot.py" download>Download</a></div>
+      <div class="mini"><h3>robot_firmware.ino</h3><p class="muted">Arduino / ESP32 firmware for an L298N motor driver, LED, buzzer and HC-SR04 distance sensor, driven by simple text commands.</p><a href="robot_firmware.ino" download>Download</a></div>
+      <div class="mini"><h3>esp32_yathin.ino</h3><p class="muted">An ESP32 on its own: it asks Yathin AI over Wi-Fi and runs the moves it sends back.</p><a href="esp32_yathin.ino" download>Download</a></div>
+      <div class="mini"><h3>README</h3><p class="muted">Setup, wiring tables for the Pi, Arduino and ESP32, and things to say.</p><a href="README.md">Read it</a></div>
+    </div>
+    <p style="margin-top:14px"><a class="btn s" href="yathin-robot-kit.zip" download>⬇️ Everything in one zip</a></p>
+  </section>
+
+  <section class="card" id="start">
+    <h2>🚀 Start in 3 steps</h2>
+    <ol>
+      <li>Get a free API key on the <a href="../api/">Yathin AI API</a> page (kids: ask a parent).</li>
+      <li>Install and set the key:</li>
+    </ol>
+    <pre>pip install vosk pyttsx3 requests sounddevice
+export YATHIN_API_KEY=yai_your_key_here
+python yathin_robot.py --text "hello"     # quick test, no microphone
+python yathin_robot.py                    # say "Hey Yathin, tell me a joke"
+python yathin_robot.py --gpio --serve     # Pi motors + let Robot Studio drive it over Wi-Fi</pre>
+    <ol start="3"><li>Wire the motors and LED (see the README), then code it in <a href="studio/">Robot Studio</a>.</li></ol>
+    <p class="muted">Safety: an adult should help with batteries and wiring. Unplug the motors before you upload code.</p>
+  </section>
+</main>
+<footer>Yathin AI · Part of Yathin Looops · Created by Yathin Pedamallu · <a href="../voice/">Voice</a> · <a href="../api/">API</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy</a></footer>
+</body>
+</html>

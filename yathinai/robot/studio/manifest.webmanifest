@@ -1,0 +1,18 @@
+{
+  "name": "Yathin Robot Studio",
+  "short_name": "Robot Studio",
+  "description": "Code your robot with blocks or Python, try it in the simulator, then send it over USB or Wi-Fi.",
+  "id": "/yathinai/robot/studio/",
+  "start_url": "/yathinai/robot/studio/?source=pwa",
+  "scope": "/yathinai/robot/studio/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1b1530",
+  "theme_color": "#1b1530",
+  "categories": ["education", "kids", "developer"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

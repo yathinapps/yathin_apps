@@ -1,0 +1,2 @@
+Blockly 11.2.2 (https://github.com/google/blockly), Copyright Google LLC, Apache License 2.0.
+Bundled unmodified from the npm package so Yathin Robot Studio works offline.

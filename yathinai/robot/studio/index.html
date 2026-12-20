@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yathin Robot Studio · Code your robot with blocks</title>
+<link rel="canonical" href="https://yathinlooops.pages.dev/yathinai/robot/studio/">
+<meta name="description" content="Yathin Robot Studio: code a homemade robot with blocks or Python, try it in the simulator, then send it over USB (Web Serial) or Wi-Fi. Ask Yathin AI from your robot. Free, part of Yathin Looops.">
+<meta property="og:title" content="Yathin Robot Studio"><meta property="og:description" content="Code your robot with blocks, test it in the simulator, send it over USB or Wi-Fi."><meta property="og:image" content="https://yathinlooops.pages.dev/promo/yathin-ai-free-app.jpg">
+<meta name="theme-color" content="#1b1530">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d1d1f;background:#f6f3fb;display:flex;flex-direction:column;min-height:100vh}
+a{color:#7c3aed}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1b1530;color:#fff;flex-wrap:wrap}
+header img{width:32px;height:32px;border-radius:9px}
+header .t{font-weight:800;font-size:17px;white-space:nowrap;background:linear-gradient(90deg,#f472b6,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+header .sp{flex:1}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,select,input{font:600 13px system-ui,sans-serif}
+.b{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.b:hover{background:rgba(255,255,255,.16)}
+.b:disabled{opacity:.45;cursor:default}
+.b.go{background:linear-gradient(135deg,#22c55e,#16a34a);border-color:#16a34a}
+.b.st{background:linear-gradient(135deg,#ef4444,#dc2626);border-color:#dc2626}
+.b:active{transform:scale(1.05)}
+header select,header input{background:#2a2147;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 10px}
+header input{width:200px}
+#dot{width:10px;height:10px;border-radius:50%;background:#a3a3a3;display:inline-block}
+#dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}#dot.busy{background:#f59e0b}
+#conn{font-size:12.5px;color:#d9ccf5;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#acct{font-size:12px;color:#d9ccf5}
+.app{flex:1;display:grid;grid-template-columns:1fr 430px;min-height:0;height:calc(100vh - 52px)}
+#blk{position:relative;min-height:300px}
+#blocklyDiv{position:absolute;inset:0}
+aside{display:flex;flex-direction:column;border-left:1px solid #e5dcf3;background:#fff;min-height:0}
+.tabs{display:flex;gap:4px;padding:8px 8px 0;border-bottom:1px solid #eee4f8}
+.tabs button{border:0;background:none;padding:8px 12px;border-radius:10px 10px 0 0;cursor:pointer;color:#555}
+.tabs button.on{background:#f3ecfd;color:#6d28d9}
+.pane{display:none;flex:1;min-height:0;flex-direction:column}
+.pane.on{display:flex}
+#simWrap{position:relative;padding:8px}
+#sim{width:100%;aspect-ratio:10/7;background:#fbf9ff;border:1px solid #eadff5;border-radius:12px;display:block;touch-action:none}
+.simbar{display:flex;gap:6px;align-items:center;padding:0 8px 6px;flex-wrap:wrap;font-size:12.5px;color:#666}
+.sb{border:1px solid #e3d6f5;background:#fff;color:#5b21b6;border-radius:999px;padding:5px 10px;cursor:pointer}
+#log{flex:1;min-height:80px;overflow:auto;margin:0 8px 8px;padding:8px 10px;background:#1b1530;color:#efe6ff;border-radius:12px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+#log .e{color:#fca5a5}#log .s{color:#86efac}#log .a{color:#f9a8d4}
+#py{flex:1;margin:8px;padding:12px;background:#1b1530;color:#f3e8ff;border-radius:12px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:auto;white-space:pre}
+.pyhd{display:flex;gap:6px;align-items:center;padding:8px 8px 0;font-size:12.5px;color:#666;flex-wrap:wrap}
+.help{padding:10px 14px;font-size:13.5px;line-height:1.5;overflow:auto}
+.help h3{margin:10px 0 4px;font-size:14px}
+.help code{background:#f3ecfd;border-radius:6px;padding:1px 5px}
+dialog{border:0;border-radius:18px;padding:18px;max-width:min(460px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog h3{margin:0 0 10px}
+dialog::backdrop{background:rgba(20,10,40,.5)}
+.plist{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:8px 0}
+.plist .p{display:flex;gap:8px;align-items:center;border:1px solid #eee4f8;border-radius:12px;padding:8px 10px}
+.plist .p span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.plist .p small{color:#888}
+.db{border:1px solid #e3d6f5;background:#fff;color:#5b21b6;border-radius:999px;padding:7px 12px;cursor:pointer}
+.db.pri{background:#7c3aed;color:#fff;border-color:#7c3aed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b1530;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+.blocklyTreeLabel,.blocklyToolboxCategoryLabel{font-family:system-ui,sans-serif!important}
+@media (max-width:900px){
+ .app{grid-template-columns:1fr;height:auto}
+ #blk{height:58vh}
+ aside{border-left:0;border-top:1px solid #e5dcf3;min-height:70vh}
+ header input{width:150px}
+ #conn{max-width:150px}
+}
+@media (max-width:520px){header .t{font-size:15px}.b{padding:6px 10px}.hide-s{display:none}
+ .blocklyTreeLabel,.blocklyToolboxCategoryLabel{font-size:12px!important}
+ .blocklyTreeRow,.blocklyToolboxCategory .blocklyTreeRow{height:26px!important;line-height:26px!important;padding-right:2px!important;margin-bottom:2px!important}
+ .blocklyTreeRowContentContainer{padding:0 2px!important}}
+</style>
+</head>
+<body>
+<header>
+  <a href="https://yathinlooops.pages.dev/yathinai/" title="Yathin AI"><img src="icon-192.png" alt="Yathin Robot Studio"></a>
+  <span class="t">Yathin Robot Studio</span>
+  <div class="bar">
+    <button class="b go" id="run" title="Run the program (F5)">▶ Run</button>
+    <button class="b st" id="stop" title="Stop the robot (Esc)">■ Stop</button>
+  </div>
+  <span class="sp"></span>
+  <div class="bar">
+    <select id="mode" aria-label="How to reach the robot">
+      <option value="sim">🖥️ Simulator</option>
+      <option value="serial">🔌 USB cable</option>
+      <option value="wifi">📶 Wi-Fi</option>
+    </select>
+    <input id="host" type="text" placeholder="Robot address, like 192.168.1.50" aria-label="Robot address" style="display:none" autocomplete="off" spellcheck="false">
+    <button class="b" id="connect" style="display:none">Connect</button>
+    <span id="dot" aria-hidden="true"></span><span id="conn">Simulator</span>
+  </div>
+  <div class="bar">
+    <button class="b" id="newBtn" title="New program">➕<span class="hide-s"> New</span></button>
+    <button class="b" id="openBtn" title="Open">📂<span class="hide-s"> Open</span></button>
+    <button class="b" id="saveBtn" title="Save (Ctrl+S)">💾<span class="hide-s"> Save</span></button>
+    <button class="b" id="pyBtn" title="Download Python">🐍<span class="hide-s"> Download Python</span></button>
+    <button class="b" id="installBtn" style="display:none">Install app</button>
+    <span id="acct"></span>
+  </div>
+</header>
+<div class="app">
+  <div id="blk"><div id="blocklyDiv"></div></div>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button class="on" data-p="simP">🤖 Robot</button>
+      <button data-p="pyP">🐍 Python</button>
+      <button data-p="helpP">❓ Help</button>
+    </div>
+    <div class="pane on" id="simP">
+      <div id="simWrap"><canvas id="sim" width="1000" height="700" aria-label="Robot simulator"></canvas></div>
+      <div class="simbar"><button class="sb" id="simReset">↺ Reset robot</button><button class="sb" id="simClear">🧽 Clear trail</button><button class="sb" id="simBox">📦 Move the box</button><span id="simInfo"></span></div>
+      <div id="log" aria-live="polite"></div>
+    </div>
+    <div class="pane" id="pyP">
+      <div class="pyhd">This is your program in Python. It runs on a Raspberry Pi or computer next to <a href="https://yathinlooops.pages.dev/yathinai/robot/yathin_robot.py" download>yathin_robot.py</a>.<span class="sp" style="flex:1"></span><button class="sb" id="pyCopy">Copy</button></div>
+      <pre id="py"></pre>
+    </div>
+    <div class="pane" id="helpP">
+      <div class="help">
+        <h3>1. Make a program</h3>
+        Drag blocks from the left into the big area and snap them together. Programs run from the top block down.
+        <h3>2. Try it in the simulator</h3>
+        Pick <b>🖥️ Simulator</b> and press <b>▶ Run</b>. The robot drives around the room, lights up its LED, beeps and talks. <b>■ Stop</b> (or Esc) stops it.
+        <h3>3. Send it to a real robot</h3>
+        <b>🔌 USB cable</b> (Chrome or Edge on a computer): plug in an Arduino or ESP32 running <a href="https://yathinlooops.pages.dev/yathinai/robot/robot_firmware.ino" download>robot_firmware.ino</a>, press Connect and pick its port.<br>
+        <b>📶 Wi-Fi</b>: type the robot's address. An ESP32 running robot_firmware.ino with <code>USE_WIFI</code> shows it in the Serial Monitor. A Raspberry Pi running <code>python yathin_robot.py --serve</code> uses port 8765, like <code>192.168.1.20:8765</code>.
+        Browsers block secure pages from talking to <code>http://</code> robots, so open the Studio from the Pi itself at <code>http://&lt;pi-ip&gt;:8765/</code>, or in Chrome allow “Insecure content” for this site in Site settings.
+        <h3>4. Run it on a Raspberry Pi</h3>
+        <b>🐍 Download Python</b> saves your program. Put it next to <code>yathin_robot.py</code> and run <code>python my_robot.py --gpio</code> (or <code>--serial /dev/ttyUSB0</code>). Get everything in the <a href="https://yathinlooops.pages.dev/yathinai/robot/yathin-robot-kit.zip" download>robot kit</a>.
+        <h3>Yathin AI</h3>
+        The <b>ask Yathin AI</b> block asks your question and says the answer. Yathin AI can also tell the robot to move. Sign in with Google for more questions a day. Building your own app? Get a free <a href="https://yathinlooops.pages.dev/yathinai/api/">API key</a>.
+        <h3>Saving</h3>
+        Your work is kept in this browser automatically. <b>💾 Save</b> keeps a named copy here and downloads a <code>.yrobot</code> file you can open on another computer.
+        <p style="color:#888;font-size:12px;margin-top:16px">Yathin Robot Studio · Part of Yathin Looops · Created by Yathin Pedamallu · <a href="https://yathinlooops.pages.dev/yathinai/terms.html">Terms</a> · <a href="https://yathinlooops.pages.dev/yathinai/privacy.html">Privacy</a> · Blocks by <a href="https://github.com/google/blockly">Blockly</a></p>
+      </div>
+    </div>
+  </aside>
+</div>
+<dialog id="openDlg">
+  <h3>📂 Open a program</h3>
+  <div class="plist" id="plist"></div>
+  <div class="row"><input type="file" id="fileIn" accept=".yrobot,.json,application/json" hidden><button class="db" id="fileBtn">Open a file…</button><button class="db" id="openClose">Close</button></div>
+</dialog>
+<dialog id="saveDlg">
+  <h3>💾 Save your program</h3>
+  <input type="text" id="saveName" maxlength="60" style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid #ddd;font:15px system-ui" aria-label="Program name">
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="saveFile" checked> Also download a file</label>
+  <div class="row"><button class="db" id="saveCancel">Cancel</button><button class="db pri" id="saveOk">Save</button></div>
+</dialog>
+<div id="toast"></div>
+<script src="blockly/blockly_compressed.js"></script>
+<script src="blockly/blocks_compressed.js"></script>
+<script src="blockly/javascript_compressed.js"></script>
+<script src="blockly/python_compressed.js"></script>
+<script src="blockly/en.js"></script>
+<script src="../../yai-signin.js?v=1"></script>
+<script src="studio.js?v=1"></script>
+</body>
+</html>

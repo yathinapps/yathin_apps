@@ -1,0 +1,35 @@
+#!/bin/sh
+# "Install Mac T2 support" (Yathin Settings > Hardware, through pkexec): builds the t2linux apple-bce
+# (+ Touch Bar) drivers for the running kernel, loads them, and makes them load early at every boot.
+# On an installed system it also rebuilds them automatically after every kernel update and adds the
+# kernel options t2linux recommends (intel_iommu=on iommu=pt pcie_ports=compat).
+set -e
+KVER=$(uname -r)
+export DEBIAN_FRONTEND=noninteractive
+PK="linux-headers-$KVER linux-headers-amd64 git gcc make"
+apt-get install -y -q --no-install-recommends $PK || { apt-get update -q; apt-get install -y -q --no-install-recommends $PK; }
+/usr/lib/yathinos/build-apple-t2 "$KVER"
+mkdir -p /etc/initramfs-tools /etc/modules-load.d /etc/kernel/postinst.d /etc/kernel/header_postinst.d
+grep -qx apple-bce /etc/initramfs-tools/modules 2>/dev/null || echo apple-bce >> /etc/initramfs-tools/modules
+printf 'apple-bce\napple-touchbar\n' > /etc/modules-load.d/yathin-t2.conf
+# rebuild the drivers for each new kernel (runs before the new kernel's initramfs is made)
+cat > /etc/kernel/postinst.d/zz-yathin-apple-t2 <<'HOOK'
+#!/bin/sh
+# Yathin OS: rebuild the Apple T2 drivers for a newly installed kernel
+[ -n "$1" ] && [ -d "/lib/modules/$1/build" ] || exit 0
+/usr/lib/yathinos/build-apple-t2 "$1" >/var/log/yathin-apple-t2.log 2>&1 || echo "Apple T2 driver build failed for $1, see /var/log/yathin-apple-t2.log"
+update-initramfs -u -k "$1" >/dev/null 2>&1 || true
+exit 0
+HOOK
+chmod 755 /etc/kernel/postinst.d/zz-yathin-apple-t2
+# also when the headers arrive after the kernel in the same update
+cp /etc/kernel/postinst.d/zz-yathin-apple-t2 /etc/kernel/header_postinst.d/zz-yathin-apple-t2
+# kernel options for T2 Macs on an installed system (the live USB has its own boot menu entry)
+if [ -f /etc/default/grub ] && ! grep -q 'pcie_ports=compat' /etc/default/grub; then
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 intel_iommu=on iommu=pt pcie_ports=compat"/' /etc/default/grub
+  command -v update-grub >/dev/null && update-grub >/dev/null 2>&1 || true
+fi
+modprobe apple-bce || true
+modprobe apple-touchbar 2>/dev/null || true
+update-initramfs -u -k "$KVER" || echo "note: initramfs not updated (normal on the live USB)"
+echo "Mac T2 support installed for $KVER"

@@ -205,6 +205,38 @@ else
 fi
 rm -rf /usr/share/yathinos/debs-extra
 
+# ---- laptop keyboards and trackpads: Apple T2 (2018-2020), Apple SPI (2015-2017), older Macs, I2C/ISH laptops ----
+KVER=$(ls /lib/modules | sort -V | tail -1)
+echo "kernel: $KVER"
+chmod 755 /usr/lib/yathinos/build-apple-t2 /usr/lib/yathinos/mac-t2-install
+# Apple T2: build apple-bce (+ Touch Bar) from t2linux's free source for the ISO's kernel, then drop the headers
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "linux-headers-$KVER"
+/usr/lib/yathinos/build-apple-t2 "$KVER" /usr/src || { echo "ERROR: Apple T2 driver build failed"; exit 1; }
+[ -f "/lib/modules/$KVER/updates/apple-bce.ko" ] || { echo "ERROR: apple-bce.ko missing"; exit 1; }
+DEBIAN_FRONTEND=noninteractive apt-get purge -y -q "linux-headers-$KVER" "linux-headers-${KVER%-amd64}-common" \
+  'linux-kbuild-*' 'linux-compiler-gcc-*' >/dev/null 2>&1 || true
+rm -rf /usr/src/apple-bce-drv/.git /usr/src/apple-ib-drv/.git /usr/src/apple-*-build.log
+# modules that must be there before the desktop starts (filtered to what this kernel has)
+LAPTOP_MODS="apple-bce apple-ibridge apple-touchbar applespi spi_pxa2xx_platform spi_pxa2xx_pci intel_lpss intel_lpss_pci
+  bcm5974 hid_apple usbhid hid_generic i2c_hid i2c_hid_acpi hid_multitouch intel_ish_ipc intel_ishtp intel_ishtp_hid
+  pinctrl_sunrisepoint pinctrl_cannonlake pinctrl_icelake pinctrl_tigerlake pinctrl_alderlake pinctrl_jasperlake
+  pinctrl_elkhartlake pinctrl_geminilake pinctrl_broxton pinctrl_lewisburg pinctrl_meteorlake pinctrl_amd"
+mkdir -p /etc/initramfs-tools /etc/modules-load.d /etc/modprobe.d
+{ echo "# Yathin OS: laptop keyboards and trackpads (Mac T2/SPI, I2C-HID, Intel ISH)"; } > /etc/modules-load.d/yathin-laptop.conf
+touch /etc/initramfs-tools/modules
+for m in $LAPTOP_MODS; do
+  if modinfo -k "$KVER" "$m" >/dev/null 2>&1; then
+    echo "$m" >> /etc/modules-load.d/yathin-laptop.conf
+    grep -qx "$m" /etc/initramfs-tools/modules || echo "$m" >> /etc/initramfs-tools/modules
+  else
+    echo "note: module $m is not in $KVER (built in or not needed)"
+  fi
+done
+echo "options hid_apple fnmode=2" > /etc/modprobe.d/yathin-hid-apple.conf
+echo "laptop input modules: $(grep -vc '^#' /etc/modules-load.d/yathin-laptop.conf)"
+# rebuild the initramfs now so the live USB (and installs copied from it) carry these modules
+update-initramfs -u -k "$KVER"
+
 # ---- dconf defaults, icons, schemas, .desktop MIME cache (.exe/.msi -> Run Windows app) ----
 dconf update
 update-desktop-database -q /usr/share/applications || true

@@ -1,0 +1,45 @@
+#!/bin/sh
+# Builds the Apple T2 drivers from the t2linux project's free source for one kernel:
+#   apple-bce      keyboard, trackpad, audio and the other T2 USB devices (required)
+#   apple-ibridge + apple-touchbar   Touch Bar (best effort; older source, may not build on every kernel)
+# usage: build-apple-t2 KERNEL_VERSION [SRC_DIR]
+# Needs gcc, make, git and linux-headers-KERNEL_VERSION. Installs into /lib/modules/KVER/updates.
+# Used by the ISO build (chroot hook), the CI pre-check and "Install Mac T2 support" in Yathin Settings.
+set -u
+KVER="${1:?usage: build-apple-t2 KERNEL_VERSION [SRC_DIR]}"
+SRC="${2:-/usr/src}"
+KDIR="/lib/modules/$KVER/build"
+DEST="/lib/modules/$KVER/updates"
+BCE="$SRC/apple-bce-drv"; IB="$SRC/apple-ib-drv"
+[ -d "$KDIR" ] || { echo "T2: kernel headers for $KVER are missing ($KDIR)"; exit 1; }
+mkdir -p "$SRC" "$DEST"
+[ -d "$BCE/.git" ] || git clone -q https://github.com/t2linux/apple-bce-drv "$BCE" || exit 1
+[ -d "$IB/.git" ] || git clone -q -b mbp15 https://github.com/t2linux/apple-ib-drv "$IB" || true
+
+OK=""
+# newest first; older commits are known-good for older kernels
+for ref in origin/aur origin/master 490d2cd3e4 83116fc3e8; do
+  git -C "$BCE" checkout -q -f "$ref" 2>/dev/null || continue
+  make -s -C "$KDIR" M="$BCE" clean >/dev/null 2>&1
+  if make -s -C "$KDIR" M="$BCE" modules >"$SRC/apple-bce-build.log" 2>&1 && [ -f "$BCE/apple-bce.ko" ]; then
+    OK="$ref"; break
+  fi
+  echo "T2: apple-bce at $ref didn't build for $KVER:"; tail -15 "$SRC/apple-bce-build.log"
+done
+[ -n "$OK" ] || { echo "T2: ERROR apple-bce could not be built for $KVER"; exit 1; }
+install -m644 "$BCE/apple-bce.ko" "$DEST/apple-bce.ko"
+echo "T2: apple-bce built for $KVER from t2linux/apple-bce-drv $(git -C "$BCE" rev-parse --short HEAD)"
+
+if [ -d "$IB" ]; then
+  if make -s -C "$KDIR" M="$IB" modules >"$SRC/apple-ib-build.log" 2>&1 && [ -f "$IB/apple-touchbar.ko" ]; then
+    install -m644 "$IB/apple-ibridge.ko" "$IB/apple-touchbar.ko" "$DEST/"
+    echo "T2: Touch Bar driver (apple-ibridge, apple-touchbar) built for $KVER"
+  else
+    echo "T2: Touch Bar driver didn't build for $KVER (the Touch Bar stays in its default mode)"
+    tail -8 "$SRC/apple-ib-build.log"
+  fi
+  make -s -C "$KDIR" M="$IB" clean >/dev/null 2>&1 || true
+fi
+make -s -C "$KDIR" M="$BCE" clean >/dev/null 2>&1 || true
+depmod -a "$KVER"
+exit 0

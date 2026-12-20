@@ -3,7 +3,7 @@
 #   dev-install PACKAGE...
 # Only the packages Yathin Dev offers are allowed.
 set -e
-ALLOWED="default-jdk golang rustc cargo ruby php-cli lua5.4 mono-devel r-base sqlite3"
+ALLOWED="nodejs npm gcc g++ libc6-dev make default-jdk golang rustc cargo ruby php-cli lua5.4 mono-devel r-base sqlite3"
 [ $# -gt 0 ] || { echo "usage: dev-install PACKAGE..."; exit 2; }
 for p in "$@"; do
   case " $ALLOWED " in *" $p "*) ;; *) echo "not allowed: $p"; exit 2;; esac

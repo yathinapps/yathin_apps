@@ -1,4 +1,4 @@
-# Yathin OS 0.2.1
+# Yathin OS 0.2.2
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -15,7 +15,14 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Face Cursor** | Move the pointer with your head using the webcam. It works **fully offline**. |
 | **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About. |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
-| **Apps** | Prism or Chromium (the browser), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+| **Apps** | Prism (the browser; Firefox ESR if Prism is missing), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+
+## New in 0.2.2
+- **Smaller download (under 1.9 GB)**: 32-bit Windows app support (wine32) is added the first time you open a
+  Windows app; Node.js and the C/C++ compilers install from **Yathin Dev** when you pick that language;
+  Chromium is no longer bundled (Prism is the browser).
+- **Yathin Settings**: Updates (Debian + Yathin OS updates through one button), Drivers (graphics, Wi-Fi,
+  printers, Apple T2), Power modes and battery, plus Screen Recorder and Clipboard history.
 
 ## New in 0.2.1
 - **Wi-Fi & Internet**: a Wi-Fi page in Yathin Settings, a Wi-Fi icon in the top bar (and a "Wi-Fi networks"
@@ -62,11 +69,11 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 Get it from the GitHub Release **`yathinos-v0.1`**:
 <https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1>
 
-* If there's one file, `yathinos-0.2.1-amd64.iso`, that's the whole system.
+* If there's one file, `yathinos-0.2.2-amd64.iso`, that's the whole system.
 * If the ISO went over GitHub's 2 GB limit, the release has parts (`….iso.part00`, `….iso.part01`, …). Download every part, then join them:
-  * Linux / macOS: `cat yathinos-0.2.1-amd64.iso.part* > yathinos-0.2.1-amd64.iso`
-  * Windows (Command Prompt): `copy /b yathinos-0.2.1-amd64.iso.part00 + yathinos-0.2.1-amd64.iso.part01 yathinos-0.2.1-amd64.iso`
-* To check the download: `sha256sum -c yathinos-0.2.1-amd64.iso.sha256`
+  * Linux / macOS: `cat yathinos-0.2.2-amd64.iso.part* > yathinos-0.2.2-amd64.iso`
+  * Windows (Command Prompt): `copy /b yathinos-0.2.2-amd64.iso.part00 + yathinos-0.2.2-amd64.iso.part01 yathinos-0.2.2-amd64.iso`
+* To check the download: `sha256sum -c yathinos-0.2.2-amd64.iso.sha256`
 
 ## Put it on a USB stick (8 GB or bigger)
 
@@ -74,7 +81,7 @@ This **erases the USB stick**.
 
 * **balenaEtcher** (Windows, macOS, Linux): Flash from file → pick the ISO → pick the USB → Flash.
 * **Rufus** (Windows): pick the USB, SELECT the ISO, keep the default "ISO image mode" (or "DD mode" if it asks), then START.
-* **dd** (Linux/macOS): `sudo dd if=yathinos-0.2.1-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`. Replace `/dev/sdX` with your USB stick, and double-check that it's the USB and not your disk.
+* **dd** (Linux/macOS): `sudo dd if=yathinos-0.2.2-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`. Replace `/dev/sdX` with your USB stick, and double-check that it's the USB and not your disk.
 
 Then restart the laptop and open the boot menu. The key is usually F12, F9, F2, Esc or Del, depending on the brand. Choose the USB stick, then **Try or Install Yathin OS**.
 The live user is **yathin** and the password is **live** (you'll need it for "Get Google Chrome" in the live session).
@@ -88,10 +95,10 @@ To install, open **Install Yathin OS** from the dock or the app grid.
 1. New → Name "Yathin OS", Type **Linux**, Version **Debian (64-bit)**.
 2. Memory **4096 MB** or more, 2+ CPUs, a disk of **25 GB** or more.
 3. Settings → Display → Graphics Controller **VMSVGA**, Video memory **128 MB**.
-4. Settings → Storage → the empty optical drive → choose `yathinos-0.2.1-amd64.iso`.
+4. Settings → Storage → the empty optical drive → choose `yathinos-0.2.2-amd64.iso`.
 5. Start it. To install, run **Install Yathin OS**, then remove the ISO when it's done.
 
-(QEMU: `qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom yathinos-0.2.1-amd64.iso`)
+(QEMU: `qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom yathinos-0.2.2-amd64.iso`)
 
 ## Google Chrome
 

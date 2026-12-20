@@ -64,9 +64,9 @@ class Versions(unittest.TestCase):
 
     def test_current_version_from_os_release(self):
         with tempfile.NamedTemporaryFile("w", delete=False) as f:
-            f.write('NAME="Yathin OS"\nVERSION_ID="0.2.1"\n')
+            f.write('NAME="Yathin OS"\nVERSION_ID="0.2.2"\n')
         try:
-            self.assertEqual(uc.current_version(f.name), "0.2.1")
+            self.assertEqual(uc.current_version(f.name), "0.2.2")
         finally:
             os.unlink(f.name)
         self.assertEqual(uc.current_version("/nonexistent"), uc.FALLBACK_VERSION)

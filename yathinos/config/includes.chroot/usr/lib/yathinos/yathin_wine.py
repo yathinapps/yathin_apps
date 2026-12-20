@@ -107,11 +107,38 @@ def command_for(path):
     return [w, path]
 
 
+WINE32_HELPER = "/usr/lib/yathinos/wine32-install"
+
+
+def wine32_ready(exists=os.path.exists):
+    """The 32-bit half of Wine is installed on demand (the ISO ships 64-bit Wine only)."""
+    return any(exists(p) for p in ("/usr/lib/wine/wine", "/usr/lib/i386-linux-gnu/wine",
+                                    "/usr/lib/i386-linux-gnu/wine/i386-unix"))
+
+
+def ensure_wine32():
+    """First Windows app run: install wine32:i386 through pkexec. Keeps going with 64-bit Wine if it fails."""
+    if wine32_ready() or not os.path.exists(WINE32_HELPER):
+        return True
+    yc.notify("Getting Windows apps ready", "Adding 32-bit Windows app support (one time, about 400 MB).",
+              "system-software-install")
+    try:
+        ok = subprocess.run(["pkexec", WINE32_HELPER], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, timeout=1800).returncode == 0
+    except Exception:  # noqa: BLE001
+        ok = False
+    if not ok:
+        yc.notify("32-bit support wasn't added", "64-bit Windows apps still work. Check your internet "
+                  "connection and open the app again.", "dialog-warning")
+    return ok
+
+
 def run_file(path):
     path = os.path.abspath(path)
     if not wine_bin():
         yc.notify("Windows apps aren't available", "Wine is not installed.", "dialog-error")
         return 1
+    ensure_wine32()
     if not prefix_ready():
         setup_prefix()
     env = base_env()

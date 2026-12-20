@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.1-amd64.iso
+  ISO: yathinos-0.2.2-amd64.iso
 
 jobs:
   t2-driver:
@@ -83,6 +83,8 @@ jobs:
           python3 yathinos/tests/test_cuestore_helper.py
           python3 yathinos/tests/test_cuestore.py
           python3 yathinos/tests/test_open_foreign.py
+          python3 yathinos/tests/test_term.py
+          python3 yathinos/tests/test_system_tools.py
           for f in build-apple-t2 mac-t2-install t2-notice; do sh -n $L/$f; done
           sh -n yathinos/config/hooks/normal/0110-laptop-input.hook.chroot
           sh -n yathinos/config/hooks/normal/0910-yathinos-input-menu.hook.binary
@@ -129,7 +131,7 @@ jobs:
           cat $WORK/out/toolchain.txt
           cat $WORK/out/prism.txt || true
           SIZE=$(stat -c %s $WORK/out/$ISO); echo "ISO size: $SIZE bytes ($(( SIZE / 1048576 )) MiB)"
-          if [ "$SIZE" -gt 2400000000 ]; then echo "::warning::ISO is over 2.4 GB ($SIZE bytes)"; fi
+          if [ "$SIZE" -gt 1950000000 ]; then echo "::error::ISO is $SIZE bytes, over the 1.95 GB limit (GitHub's per-file limit is 2 GiB). Move big packages to install-on-demand."; exit 1; fi
       - name: Laptop input check (apple-bce in the squashfs and the initramfs, boot menu entries)
         run: |
           sudo apt-get install -y -q squashfs-tools initramfs-tools-core xorriso zstd >/dev/null
@@ -182,7 +184,7 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.1 (amd64)"
+            echo "## Yathin OS 0.2.2 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
             echo
@@ -198,12 +200,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.1" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.2" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.1" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.2" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

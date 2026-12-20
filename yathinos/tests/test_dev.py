@@ -21,6 +21,8 @@ for lid, pk in need.items():
     assert dl.lang(lid)[4] == pk, (lid, dl.lang(lid)[4])
 assert dl.installed("bash") and dl.installed("perl")
 assert dl.install_cmd("bash") is None
+assert dl.lang("javascript")[4] == ["nodejs", "npm"] and dl.lang("c")[4] == ["gcc", "libc6-dev", "make"]
+assert yw.wine32_ready(exists=lambda p: True) and not yw.wine32_ready(exists=lambda p: False)
 assert dl.install_cmd("rust") == ["pkexec", "/usr/lib/yathinos/dev-install", "rustc", "cargo"]
 # the root helper allows exactly the packages Yathin Dev offers
 helper = open(os.path.join(ROOT, "usr", "lib", "yathinos", "dev-install")).read()

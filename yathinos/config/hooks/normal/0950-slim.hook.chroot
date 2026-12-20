@@ -1,0 +1,25 @@
+#!/bin/sh
+# Yathin OS: keep the ISO under 1.9 GB (GitHub's per-file limit is 2 GiB). Removes large packages that
+# apt pulled in as Recommends but that Yathin OS installs on demand (Drivers page: nvidia-driver brings
+# its GSP firmware back) or that no amd64 laptop uses (Qualcomm SoC firmware, old Marvell Libertas Wi-Fi,
+# offline speech models, GNOME's help pages). A package is only removed when apt would remove nothing
+# else outside this list, so no app loses a dependency.
+set -u
+export DEBIAN_FRONTEND=noninteractive
+SLIM="firmware-nvidia-gsp firmware-nvidia-tesla-gsp firmware-nvidia-tesla-470-gsp firmware-nvidia-tesla-535-gsp
+  firmware-qcom-soc firmware-libertas pocketsphinx-en-us gnome-user-docs chromium chromium-common
+  chromium-sandbox chromium-l10n"
+OK_RE='^(firmware-nvidia-.*gsp|firmware-qcom-soc|firmware-libertas|firmware-linux-nonfree|firmware-linux|pocketsphinx-en-us|gnome-user-docs|chromium(-common|-sandbox|-l10n)?)$'
+for p in $SLIM; do
+  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || continue
+  gone=$(apt-get -s purge "$p" 2>/dev/null | sed -n 's/^\(Purg\|Remv\) \([^ ]*\).*/\2/p' | sed 's/:.*//')
+  bad=$(echo "$gone" | grep -vE "$OK_RE" | tr '\n' ' ')
+  if [ -n "$(echo "$bad" | tr -d ' ')" ]; then
+    echo "slim: keeping $p (removing it would also remove: $bad)"
+  else
+    apt-get purge -y -q "$p" >/dev/null 2>&1 && echo "slim: removed $(echo $gone)"
+  fi
+done
+apt-get clean
+rm -rf /usr/share/doc/*/changelog* /usr/share/man/??_* /usr/share/man/??/ 2>/dev/null || true
+echo "slim: installed size now $(dpkg-query -W -f='${Installed-Size}\n' | awk '{s+=$1} END {printf "%d MB", s/1024}')"

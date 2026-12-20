@@ -6,7 +6,7 @@ set -euo pipefail
 SRC="$(cd "${1:-$(dirname "$0")}" && pwd)"
 WORK="${2:-/work}"
 OUT="${3:-$WORK/out}"
-VERSION=0.2.1
+VERSION=0.2.2
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -q
@@ -93,7 +93,7 @@ except Exception:
 if [ -n "$CP_URL" ] && curl -fsSL --retry 3 "$CP_URL" -o "$I/usr/share/yathinos/debs-extra/$(basename "$CP_URL")"; then
   echo "Cue Prism: bundled $(basename "$CP_URL")" | tee "$OUT/prism.txt"
 else
-  echo "Cue Prism: no cue-prism-v* release with an amd64 .deb found, keeping Chromium as the browser" | tee "$OUT/prism.txt"
+  echo "Cue Prism: no cue-prism-v* release with an amd64 .deb found, Firefox ESR will be the browser" | tee "$OUT/prism.txt"
 fi
 
 # Yathin Shield: free malware/phishing hosts blocklist (StevenBlack, MIT), used offline; off by default
@@ -123,8 +123,6 @@ mount -t proc proc "$C/proc" 2>/dev/null || true
 set +e
 chroot "$C" /bin/sh -c 'set -e
   echo "python3: $(python3 --version)"
-  echo "node:    $(node --version)"
-  echo "gcc:     $(gcc --version | head -1)"
   echo "git:     $(git --version)"
   echo "wine:    $(wine --version)"
   python3 -c "import gi; gi.require_version(\"WebKit\", \"6.0\")" && echo "webkit:  WebKitGTK 6 OK"' 2>&1 | tee "$OUT/toolchain.txt"

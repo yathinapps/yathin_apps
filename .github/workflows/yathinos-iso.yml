@@ -81,7 +81,9 @@ jobs:
           for t in yathinos/tests/test_*.py; do echo "== $t"; python3 "$t"; done
           for f in build-apple-t2 mac-t2-install t2-notice; do sh -n $L/$f; done
           sh -n yathinos/config/hooks/normal/0110-laptop-input.hook.chroot
-          sh -n yathinos/config/hooks/normal/0910-yathinos-input-menu.hook.binary
+          for h in yathinos/config/hooks/normal/*.hook.binary; do   # shell or Python, by shebang
+            if head -1 "$h" | grep -q python; then python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$h"; else sh -n "$h"; fi
+          done
           python3 -m py_compile $L/laptop-input-setup
           desktop-file-validate yathinos/config/includes.chroot/etc/xdg/autostart/yathin-t2-notice.desktop
           python3 yathinos/config/includes.chroot/usr/lib/yathinos/scam_guard.py --check "test" >/dev/null

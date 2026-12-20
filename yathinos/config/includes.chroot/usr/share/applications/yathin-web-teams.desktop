@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Teams (web)
+Name=Work Chat (web)
 Comment=Meetings and chat, in a window
 Exec=/usr/bin/yathin-webapp https://teams.microsoft.com/
 Icon=yathin-web-chat

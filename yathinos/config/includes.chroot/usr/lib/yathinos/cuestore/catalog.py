@@ -92,11 +92,11 @@ EVERYDAY = [
     _app("com.visualstudio.code", "Code Editor (Visual Studio Code)", "Code editor with extensions and Git"),
     _app("org.shotcut.Shotcut", "Yathin Video Editor (Shotcut)", "Edit long videos: cut, titles, music, export MP4",
          kid_safe=True),
-    _yathin("yathin-web-whatsapp.desktop", "WhatsApp (web)", "Chats from your phone, in a window", "yathin-web-chat",
+    _yathin("yathin-web-whatsapp.desktop", "Phone Chats (web)", "Chats from your phone, in a window", "yathin-web-chat",
             kid_safe=False),
-    _yathin("yathin-web-teams.desktop", "Microsoft Teams (web)", "Meetings and chat, in a window", "yathin-web-chat",
+    _yathin("yathin-web-teams.desktop", "Work Chat (web)", "Meetings and chat, in a window", "yathin-web-chat",
             kid_safe=False),
-    _yathin("yathin-web-meet.desktop", "Google Meet (web)", "Video meetings, in a window", "yathin-web-video",
+    _yathin("yathin-web-meet.desktop", "Video Meetings (web)", "Video meetings, in a window", "yathin-web-video",
             kid_safe=False),
 ]
 

@@ -1,0 +1,17 @@
+// Yathin OS Power: the person at the laptop (local, active session) can shut down, restart and sleep
+// without a password, also while another account is signed in in the background. Part of Yathin Looops.
+// Only these logind actions; overriding an app's "don't shut down now" block (ignore-inhibit) and
+// everything else keep logind's defaults.
+var YATHIN_POWER_ACTIONS = [
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.power-off-multiple-sessions",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.reboot-multiple-sessions",
+    "org.freedesktop.login1.suspend",
+    "org.freedesktop.login1.suspend-multiple-sessions"
+];
+polkit.addRule(function (action, subject) {
+    if (YATHIN_POWER_ACTIONS.indexOf(action.id) >= 0 && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

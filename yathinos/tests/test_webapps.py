@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Online Apps launchers (yathin-web-*.desktop) and /usr/bin/yathin-webapp.
 
-- 10 launchers, generic names, our own icons, no trademarked names in Name/GenericName/Comment/Icon
+- 13 launchers, generic names, our own icons, no trademarked names in Name/GenericName/Comment/Icon
 - Exec is /usr/bin/yathin-webapp https://...
 - yathin-webapp picks: gio open (default browser) -> Prism (browser.conf BIN) -> firefox-esr -> chromium -> xdg-open
   (checked with mocked programs on PATH, nothing is launched)
@@ -30,7 +30,7 @@ def check(cond, msg):
 
 
 files = sorted(glob.glob(os.path.join(APPS, "yathin-web-*.desktop")))
-check(len(files) == 10, "expected 10 yathin-web-*.desktop, got %d" % len(files))
+check(len(files) == 13, "expected 13 yathin-web-*.desktop, got %d" % len(files))
 check(not glob.glob(os.path.join(APPS, "yathin-ms-*")), "old yathin-ms-*.desktop still present")
 check(not glob.glob(os.path.join(ICONS, "yathin-ms-*")), "old yathin-ms-* icons still present")
 names = set()

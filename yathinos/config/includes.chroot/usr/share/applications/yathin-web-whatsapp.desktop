@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=WhatsApp (web)
+Name=Phone Chats (web)
 Comment=Chats from your phone, in a window
 Exec=/usr/bin/yathin-webapp https://web.whatsapp.com/
 Icon=yathin-web-chat

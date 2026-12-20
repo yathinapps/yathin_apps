@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Meet (web)
+Name=Video Meetings (web)
 Comment=Video meetings, in a window
 Exec=/usr/bin/yathin-webapp https://meet.google.com/
 Icon=yathin-web-video

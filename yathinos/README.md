@@ -118,6 +118,24 @@ Settings → Magic Cursor lets you turn it on or off, change the shortcut, pick 
 The settings cover speed, smoothing, click gesture, mouth sensitivity, blink length, absolute or relative movement, start at login, and a **live camera preview** that shows the tracked nose, mouth and eyes.
 It runs **entirely on the laptop**: OpenCV and Google's open-source MediaPipe Face Mesh model run on the CPU, and nothing is uploaded. The pointer moves through a virtual input device (`/dev/uinput`), so it works on both Xorg and Wayland.
 
+## Laptop keyboards and trackpads
+
+The built-in keyboard and touchpad should work from the first boot on most 64-bit Intel and AMD laptops.
+Tap-to-click is on everywhere; natural scrolling is on for Macs only (like macOS).
+
+| Laptop | How it works |
+|---|---|
+| **Intel Macs with the T2 chip (2018–2020)**: MacBook Pro 2018–2020 (MacBookPro15,1–15,4 and 16,1–16,4), MacBook Air 2018–2020 (MacBookAir8,1, 8,2, 9,1), Mac mini 2018, iMac 2020, iMac Pro, Mac Pro 2019 | The keyboard, trackpad, Touch Bar keys and audio sit behind the T2 chip. Yathin OS builds the free t2linux `apple-bce` driver into the ISO and loads it at boot. Pick **Yathin OS (Mac with T2 chip)** in the boot menu. If it still doesn't respond (for example after a kernel update), plug in a USB keyboard and open **Yathin Settings → Hardware → Install Mac T2 support**. Before booting: in macOS Recovery → Startup Security Utility, choose *No Security* and *Allow booting from external media*, then hold **Option** at startup. Built-in Wi-Fi needs Apple's firmware (see [t2linux](https://wiki.t2linux.org/guides/wifi-bluetooth/)); use Ethernet or a USB Wi-Fi adapter until then. |
+| **MacBook 2015–2017 (12-inch) and MacBook Pro 2016–2017** (MacBook8,1, 9,1, 10,1, MacBookPro13,x, 14,x) | SPI keyboard and trackpad (`applespi`), loaded early. |
+| **Older Intel Macs (about 2008–2015)** | Internal USB keyboard (`hid-apple`, F-keys first) and trackpad (`bcm5974`). |
+| **Apple Silicon Macs (M1, M2, M3, M4…)** | **Not supported.** Yathin OS is built for x86-64 (amd64) PCs and cannot boot on ARM Macs. |
+| **Most laptops from 2016 on** (Dell, HP, Lenovo, ASUS, Acer, MSI, Microsoft Surface Laptop, Framework…) | I2C touchpads (`i2c-hid-acpi`, `hid-multitouch`, Intel LPSS/DesignWare I2C and the pin controllers for Skylake through Meteor Lake and AMD), in the startup image so they work on the live USB. |
+| **Laptops whose touchpad talks through a sensor hub** (Intel ISH, AMD Sensor Fusion Hub) | `intel_ish_ipc`/`intel_ishtp_hid` and `amd_sfh`. |
+| **Older laptops (PS/2)** | `i8042`/`atkbd`/`psmouse`; Synaptics touchpads get full multi-touch over SMBus (`synaptics_intertouch=1`), Elan over I2C (`elan_i2c`). If the keyboard or touchpad is dead, pick **Yathin OS (safe input mode)** in the boot menu (resets the PS/2 controller). |
+
+**Yathin Settings → Hardware** shows your Mac model, whether it has a T2 chip, and which keyboard/touchpad
+drivers are loaded.
+
 ## Notes and limitations
 
 * **Session type:** the login screen uses **GNOME on Xorg** by default, so Magic Cursor can capture the screen right away. Magic Cursor also supports Wayland through the xdg-desktop-portal Screenshot API, but GNOME may ask for permission. To use Wayland, remove `WaylandEnable=false` from `/etc/gdm3/daemon.conf`. Face Cursor works on both.

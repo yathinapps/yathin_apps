@@ -219,7 +219,8 @@ rm -rf /usr/src/apple-bce-drv/.git /usr/src/apple-ib-drv/.git /usr/src/apple-*-b
 # modules that must be there before the desktop starts (filtered to what this kernel has)
 LAPTOP_MODS="apple-bce apple-ibridge apple-touchbar applespi spi_pxa2xx_platform spi_pxa2xx_pci intel_lpss intel_lpss_pci
   bcm5974 hid_apple usbhid hid_generic i2c_hid i2c_hid_acpi hid_multitouch intel_ish_ipc intel_ishtp intel_ishtp_hid
-  pinctrl_sunrisepoint pinctrl_cannonlake pinctrl_icelake pinctrl_tigerlake pinctrl_alderlake pinctrl_jasperlake
+  amd_sfh i2c_designware_core i2c_designware_platform i2c_designware_pci intel_lpss_acpi i2c_piix4 elan_i2c
+  psmouse i8042 atkbd pinctrl_baytrail pinctrl_cherryview pinctrl_sunrisepoint pinctrl_cannonlake pinctrl_icelake pinctrl_tigerlake pinctrl_alderlake pinctrl_jasperlake
   pinctrl_elkhartlake pinctrl_geminilake pinctrl_broxton pinctrl_lewisburg pinctrl_meteorlake pinctrl_amd"
 mkdir -p /etc/initramfs-tools /etc/modules-load.d /etc/modprobe.d
 { echo "# Yathin OS: laptop keyboards and trackpads (Mac T2/SPI, I2C-HID, Intel ISH)"; } > /etc/modules-load.d/yathin-laptop.conf

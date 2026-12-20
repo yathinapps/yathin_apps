@@ -37,6 +37,11 @@ for p in $(dpkg-query -W -f='${Package}\n' 'firmware-*' 2>/dev/null); do
   case " $(echo $FW) " in *" $p "*) continue ;; esac
   apt-cache policy "$p" 2>/dev/null | grep -q 'bpo12' && FW="$FW $p"
 done
+# firmware packages with a license prompt (backports' firmware-linux-nonfree pulls in firmware-ivtv): accept
+# them up front, a noninteractive debconf can't ask and their preinst fails otherwise
+for p in firmware-ivtv firmware-ipw2x00; do
+  echo "$p $p/license/accepted boolean true" | debconf-set-selections
+done
 apt-get install -y -q --no-install-recommends -t bookworm-backports linux-image-amd64 $FW
 # Mesa: same packages as installed now, from backports (whatever of these is installed)
 MESA=""

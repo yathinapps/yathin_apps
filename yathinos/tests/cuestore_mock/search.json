@@ -1,0 +1,40 @@
+{
+ "hits": [
+  {
+   "app_id": "com.spotify.Client",
+   "name": "Spotify",
+   "summary": "Online music streaming service",
+   "icon": null
+  },
+  {
+   "app_id": "io.github.hrkfdn.ncspot",
+   "name": "ncspot",
+   "summary": "Cross-platform ncurses Spotify client",
+   "icon": null
+  },
+  {
+   "app_id": "com.github.KRTirtho.Spotube",
+   "name": "Spotube",
+   "summary": "Open source music client",
+   "icon": null
+  },
+  {
+   "app_id": "org.videolan.VLC",
+   "name": "VLC",
+   "summary": "VLC media player, the open-source multimedia framework",
+   "icon": null
+  },
+  {
+   "app_id": "org.gnome.Rhythmbox3",
+   "name": "Rhythmbox",
+   "summary": "Play and organize your music collection",
+   "icon": null
+  },
+  {
+   "app_id": "io.bassi.Amberol",
+   "name": "Amberol",
+   "summary": "Plays music, and nothing else",
+   "icon": null
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Yathin OS: file types from other systems that yathin-open-foreign explains or opens -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-android-app-bundle">
+    <comment>Android App Bundle</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.aab" weight="80"/>
+  </mime-type>
+  <mime-type type="application/x-apple-installer-package">
+    <comment>macOS installer package</comment>
+    <sub-class-of type="application/x-xar"/>
+    <glob pattern="*.pkg" weight="80"/>
+    <glob pattern="*.mpkg" weight="80"/>
+  </mime-type>
+  <mime-type type="application/x-apple-app">
+    <comment>macOS app</comment>
+    <glob pattern="*.app" weight="80"/>
+  </mime-type>
+</mime-info>

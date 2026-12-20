@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Cue Store: a flat shopping bag in Yathin purple -->
+  <path d="M44 40 V34 a20 20 0 0 1 40 0 V40" fill="none" stroke="#4f378b" stroke-width="9" stroke-linecap="round"/>
+  <path d="M24 40 H104 a6 6 0 0 1 6 6.4 L105 106 a12 12 0 0 1 -12 11 H35 a12 12 0 0 1 -12 -11 L18 46.4 A6 6 0 0 1 24 40 Z" fill="#6750a4"/>
+  <path d="M24 40 H104 a6 6 0 0 1 6 6.4 L109.3 56 H18.7 L18 46.4 A6 6 0 0 1 24 40 Z" fill="#7f67be"/>
+  <circle cx="44" cy="52" r="5" fill="#d0bcff"/><circle cx="84" cy="52" r="5" fill="#d0bcff"/>
+  <path d="M77 74 a16 16 0 1 0 0 22" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Cue Store
+GenericName=App Store
+Comment=Get apps and games for Yathin OS
+Exec=yathin-cuestore
+Icon=yathin-cuestore
+Categories=System;PackageManager;GTK;
+Keywords=store;apps;install;software;flatpak;flathub;games;steam;android;
+StartupNotify=true
+Actions=updates;installed;
+
+[Desktop Action updates]
+Name=Check for updates
+Exec=yathin-cuestore --page installed
+
+[Desktop Action installed]
+Name=Installed apps
+Exec=yathin-cuestore --page installed

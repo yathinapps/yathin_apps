@@ -1,0 +1,54 @@
+#!/bin/sh
+# Cue Store (the Yathin OS app store) + opening files from other systems. Runs in the chroot at build time.
+# Big apps (Steam, Lutris, Bottles, Waydroid...) are NOT baked in: Cue Store installs them on demand.
+set -e
+echo "== Cue Store hook =="
+
+# ---- Flathub, system-wide (only the remote config + key; no apps, no appstream download) ----
+if command -v flatpak >/dev/null; then
+  flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+    || echo "WARN: could not add Flathub now; Cue Store adds it on the first install"
+  flatpak remotes --system || true
+else
+  echo "WARN: flatpak missing"
+fi
+
+# ---- Waydroid's signing key (from the Waydroid project; its repo is only added when someone installs it) ----
+curl -fsSL --proto '=https' https://repo.waydro.id/waydroid.gpg -o /usr/share/keyrings/waydroid.gpg \
+  || echo "WARN: no Waydroid key now; Cue Store fetches it on install"
+
+# ---- Cue Store is THE store: hide GNOME Software if it's here, and its background service ----
+for f in /usr/share/applications/org.gnome.Software.desktop /usr/share/applications/gnome-software-local-file.desktop \
+         /usr/share/applications/org.gnome.Software.Editor.desktop; do
+  [ -f "$f" ] && { grep -q '^NoDisplay=true' "$f" || sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$f"; }
+done
+for f in /etc/xdg/autostart/org.gnome.Software.desktop /etc/xdg/autostart/gnome-software-service.desktop; do
+  [ -f "$f" ] && { grep -q '^Hidden=true' "$f" || echo 'Hidden=true' >> "$f"; }
+done
+# .flatpakref / .flatpakrepo double-clicks would open GNOME Software; nothing else claims them now
+
+# ---- helper + launchers ----
+chmod 755 /usr/lib/yathinos/cuestore/cuestore-helper /usr/bin/yathin-cuestore /usr/bin/yathin-open-foreign
+chown -R root:root /usr/lib/yathinos/cuestore
+
+# ---- file types from other systems -> yathin-open-foreign (.exe/.msi still end up in Wine) ----
+update-mime-database /usr/share/mime || true
+for f in /etc/xdg/mimeapps.list /etc/xdg/gnome-mimeapps.list; do
+  [ -f "$f" ] || printf '[Default Applications]\n' > "$f"
+  sed -i -E 's#^(application/(x-ms-dos-executable|x-msdownload|vnd\.microsoft\.portable-executable|x-msdos-program|x-msi))=yathin-wine\.desktop$#\1=yathin-open-foreign.desktop;yathin-wine.desktop#' "$f"
+  for m in application/vnd.android.package-archive application/x-android-app-bundle application/x-apple-diskimage \
+           application/x-apple-installer-package application/x-apple-app; do
+    grep -q "^$m=" "$f" || sed -i "/^\[Default Applications\]/a $m=yathin-open-foreign.desktop" "$f"
+  done
+done
+update-desktop-database -q /usr/share/applications || true
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+
+# ---- Cue Store in the dock, after Files (only if it's not there yet) ----
+D=/etc/dconf/db/local.d/00-yathinos
+if [ -f "$D" ] && ! grep -q "yathin-cuestore.desktop" "$D"; then
+  sed -i "s/'org.gnome.Nautilus.desktop', /'org.gnome.Nautilus.desktop', 'yathin-cuestore.desktop', /" "$D"
+  dconf update || true
+fi
+python3 -m py_compile /usr/lib/yathinos/cuestore/*.py /usr/lib/yathinos/open_foreign.py
+echo "== Cue Store hook done =="

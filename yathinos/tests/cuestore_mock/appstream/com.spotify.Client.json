@@ -1,0 +1,25 @@
+{
+ "id": "com.spotify.Client",
+ "name": "Spotify",
+ "summary": "Online music streaming service",
+ "developer_name": "Spotify AB",
+ "description": "<p>Access all of your favorite music, discover new songs, and build playlists.</p><ul><li>Millions of songs and podcasts</li><li>Playlists made for you</li><li>Listen on all your devices</li></ul><p>Spotify is a third-party app; you need a Spotify account (free or Premium).</p>",
+ "project_license": "LicenseRef-proprietary",
+ "releases": [
+  {
+   "version": "1.2.53"
+  }
+ ],
+ "screenshots": [
+  {
+   "sizes": {
+    "752x423": "spotify_shot.png"
+   }
+  }
+ ],
+ "icon": null,
+ "categories": [
+  "Audio",
+  "AudioVideo"
+ ]
+}

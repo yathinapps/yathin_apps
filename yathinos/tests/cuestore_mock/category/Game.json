@@ -1,0 +1,29 @@
+{
+ "hits": [
+  {
+   "app_id": "com.valvesoftware.Steam",
+   "name": "Steam",
+   "summary": "Launcher for the Steam software distribution service"
+  },
+  {
+   "app_id": "net.supertuxkart.SuperTuxKart",
+   "name": "SuperTuxKart",
+   "summary": "A 3D open-source kart racing game"
+  },
+  {
+   "app_id": "com.heroicgameslauncher.hgl",
+   "name": "Heroic Games Launcher",
+   "summary": "An open-source Epic, GOG and Amazon launcher"
+  },
+  {
+   "app_id": "org.prismlauncher.PrismLauncher",
+   "name": "Prism Launcher",
+   "summary": "Custom Minecraft launcher"
+  },
+  {
+   "app_id": "net.lutris.Lutris",
+   "name": "Lutris",
+   "summary": "Video game preservation platform"
+  }
+ ]
+}

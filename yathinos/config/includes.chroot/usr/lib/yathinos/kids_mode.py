@@ -20,7 +20,7 @@ SCRATCH = "yathin-scratch.desktop"
 DESTIN = "yathin-destin.desktop"
 PAINT = ["com.github.maoschanz.drawing.desktop", "tuxpaint.desktop", "org.kde.kolourpaint.desktop",
          "com.github.PintaProject.Pinta.desktop", "pinta.desktop"]
-KEEP = ["yathin-settings.desktop"]          # never hidden (so Kids Mode can be turned off)
+KEEP = ["yathin-settings.desktop", "yathin-cuestore.desktop"]   # never hidden (Settings turns Kids Mode off; Cue Store shows only kids apps)
 SHELL = "org.gnome.shell"
 
 

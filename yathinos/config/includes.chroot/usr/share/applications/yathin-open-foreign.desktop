@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Open with Yathin OS
+GenericName=Apps from other systems
+Comment=Run Windows apps, install Android apps, and explain Mac apps
+Exec=yathin-open-foreign %f
+Icon=yathin-cuestore
+NoDisplay=true
+Categories=System;
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/vnd.microsoft.portable-executable;application/x-msdos-program;application/vnd.android.package-archive;application/x-android-app-bundle;application/x-apple-diskimage;application/x-apple-installer-package;application/x-apple-app;
+StartupNotify=false

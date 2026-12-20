@@ -1,0 +1,38 @@
+#!/bin/sh
+# Yathin OS update channel, part 2 (runs last): install the yathinos-extras metapackage, turn the Yathin
+# apt source back on, re-run the yathinos-core postinst (branding now that os-release says Yathin OS,
+# first-run state) and drop the bundled .debs. Updates only ever happen when someone presses Update.
+set -e
+D=/usr/share/yathinos/debs-core
+EXTRAS=$(ls "$D"/yathinos-extras_*_all.deb 2>/dev/null | head -n 1 || true)
+if [ -n "$EXTRAS" ]; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "$EXTRAS" \
+    || echo "WARN: yathinos-extras not installed (a dependency is missing)"
+fi
+
+S=/etc/apt/sources.list.d/yathinos.sources
+[ -f /etc/apt/yathinos.sources.build-off ] && mv /etc/apt/yathinos.sources.build-off "$S"
+if [ -f "$S" ]; then
+  # live-build runs apt-get update after the hooks; if the repo can't be read now, ship the source
+  # switched off (Enabled: no) so the build can't fail on it. The Update helper switches it on again.
+  T=$(mktemp -d)
+  cp "$S" "$T/"; mkdir -p "$T/lists/partial"
+  if apt-get update -q -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$T" \
+       -o Dir::State::Lists="$T/lists" -o APT::Update::Error-Mode=any >/dev/null 2>"$T/err"; then
+    echo "Yathin apt repo: reachable and signed"
+  else
+    echo "WARN: Yathin apt repo not readable now: $(tail -n 3 "$T/err" | tr '\n' ' ')"
+    grep -q '^Enabled:' "$S" || echo 'Enabled: no' >> "$S"
+  fi
+  rm -rf "$T"
+fi
+
+if [ -x /var/lib/dpkg/info/yathinos-core.postinst ]; then
+  /var/lib/dpkg/info/yathinos-core.postinst configure "$(dpkg-query -W -f='${Version}' yathinos-core)" || true
+  # what the build hooks changed after dpkg took over (modes etc.), for the log only
+  dpkg --verify yathinos-core 2>/dev/null | head -n 20 || true
+fi
+rm -rf "$D"
+dpkg-query -W -f='${Package} ${Version}\n' 'yathinos-*' 2>/dev/null || true
+grep -E '^(PRETTY_NAME|VERSION_ID)=' /usr/lib/os-release
+exit 0

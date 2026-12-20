@@ -1,0 +1,54 @@
+#!/bin/sh
+# Yathin OS update helper (root, through pkexec from Yathin Settings > Update). Runs ONLY when the user
+# presses a button; Yathin OS never updates itself in the background.
+#   system-update check   refresh the package lists, then print what an update would bring
+#   system-update apply   refresh, install every update (Debian + Yathin's yathinos-core/-extras), print the result
+# Machine-readable lines for the Settings page (one per line, KEY=value):
+#   YATHIN_CURRENT=<x.y.z>  YATHIN_AVAILABLE=<x.y.z>  UPGRADABLE=<n>  YATHIN_UPDATED=<x.y.z>  RESULT=ok|error
+# and the line to show: "Yathin OS updated to X. Restart apps to see changes."
+set -u
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+mode="${1:-}"
+case "$mode" in check|apply) ;; *) echo "usage: system-update check|apply" >&2; exit 2;; esac
+[ "$(id -u)" = 0 ] || { echo "system-update: run me through pkexec" >&2; exit 2; }
+
+APT="-q -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+base_of() { echo "$1" | sed -E 's/^([0-9]+(\.[0-9]+){0,2}).*/\1/'; }   # 0.2.2.202612191902 -> 0.2.2
+installed() { dpkg-query -W -f='${db:Status-Abbrev} ${Version}' yathinos-core 2>/dev/null | awk '$1=="ii"{print $2}'; }
+candidate() { apt-cache policy yathinos-core 2>/dev/null | sed -n 's/^ *Candidate: *//p' | grep -v '(none)'; }
+
+# the build switches the Yathin source off when the repo was unreachable at build time: switch it back on
+S=/etc/apt/sources.list.d/yathinos.sources
+[ -f "$S" ] && grep -q '^Enabled: *no' "$S" && sed -i '/^Enabled: *no/d' "$S"
+
+echo "STATUS=Checking for updates"
+if ! apt-get $APT update; then
+  echo "STATUS=Some update sources could not be reached"     # keep going with what we have
+fi
+cur=$(installed); cand=$(candidate)
+[ -n "$cur" ] && echo "YATHIN_CURRENT=$(base_of "$cur")"
+[ -n "$cand" ] && echo "YATHIN_AVAILABLE=$(base_of "$cand")"
+n=$(apt-get -s $APT --with-new-pkgs upgrade 2>/dev/null | grep -c '^Inst ' || true)
+echo "UPGRADABLE=$n"
+if [ "$mode" = check ]; then echo "RESULT=ok"; exit 0; fi
+
+echo "STATUS=Installing updates"
+dpkg --configure -a >/dev/null 2>&1 || true      # finish an interrupted update first
+if ! apt-get -y $APT --with-new-pkgs upgrade; then
+  apt-get -y $APT -f install || true
+  echo "RESULT=error"
+  echo "Updates could not be installed. Check your internet connection and try again."
+  exit 1
+fi
+new=$(installed)
+if [ -n "$new" ] && [ "$new" != "$cur" ]; then
+  echo "YATHIN_UPDATED=$(base_of "$new")"
+  echo "Yathin OS updated to $(base_of "$new"). Restart apps to see changes."
+elif [ "$n" = 0 ]; then
+  echo "Yathin OS is up to date."
+else
+  echo "Updates installed."
+fi
+[ -f /var/run/reboot-required ] && echo "REBOOT_REQUIRED=1"
+echo "RESULT=ok"
+exit 0

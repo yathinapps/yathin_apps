@@ -1,0 +1,6 @@
+# Yathin OS updates: Yathin's own apps and settings (yathinos-core, yathinos-extras).
+# Installed only when you press Update in Yathin Settings; nothing updates in the background.
+Types: deb
+URIs: https://github.com/yathinapps/yathin_apps/releases/download/yathinos-apt/
+Suites: ./
+Signed-By: /usr/share/keyrings/yathinos-updates.gpg

@@ -1,0 +1,112 @@
+name: Yathin OS apt repo
+
+# Builds yathinos-core / yathinos-extras, tests the signed flat repo end to end on Debian 12, and publishes it
+# as the assets of the release `yathinos-apt`. Installed Yathin OS systems read it only when someone presses
+# Update in Yathin Settings:
+#   deb [signed-by=/usr/share/keyrings/yathinos-updates.gpg] https://github.com/yathinapps/yathin_apps/releases/download/yathinos-apt/ ./
+# Signing key: repo secret YATHIN_APT_KEY_V2 (ed25519, no passphrase). Its public half is committed as
+# yathinos/config/includes.chroot/usr/share/keyrings/yathinos-updates.gpg and the test checks they match.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "yathinos/**"
+      - ".github/workflows/yathinos-apt.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yathinos-apt
+  cancel-in-progress: false
+
+env:
+  TAG: yathinos-apt
+
+jobs:
+  repo:
+    name: Build, test and publish the apt repo
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 30
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            git ca-certificates dpkg-dev apt-utils gnupg python3 curl xz-utils
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            yathinos
+            .github
+      - name: Build yathinos-core and yathinos-extras
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash yathinos/pkg/build-core-deb.sh yathinos /tmp/out
+          for d in /tmp/out/*.deb; do dpkg-deb -f "$d" Package Version Depends; echo; done
+          dpkg-deb -c /tmp/out/yathinos-core_*_all.deb | wc -l
+      - name: Check - no file clashes with Debian packages, extras installable on Debian 12
+        run: |
+          set -e
+          dpkg-deb -c /tmp/out/yathinos-core_*_all.deb | awk '$1 !~ /^d/ {sub("^\\./", "", $6); print $6}' | sort > /tmp/ours
+          for c in main/Contents-all.gz main/Contents-amd64.gz contrib/Contents-all.gz; do
+            curl -fsSL "http://deb.debian.org/debian/dists/bookworm/$c" | zcat | awk '{print $1}'
+          done | sort -u > /tmp/debian
+          if comm -12 /tmp/ours /tmp/debian | grep .; then echo "ERROR: these files belong to Debian packages"; exit 1; fi
+          echo "no clashes ($(wc -l < /tmp/ours) files)"
+          sed -i 's/^Components: main$/Components: main contrib non-free-firmware/' /etc/apt/sources.list.d/debian.sources
+          apt-get update -q
+          apt-get install -s --no-install-recommends /tmp/out/yathinos-extras_*_all.deb > /tmp/sim
+          echo "yathinos-extras resolves on Debian 12 ($(grep -c '^Inst ' /tmp/sim) packages would be installed in a bare container)"
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.YATHIN_APT_KEY_V2 }}
+        run: |
+          [ -n "$KEY" ] || { echo "ERROR: repo secret YATHIN_APT_KEY_V2 is not set"; exit 1; }
+          printf '%s\n' "$KEY" | gpg --batch --import 2>&1 | grep -v -i secret || true
+          WANT=$(gpg --show-keys --with-colons yathinos/config/includes.chroot/usr/share/keyrings/yathinos-updates.gpg | awk -F: '/^fpr/{print $10; exit}')
+          gpg --list-secret-keys --with-colons | grep -q "^fpr:::::::::$WANT:" \
+            || { echo "ERROR: YATHIN_APT_KEY_V2 is not the key in yathinos-updates.gpg"; exit 1; }
+          echo "SIGN_KEY=$WANT" >> "$GITHUB_ENV"
+          echo "signing key $WANT"
+      - name: Test - local repo, apt update, install, version bump, apt upgrade (system-update apply)
+        run: bash yathinos/pkg/test-repo.sh yathinos
+      - name: Make the signed flat repo
+        run: |
+          bash yathinos/pkg/make-repo.sh /tmp/repo /tmp/out/*.deb
+          cp yathinos/config/includes.chroot/usr/share/keyrings/yathinos-updates.gpg /tmp/repo/
+          head -20 /tmp/repo/Release
+      - name: Publish to the release ${{ env.TAG }}
+        if: github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 yathinos/pkg/publish-release.py /tmp/repo "$GITHUB_REPOSITORY" "$TAG"
+
+  real-url:
+    name: apt update + install from the published URL (Debian 12)
+    needs: repo
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 15
+    steps:
+      - name: Tools
+        run: apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends git ca-certificates
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: yathinos
+      - name: apt update against github.com/.../releases/download/yathinos-apt/ (redirects to GitHub's CDN)
+        run: |
+          set -e
+          install -m644 yathinos/config/includes.chroot/usr/share/keyrings/yathinos-updates.gpg /usr/share/keyrings/
+          install -m644 yathinos/config/includes.chroot/etc/apt/sources.list.d/yathinos.sources /etc/apt/sources.list.d/
+          apt-get update 2>&1 | tee /tmp/upd
+          if grep -E '^(E|W):' /tmp/upd; then echo "ERROR: apt could not read the published repo"; exit 1; fi
+          apt-cache policy yathinos-core yathinos-extras
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends yathinos-core
+          dpkg-query -W -f='${Package} ${Version}\n' yathinos-core
+          cat /usr/share/yathinos/core-version
+          echo "OK: installed yathinos-core from the published repo"

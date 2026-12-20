@@ -1,0 +1,88 @@
+#!/bin/sh
+# yathinos-core postinst: re-runs the idempotent parts of the ISO build hooks, so an update via
+# Settings > Update takes effect on an installed system. Every step is best effort: a failing step
+# must never leave apt with a half-configured package.
+set -e
+[ "$1" = configure ] || exit 0
+
+S=/var/lib/yathinos/core
+mkdir -p "$S"
+LIVE=0; grep -qw 'boot=live' /proc/cmdline 2>/dev/null && LIVE=1
+RUNNING=0; [ -d /run/systemd/system ] && RUNNING=1
+BASE=$(sed -n 's/^BASE=//p' /usr/share/yathinos/core-version 2>/dev/null || true)
+FILES=$(dpkg-query -L yathinos-core 2>/dev/null || true)
+say() { echo "yathinos-core: $*"; }
+
+# ---- branding: version in os-release/issue/lsb-release; Debian's base-files updates go to os-release.debian ----
+osr_id() { ( . /usr/lib/os-release 2>/dev/null; echo "${ID:-}" ); }
+if [ "$(osr_id)" = yathinos ]; then
+  if ! dpkg-divert --listpackage /usr/lib/os-release 2>/dev/null | grep -qx yathinos-core; then
+    dpkg-divert --package yathinos-core --no-rename --divert /usr/lib/os-release.debian \
+      --add /usr/lib/os-release >/dev/null 2>&1 || say "could not divert /usr/lib/os-release"
+  fi
+  if [ -n "$BASE" ]; then
+    sed -i -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Yathin OS $BASE\"/" -e "s/^VERSION_ID=.*/VERSION_ID=\"$BASE\"/" \
+           -e "s/^VERSION=.*/VERSION=\"$BASE (bookworm)\"/" /usr/lib/os-release || true
+    for f in /etc/issue /etc/issue.net; do
+      [ -f "$f" ] && grep -q 'Yathin OS' "$f" && sed -i "s/Yathin OS [0-9][0-9.]*/Yathin OS $BASE/" "$f" || true
+    done
+    if [ -f /etc/lsb-release ] && grep -q 'YathinOS' /etc/lsb-release; then
+      sed -i -e "s/^DISTRIB_RELEASE=.*/DISTRIB_RELEASE=$BASE/" \
+             -e "s/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"Yathin OS $BASE\"/" /etc/lsb-release || true
+    fi
+  fi
+fi
+
+# ---- hook copies of shipped files ----
+if [ -f /usr/sbin/bootloader-config ] && [ -f /usr/lib/yathinos/bootloader-config ]; then
+  install -m 755 /usr/lib/yathinos/bootloader-config /usr/sbin/bootloader-config || true
+fi
+# Terminal: gnome-terminal starts non-login shells (hook 0150)
+if [ -f /etc/profile.d/yathin-term.sh ] && [ -f /etc/bash.bashrc ] && ! grep -q "yathin-term.sh" /etc/bash.bashrc; then
+  printf '\n# Yathin OS: coding language in the prompt + tip (yathin help)\n[ -r /etc/profile.d/yathin-term.sh ] && . /etc/profile.d/yathin-term.sh\n' \
+    >> /etc/bash.bashrc || true
+fi
+
+# ---- caches ----
+command -v dconf >/dev/null && { dconf update || true; }
+command -v glib-compile-schemas >/dev/null && [ -d /usr/share/glib-2.0/schemas ] && { glib-compile-schemas /usr/share/glib-2.0/schemas || true; }
+command -v update-desktop-database >/dev/null && { update-desktop-database -q /usr/share/applications || true; }
+command -v gtk-update-icon-cache >/dev/null && { gtk-update-icon-cache -q -f -t /usr/share/icons/hicolor || true; }
+command -v update-mime-database >/dev/null && { update-mime-database /usr/share/mime || true; }
+
+# ---- systemd: reload, and enable a unit of ours the first time we ship it (later on, the user's choice stays) ----
+if [ "$RUNNING" = 1 ]; then systemctl daemon-reload || true; fi
+touch "$S/units-seen"
+for u in $(echo "$FILES" | grep -E '^/etc/systemd/system/[^/]+\.(service|timer|path|socket)$' || true); do
+  n=$(basename "$u")
+  grep -qx "$n" "$S/units-seen" && continue
+  if [ -f "$u" ] && grep -q '^\[Install\]' "$u"; then
+    systemctl --quiet enable "$n" 2>/dev/null || say "could not enable $n"
+  fi
+  echo "$n" >> "$S/units-seen"
+done
+if [ "$RUNNING" = 1 ] && command -v udevadm >/dev/null; then udevadm control --reload-rules 2>/dev/null || true; fi
+
+# ---- initramfs / GRUB: only when files of ours that end up there changed (never on the live USB) ----
+sums() {  # $1 = extended regex of paths
+  for f in $(echo "$FILES" | grep -E "$1" || true); do [ -f "$f" ] && sha256sum "$f"; done | sha256sum | cut -d' ' -f1
+}
+check() {  # $1 name, $2 regex, $3 command
+  new=$(sums "$2"); old=$(cat "$S/$1.sum" 2>/dev/null || true)
+  if [ -n "$old" ] && [ "$old" != "$new" ] && [ "$LIVE" = 0 ]; then
+    say "$1 files changed, running: $3"
+    if sh -c "$3"; then echo "$new" > "$S/$1.sum"; else say "$3 failed (will retry on the next update)"; fi
+  else
+    echo "$new" > "$S/$1.sum"
+  fi
+}
+if command -v update-initramfs >/dev/null && ls /boot/initrd.img-* >/dev/null 2>&1; then
+  check initramfs '^/(etc/(modprobe\.d|modules-load\.d|initramfs-tools)|usr/share/(initramfs-tools|plymouth))/' \
+    'update-initramfs -u -k all'
+fi
+if command -v update-grub >/dev/null && [ -f /boot/grub/grub.cfg ]; then
+  check grub '^/(etc/default/grub\.d|boot/grub)/' 'update-grub'
+fi
+
+[ -n "$BASE" ] && say "Yathin OS $BASE ($(sed -n 's/^VERSION=//p' /usr/share/yathinos/core-version))"
+exit 0

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Yathin OS update channel, part 1 (runs first): register Yathin's own files as the yathinos-core package,
+# so Settings > Update (apt) can update them on installed systems. The files are already in place from
+# includes.chroot; dpkg -i of the .deb that build.sh made from the same files just takes ownership
+# (identical files). Later hooks still work on them as before. Part 2 is hook 9900-core-pkg-finish.
+set -e
+D=/usr/share/yathinos/debs-core
+CORE=$(ls "$D"/yathinos-core_*_all.deb 2>/dev/null | head -n 1 || true)
+if [ -z "$CORE" ]; then
+  echo "WARN: no yathinos-core .deb; Settings > Update will not update Yathin's own files"
+  exit 0
+fi
+echo "== yathinos-core: registering $(basename "$CORE") =="
+DEBIAN_FRONTEND=noninteractive dpkg -i --force-confnew "$CORE"
+dpkg-query -W -f='${Package} ${Version} ${db:Status-Abbrev}\n' yathinos-core
+echo "yathinos-core owns $(dpkg-query -L yathinos-core | wc -l) paths"
+# while the image builds, the other hooks' apt-get update must not depend on the Yathin repo
+S=/etc/apt/sources.list.d/yathinos.sources
+[ -f "$S" ] && mv "$S" /etc/apt/yathinos.sources.build-off
+exit 0

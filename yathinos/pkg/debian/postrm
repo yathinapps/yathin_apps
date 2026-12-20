@@ -1,0 +1,16 @@
+#!/bin/sh
+# yathinos-core postrm: give os-release back to Debian's base-files when the package is removed.
+set -e
+case "$1" in
+  remove|purge)
+    if dpkg-divert --listpackage /usr/lib/os-release 2>/dev/null | grep -qx yathinos-core; then
+      if [ -f /usr/lib/os-release.debian ]; then
+        dpkg-divert --package yathinos-core --rename --divert /usr/lib/os-release.debian --remove /usr/lib/os-release >/dev/null || true
+      else
+        dpkg-divert --package yathinos-core --no-rename --divert /usr/lib/os-release.debian --remove /usr/lib/os-release >/dev/null || true
+      fi
+    fi
+    [ "$1" = purge ] && rm -rf /var/lib/yathinos/core
+    ;;
+esac
+exit 0

@@ -107,6 +107,12 @@ else
   echo "WARN: blocklist download failed; the Shield blocklist switch will be off"
 fi
 
+# yathinos-core/-extras .debs from the git files (hooks 0050/9900 register them, so dpkg owns Yathin's files
+# and Settings > Update can update them from the yathinos-apt repo)
+mkdir -p "$I/usr/share/yathinos/debs-core"
+bash "$SRC/pkg/build-core-deb.sh" "$SRC" "$I/usr/share/yathinos/debs-core" \
+  || echo "WARN: yathinos-core .deb not built; the ISO will not get Yathin updates through apt"
+
 lb build 2>&1 | tee "$OUT/build.log"
 ISO=$(ls -1 *.iso 2>/dev/null | head -1 || true)
 if [ -z "$ISO" ]; then echo "ERROR: no ISO produced"; tail -60 "$OUT/build.log"; exit 1; fi

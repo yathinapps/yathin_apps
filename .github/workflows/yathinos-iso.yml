@@ -78,6 +78,11 @@ jobs:
           python3 yathinos/tests/test_nmwifi.py
           python3 yathinos/tests/test_webapps.py
           python3 yathinos/tests/test_hwinfo.py
+          python3 -m py_compile $L/cuestore/*.py $L/cuestore/cuestore-helper && sh -n yathinos/config/hooks/normal/0500-cuestore.hook.chroot
+          desktop-file-validate $A/yathin-cuestore.desktop $A/yathin-open-foreign.desktop
+          python3 yathinos/tests/test_cuestore_helper.py
+          python3 yathinos/tests/test_cuestore.py
+          python3 yathinos/tests/test_open_foreign.py
           for f in build-apple-t2 mac-t2-install t2-notice; do sh -n $L/$f; done
           sh -n yathinos/config/hooks/normal/0110-laptop-input.hook.chroot
           sh -n yathinos/config/hooks/normal/0910-yathinos-input-menu.hook.binary
@@ -85,7 +90,9 @@ jobs:
           desktop-file-validate yathinos/config/includes.chroot/etc/xdg/autostart/yathin-t2-notice.desktop
           python3 yathinos/config/includes.chroot/usr/lib/yathinos/scam_guard.py --check "test" >/dev/null
       - name: Headless screenshots
-        run: bash yathinos/tests/shots.sh app-shots
+        run: |
+          bash yathinos/tests/shots.sh app-shots
+          bash yathinos/tests/shots_cuestore.sh app-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

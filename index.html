@@ -4,7 +4,8 @@
 <script>if(location.hostname==="yathinapps.github.io"){location.replace("https://yathinlooops.pages.dev"+location.pathname.replace(/^\/yathin_apps/,"")+location.search+location.hash)}</script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Yathin Looops</title>
+    <title>Yathin Looops · Free apps and Yathin OS</title>
+    <meta name="description" content="Yathin Looops: free apps and a free operating system (Yathin OS), made by Yathin Pedamallu. Apps for Windows, Android, the web and Chrome, plus free AI and games." />
     <link rel="icon" type="image/png" href="looops_logo.png" />
     <link rel="apple-touch-icon" href="looops_logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,53 +17,83 @@
     <link rel="stylesheet" href="hark.css" />
     <link rel="stylesheet" href="hark-hero.css" />
     <style>
-      /* Yathin Looops family look: light #f5f5f7 page, floating dark pill nav, rounded hero, frosted side card. */
+      /* Yathin Looops family look: light #f5f5f7 page, floating dark pill nav, rounded hero. */
       :root { --sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; --mono: "Geist Mono", ui-monospace, monospace; --x-bg: light-dark(#f5f5f7, #0a0a0b); --x-card: light-dark(#fff, #1c1c1e); }
       html { scroll-behavior: auto; }
-      body { background: var(--x-bg); color: var(--text-primary); font-family: var(--sans); }
-      .x-pill { position: sticky; top: 12px; z-index: 20; justify-self: center; display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 5px; border-radius: var(--r-pill); background: rgb(29 29 31 / 0.92); border: 1px solid #3a3a3c; box-shadow: 0 4px 12px rgb(0 0 0 / 0.14); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); overflow-x: auto; scrollbar-width: none; }
-      .x-pill::-webkit-scrollbar { display: none; }
-      .x-logo { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px 0 16px; color: #fff; font: var(--weight-bold) 15px var(--sans); letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; }
-      .x-navlink { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-pill); color: #d1d1d6; font: var(--weight-medium) 14px var(--sans); text-decoration: none; white-space: nowrap; }
-      .x-navlink:hover { color: #fff; background: rgb(255 255 255 / 0.08); }
+      body { background: var(--x-bg); color: var(--text-primary); font-family: var(--sans); overflow-x: hidden; }
+      .main > section, .x-group { scroll-margin-top: 84px; }
+
+      /* Nav: dark pill. Desktop shows the groups inline; phones get a Menu button that opens a panel. */
+      .x-pill { position: sticky; top: 12px; z-index: 20; justify-self: center; display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 5px; border-radius: var(--r-pill); background: rgb(29 29 31 / 0.94); border: 1px solid #3a3a3c; box-shadow: 0 4px 12px rgb(0 0 0 / 0.14); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+      .x-logo { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px 0 12px; color: #fff; font: var(--weight-bold) 15px var(--sans); letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; }
+      .x-links { display: flex; align-items: center; gap: 2px; }
+      .x-navlink { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-pill); color: #d1d1d6; font: var(--weight-medium) 14px var(--sans); text-decoration: none; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+      .x-navlink:hover, .x-navlink[aria-expanded="true"] { color: #fff; background: rgb(255 255 255 / 0.08); }
+      .x-navlink.x-gold { color: #f5c518; font-weight: 600; }
+      .x-navlink.x-gold:hover { color: #ffd84d; }
+      .x-sep { width: 1px; height: 20px; margin: 0 4px; background: #48484a; }
+      .x-caret { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+      [aria-expanded="true"] > .x-caret { transform: translateY(1px) rotate(-135deg); }
+      .x-dd { position: relative; }
+      .x-ddmenu { position: absolute; top: calc(100% + 10px); left: 0; min-width: 220px; padding: 6px; border-radius: 18px; background: rgb(29 29 31 / 0.98); border: 1px solid #3a3a3c; box-shadow: 0 12px 30px rgb(0 0 0 / 0.3); display: none; }
+      .x-ddmenu.on { display: grid; }
+      .x-ddmenu a { display: flex; flex-direction: column; padding: 9px 12px; border-radius: 12px; color: #f5f5f7; font: var(--weight-medium) 14px var(--sans); text-decoration: none; }
+      .x-ddmenu a small { color: #98989d; font-weight: 400; font-size: 12px; margin-top: 2px; }
+      .x-ddmenu a:hover { background: rgb(255 255 255 / 0.08); }
+      .x-menu { display: none; }
       .x-theme { flex: none; width: var(--tap); height: var(--tap); margin-left: 4px; border-radius: 50%; border: 0; background: rgb(255 255 255 / 0.12); color: #f5f5f7; display: grid; place-items: center; cursor: pointer; }
       .x-theme:hover { background: rgb(255 255 255 / 0.2); }
       .x-theme::before { content: ""; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; background: linear-gradient(to right, currentColor 50%, transparent 50%); }
       .x-pill :focus-visible { outline: 2px solid #f5f5f7; outline-offset: 2px; }
+      @media (max-width: 900px) {
+        .x-pill { justify-self: stretch; }
+        .x-logo { margin-right: auto; }
+        .x-menu { display: inline-flex; color: #fff; background: rgb(255 255 255 / 0.12); }
+        .x-links { display: none; position: absolute; top: calc(100% + 8px); left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 8px; max-height: calc(100vh - 100px); overflow-y: auto; border-radius: 22px; background: rgb(29 29 31 / 0.98); border: 1px solid #3a3a3c; box-shadow: 0 14px 34px rgb(0 0 0 / 0.3); }
+        .x-links.on { display: flex; }
+        .x-links .x-navlink { justify-content: flex-start; font-size: 16px; }
+        .x-sep { width: auto; height: 1px; margin: 6px 8px; }
+        .x-dd .x-ddbtn { display: none; }
+        .x-ddmenu { position: static; display: grid; min-width: 0; padding: 0 0 0 4px; background: none; border: 0; box-shadow: none; }
+        .x-ddmenu::before { content: "Apps"; padding: 10px 14px 4px; color: #98989d; font: var(--weight-medium) 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+        .x-ddmenu a { flex-direction: row; align-items: baseline; gap: 8px; padding: 10px 14px; font-size: 16px; }
+      }
+
+      /* Hero */
       .hero { border-radius: 36px; }
-      .hero::after { background: linear-gradient(to top right, rgb(22 31 57 / 0.78) 0%, rgb(22 31 57 / 0.4) 45%, transparent 78%); }
+      .hero::after { background: linear-gradient(to top right, rgb(22 31 57 / 0.82) 0%, rgb(22 31 57 / 0.45) 50%, transparent 80%); }
       .hero h1 { font-weight: var(--weight-bold); font-size: clamp(44px, 7vw, 76px); line-height: 1.02; letter-spacing: -0.035em; }
       .hero__eyebrow { background: rgb(22 31 57 / 0.62); -webkit-backdrop-filter: none; backdrop-filter: none; }
-      .hero > .callout { background: rgb(255 255 255 / 0.94); border: 1px solid rgb(255 255 255 / 0.6); border-radius: 28px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: #1d1d1f; color-scheme: light; padding: 22px; gap: 12px; -webkit-backdrop-filter: none; backdrop-filter: none; }
-      .hero > .callout .callout__head, .hero > .callout .fineprint { color: #515154; }
-      .hero > .callout .callout__lead { font: var(--weight-bold) 18px / 1.35 var(--sans); }
-      .hero > .callout .links { gap: 8px; }
-      .hero > .callout .links { gap: 6px; } .hero > .callout .x-cta { padding: 6px 12px !important; font-size: 13px !important; min-height: 0 !important; }
-      .x-cta { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: var(--r-pill); border: 1px solid rgb(29 29 31 / 0.3); background: rgb(255 255 255 / 0.55); color: #1d1d1f; font: var(--weight-medium) 14px var(--sans); text-decoration: none; }
-      .x-cta:hover { background: #fff; }
-      @media (min-width: 761px) { .hero > .callout { top: auto; bottom: clamp(16px, 2.4vw, 24px); width: min(360px, calc(100% - 32px)); max-height: calc(100% - 2 * clamp(16px, 2.4vw, 24px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } }
+      .hero .hero__sub { max-width: 40ch; }
+      .x-hero-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+      .x-hbtn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 999px; font: var(--weight-bold) 15px var(--sans); text-decoration: none; background: #fff; color: #1d1d1f; }
+      .x-hbtn:hover { background: #f0f0f3; }
+      .x-hbtn--ghost { background: rgb(255 255 255 / 0.16); color: #fff; border: 1px solid rgb(255 255 255 / 0.5); }
+      .x-hbtn--ghost:hover { background: rgb(255 255 255 / 0.26); }
       @media (max-width: 760px) {
-        .hero { min-height: 0 !important; }
-        .hero .hero__copy { padding-top: 96px !important; padding-bottom: 22px !important; }
+        .hero { min-height: 0 !important; border-radius: 28px; }
+        .hero .hero__copy { padding-top: 120px !important; padding-bottom: 24px !important; }
         .hero h1 { font-size: clamp(40px, 11vw, 56px) !important; }
-        .hero > .callout { display: none !important; }
-        #yathinos { margin-top: 14px; }
-        #yathinos .yos { gap: 16px; }
-        #yathinos .yos > a { order: -1; }
       }
-      @media (max-width: 760px) { .x-pill { justify-self: stretch; } .hero { border-radius: 28px; } }
+
+      .main .head { grid-template-columns: 1fr; }
+      .main .head .fineprint { justify-self: start; text-align: left; font-size: var(--size-body, 16px); }
+      #yathinos { border-top: 0; padding-top: 12px; }
+      /* App groups and cards */
+      .x-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+      .x-jump a { display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--stroke-secondary); background: var(--x-card); color: var(--text-primary); font: var(--weight-medium) 14px var(--sans); text-decoration: none; }
+      .x-jump a:hover { border-color: var(--text-secondary); }
+      .x-group + .x-group { margin-top: clamp(32px, 4vw, 48px); }
+      .x-gh { font: var(--type-heading); font-size: 22px; margin: 0; }
+      .x-gsub { color: var(--text-secondary); margin: 4px 0 16px; }
       .cards > .x-app { background: var(--x-card); border: 1px solid var(--stroke-secondary); border-radius: 24px; }
       .x-app { display: flex; flex-direction: column; gap: 12px; }
       .x-app__top { display: flex; align-items: center; gap: 14px; }
-      .x-app__top h3 { margin: 0; }
+      .x-app__top h4 { margin: 0; font: var(--type-heading); }
       .x-icon { flex: none; width: 56px; height: 56px; border-radius: var(--r-s); object-fit: cover; background: var(--fill-primary-on); }
-      .x-icon--emoji { display: grid; place-items: center; font-size: 30px; line-height: 1; border: 1px solid var(--stroke-secondary); }
       .x-app__desc { color: var(--text-secondary); }
       .x-app__tags { display: flex; flex-wrap: wrap; gap: 6px; }
       .x-app .links { margin-top: auto; align-items: center; }
-      .x-disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
-      .x-navlink.x-gold { color: #f5c518; font-weight: 600; }
-      .x-navlink.x-gold:hover { color: #ffd84d; }
       .x-shot { display: block; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: var(--fill-primary-on, #e5e5ea); border: 1px solid var(--stroke-secondary); }
       .x-shot img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
       .x-app:hover .x-shot img { transform: scale(1.03); }
@@ -82,126 +113,72 @@
 </head>
   <body>
     <div class="page" id="top">
-      <nav class="x-pill" aria-label="Yathin Looops">
+      <nav class="x-pill" id="nav" aria-label="Yathin Looops">
         <a class="x-logo" href="#top"><img src="looops_logo.png" alt="" width="22" height="22" style="border-radius:6px;margin-right:8px" />Yathin Looops</a>
-        <a class="x-navlink x-gold" href="yathinai/">Yathin AI</a>
-        <a class="x-navlink" href="magiccursor/">Magic Cursor</a>
-        <a class="x-navlink" href="classview/">ClassView</a>
-        <a class="x-navlink" href="fridgechef/">Fridge Chef</a>
-        <a class="x-navlink" href="plantdoc/">Plant Doc</a>
-        <a class="x-navlink" href="whattowear/">What to Wear</a>
-        <a class="x-navlink" href="screenread/">Screen Read</a>
-        <a class="x-navlink" href="brickbuilder/">Brick Builder</a>
-        <a class="x-navlink" href="pettranslator/">Pet Translator</a>
-        <a class="x-navlink" href="snapkit/">Snap Kit</a>
-        <a class="x-navlink" href="quizlooop/">QuizLooop</a>
-        <a class="x-navlink" href="finko/">Finko</a>
-        <a class="x-navlink" href="dinorun/">Dino Run</a>
-        <a class="x-navlink" href="games/">Game Center</a>
-        <a class="x-navlink" href="textlift/">TextLift</a>
-        <a class="x-navlink" href="tripready/">Trip Ready</a>
-        <a class="x-navlink" href="shopncode/">Shop N' Code</a>
-        <a class="x-navlink" href="maker/">Maker 2.0</a>
-        <a class="x-navlink" href="studybuddy/">Study Buddy</a>
-        <a class="x-navlink" href="#about">About</a>
-        <button class="x-navlink" id="share-btn" type="button" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer">Share</button>
-        <button class="x-navlink" id="ya-key-btn" type="button" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer">API key</button>
+        <button class="x-navlink x-menu" id="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+        <div class="x-links" id="nav-links">
+          <a class="x-navlink x-gold" href="#yathinos">Yathin OS</a>
+          <div class="x-dd">
+            <button class="x-navlink x-ddbtn" id="apps-btn" type="button" aria-expanded="false" aria-controls="apps-menu">Apps <span class="x-caret" aria-hidden="true"></span></button>
+            <div class="x-ddmenu" id="apps-menu">
+              <a href="#windows">Windows<small>Download for your PC</small></a>
+              <a href="#android">Android<small>Apps for your phone</small></a>
+              <a href="#web">Web<small>Open in any browser</small></a>
+              <a href="#chrome">Chrome extensions<small>Add to Chrome</small></a>
+            </div>
+          </div>
+          <a class="x-navlink" href="#ai">AI</a>
+          <a class="x-navlink" href="#games">Games</a>
+          <a class="x-navlink" href="#about">About</a>
+          <span class="x-sep" aria-hidden="true"></span>
+          <button class="x-navlink" id="share-btn" type="button">Share</button>
+          <button class="x-navlink" id="ya-key-btn" type="button">API key</button>
+        </div>
         <button class="x-theme" id="theme-btn" type="button" aria-label="Switch to dark theme"></button>
       </nav>
       <main class="main">
         <section class="hero">
           <img class="hero__img" src="yathinapps_hero.jpg" alt="A maker's desk with a laptop and tools" />
           <div class="hero__copy">
-            <p class="hero__eyebrow">Free · Created by Yathin Pedamallu</p>
+            <p class="hero__eyebrow">Free · Made by Yathin Pedamallu</p>
             <h1>Yathin Looops</h1>
-            <p class="hero__sub">Free apps for school, home and fun, all built into <a href="os/" style="color:inherit;text-decoration:underline">Yathin OS</a>.</p>
-          </div>
-          <aside class="callout" aria-label="Get started">
-            <p class="callout__head">Get started</p>
-            <p class="callout__lead">Pick an app and open it.</p>
-            <div class="links">
-              <a class="x-cta" href="yathinai/">Yathin AI</a>
-              <a class="x-cta" href="magiccursor/">Magic Cursor</a>
-              <a class="x-cta" href="classview/">ClassView</a>
-              <a class="x-cta" href="fridgechef/">Fridge Chef</a>
-              <a class="x-cta" href="plantdoc/">Plant Doc</a>
-              <a class="x-cta" href="whattowear/">What to Wear</a>
-              <a class="x-cta" href="screenread/">Screen Read</a>
-              <a class="x-cta" href="brickbuilder/">Brick Builder</a>
-              <a class="x-cta" href="pettranslator/">Pet Translator</a>
-              <a class="x-cta" href="snapkit/">Snap Kit</a>
-              <a class="x-cta" href="quizlooop/">QuizLooop</a>
-              <a class="x-cta" href="finko/">Finko</a>
-              <a class="x-cta" href="dinorun/">Dino Run</a>
-              <a class="x-cta" href="games/">Game Center</a>
-              <a class="x-cta" href="textlift/">TextLift</a>
-              <a class="x-cta" href="tripready/">Trip Ready</a>
-              <a class="x-cta" href="shopncode/">Shop N' Code</a>
-              <a class="x-cta" href="maker/">Maker 2.0</a>
-              <a class="x-cta" href="studybuddy/">Study Buddy</a>
-              <a class="x-cta" href="os/">Yathin OS</a>
-              <a class="x-cta" href="os/#prism">Cue Prism</a>
-              <a class="x-cta" href="destin/">Destin Time</a>
+            <p class="hero__sub">Free apps and a free operating system, made by Yathin Pedamallu and built without spending a penny.</p>
+            <div class="x-hero-cta">
+              <a class="x-hbtn" href="os/">Get Yathin OS</a>
+              <a class="x-hbtn x-hbtn--ghost" href="#apps">Browse apps</a>
             </div>
-            <p class="fineprint">Most apps need a free Gemini API key.</p>
-          </aside>
+          </div>
         </section>
 
         <section class="section" id="yathinos" data-nav="Yathin OS" style="max-width:1100px;margin-left:auto;margin-right:auto">
-          <style>.yos{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;align-items:center;padding:30px;border-radius:32px;color:#fff;background:radial-gradient(120% 140% at 0% 0%,#7c3aed 0%,#db2777 45%,#0ea5e9 100%);box-shadow:0 18px 50px rgba(124,58,237,.35)}.yos img.shot{width:100%;border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.3);display:block}.yos .eb{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;background:rgba(255,255,255,.18);padding:6px 12px;border-radius:999px}.yos .eb img{width:20px;height:20px}.yos h2{font-size:clamp(30px,4vw,46px);margin:12px 0 6px;line-height:1.05;color:#fff}.yos .tag{font-size:clamp(17px,2vw,21px);font-weight:600;margin:0 0 10px}.yos p{margin:0 0 14px;opacity:.95}.yos .row{display:flex;flex-wrap:wrap;gap:10px}.yos .row a{background:#fff;color:#4c1d95;font-weight:700;padding:11px 18px;border-radius:999px;text-decoration:none}.yos .row a.gh{background:rgba(255,255,255,.18);color:#fff}@media(max-width:820px){.yos{grid-template-columns:1fr;padding:22px}}</style>
+          <style>.yos{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;align-items:center;padding:30px;border-radius:32px;color:#fff;background:radial-gradient(120% 140% at 0% 0%,#7c3aed 0%,#db2777 45%,#0ea5e9 100%);box-shadow:0 18px 50px rgba(124,58,237,.35)}.yos img.shot{width:100%;border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.3);display:block}.yos .eb{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;background:rgba(255,255,255,.18);padding:6px 12px;border-radius:999px}.yos .eb img{width:20px;height:20px}.yos h2{font-size:clamp(26px,3.4vw,40px);margin:12px 0 10px;line-height:1.1;color:#fff;letter-spacing:-.02em}.yos p{margin:0 0 16px;opacity:.95}.yos .row{display:flex;flex-wrap:wrap;gap:10px}.yos .row a{background:#fff;color:#4c1d95;font-weight:700;padding:11px 18px;border-radius:999px;text-decoration:none}.yos .row a.gh{background:rgba(255,255,255,.18);color:#fff}@media(max-width:820px){.yos{grid-template-columns:1fr;padding:22px}}</style>
           <div class="yos">
             <div>
-              <span class="eb"><img src="os/yathinos_icon.svg" alt="" />New · Free operating system</span>
-              <h2>Yathin OS</h2>
-              <p class="tag">All free apps. Runs your Windows and Android apps. Lighter, faster, safer.</p>
-              <p>Every Yathin Looops app below comes built into Yathin OS for free, with Yathin AI, Yathin Office, Cue Prism and Shield. On Windows? Each app also opens right here on its own: just tap it below.</p>
+              <span class="eb"><img src="os/yathinos_icon.svg" alt="" />Yathin OS · Free operating system</span>
+              <h2>All free apps. Runs your Windows and Android apps. Lighter, faster, safer.</h2>
+              <p>Every app on this page comes built in, plus Yathin AI, Yathin Office, Cue Prism and Shield.</p>
               <div class="row">
                 <a href="os/#download">Get Yathin OS free</a>
                 <a class="gh" href="os/try/">Try it in your browser</a>
-                <a class="gh" href="#apps">Try the apps on Windows</a>
+                <a class="gh" href="os/">Learn more</a>
               </div>
             </div>
             <a href="os/"><img class="shot" src="os/shot-desktop.webp" alt="Yathin OS desktop" loading="lazy" /></a>
           </div>
         </section>
 
-        <section class="section" id="photos" data-nav="Why?" style="max-width:1100px;margin-left:auto;margin-right:auto">
-          <style>.phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}.ph{position:relative;display:block;border-radius:20px;overflow:hidden;aspect-ratio:4/3;box-shadow:0 12px 34px rgba(0,0,0,.14);color:#fff;text-decoration:none}.ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}.ph:hover img{transform:scale(1.05)}.ph span{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.7));font-size:13px}.ph b{display:block;font-size:17px}</style>
-          <div class="head"><h2>Free apps. One place.</h2><p class="fineprint" style="margin-top:6px">All included free in <a href="os/">Yathin OS</a>. On Windows, tap any app to try it on its own.</p></div>
-          <div class="phs">
-            <a class="ph" href="magiccursor/"><img src="magiccursor/magiccursor_hero.jpg" alt="Magic Cursor" loading="lazy" /><span><b>Magic Cursor</b>Explains your screen</span></a>
-            <a class="ph" href="yathinai/"><img src="yathinai/yathinai_hero.jpg" alt="Yathin AI" loading="lazy" /><span><b>Yathin AI</b>Free AI to talk to</span></a>
-            <a class="ph" href="quizlooop/"><img src="quizlooop/quizlooop_hero.jpg" alt="QuizLooop" loading="lazy" /><span><b>QuizLooop</b>Quiz yourself</span></a>
-            <a class="ph" href="finko/"><img src="finko/finko_hero.jpg" alt="Finko" loading="lazy" /><span><b>Finko</b>Robot pet</span></a>
-            <a class="ph" href="studybuddy/"><img src="studybuddy/studybuddy_hero.jpg" alt="Study Buddy" loading="lazy" /><span><b>Study Buddy</b>Learn or listen to a story</span></a>
-            <a class="ph" href="maker/"><img src="maker/maker_hero.jpg" alt="Maker 2.0" loading="lazy" /><span><b>Maker 2.0</b>Design anything</span></a>
-            <a class="ph" href="shopncode/"><img src="shopncode/shopncode_hero.jpg" alt="Shop N' Code" loading="lazy" /><span><b>Shop N' Code</b>Build a site, shop every store</span></a>
-            <a class="ph" href="tripready/"><img src="tripready/tripready_hero.jpg" alt="Trip Ready" loading="lazy" /><span><b>Trip Ready</b>Ready for any trip</span></a>
-            <a class="ph" href="textlift/"><img src="textlift/textlift_hero.jpg" alt="TextLift" loading="lazy" /><span><b>TextLift</b>Lift text from video</span></a>
-            <a class="ph" href="classview/"><img src="classview/classview_hero.jpg" alt="ClassView" loading="lazy" /><span><b>ClassView</b>Every Chromebook in class</span></a>
-            <a class="ph" href="fridgechef/"><img src="fridgechef/fridgechef_hero.jpg" alt="Fridge Chef" loading="lazy" /><span><b>Fridge Chef</b>Fridge to dinner</span></a>
-            <a class="ph" href="plantdoc/"><img src="plantdoc/plantdoc_hero.jpg" alt="Plant Doc" loading="lazy" /><span><b>Plant Doc</b>Plant checkup</span></a>
-            <a class="ph" href="snapkit/"><img src="snapkit/snapkit_hero.jpg" alt="Snap Kit" loading="lazy" /><span><b>Snap Kit</b>Eight quick tools</span></a>
-            <a class="ph" href="screenread/"><img src="screenread/screenread_hero.jpg" alt="Screen Read" loading="lazy" /><span><b>Screen Read</b>Read your screen</span></a>
-            <a class="ph" href="whattowear/"><img src="whattowear/whattowear_hero.jpg" alt="What to Wear" loading="lazy" /><span><b>What to Wear</b>Dress for the weather</span></a>
-            <a class="ph" href="brickbuilder/"><img src="brickbuilder/brickbuilder_hero.jpg" alt="Brick Builder" loading="lazy" /><span><b>Brick Builder</b>Build with bricks</span></a>
-            <a class="ph" href="pettranslator/"><img src="pettranslator/pettranslator_hero.jpg" alt="Pet Translator" loading="lazy" /><span><b>Pet Translator</b>What your pet says</span></a>
-            <a class="ph" href="dinorun/"><img src="dinorun/dinorun_hero.jpg" alt="Dino Run" loading="lazy" /><span><b>Dino Run</b>Run, jump, survive</span></a>
-            <a class="ph" href="games/"><img src="games/gamecenter_hero.jpg" alt="Game Center" loading="lazy" /><span><b>Game Center</b>15 free games</span></a>
-          </div>
-        </section>
-
-        <section class="section" id="apps">
-          <div class="head">
-            <h2>Every app, in one place.</h2>
-            <p class="fineprint" style="margin-top:6px">Built into <a href="os/">Yathin OS</a> for free. Using Windows instead? Each app opens or downloads on its own below.</p>
-          </div>
+        <section class="section" id="apps" data-nav="Apps">
+          <div class="head"><h2>Apps</h2><p class="fineprint" style="margin-top:6px">Every app is free. Pick where you want to use it.</p></div>
+          <nav class="x-jump" aria-label="App types"><a href="#windows">Windows</a><a href="#android">Android</a><a href="#web">Web</a><a href="#chrome">Chrome extensions</a></nav>
+        <div class="x-group" id="windows">
+          <h3 class="x-gh">Desktop · Windows</h3>
+          <p class="x-gsub">Download and run them on your Windows PC.</p>
           <div class="cards">
             <div class="x-app">
               <a class="x-shot" href="magiccursor/" tabindex="-1"><img src="hub-img/magiccursor.webp" alt="Magic Cursor page: circle anything on your Windows 11 screen and ask AI" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="magiccursor_logo.png" alt="Magic Cursor icon" />
-                <h3>Magic Cursor</h3>
+                <h4>Magic Cursor</h4>
               </div>
               <p class="x-app__desc">Circle anything on your Windows 11 screen and ask Gemini about it, in any app.</p>
               <p class="x-app__tags"><span class="pill">Windows 11</span><span class="pill">Gemini</span></p>
@@ -215,7 +192,7 @@
               <a class="x-shot" href="classview/" tabindex="-1"><img src="hub-img/classview.webp" alt="ClassView: see every Chromebook screen in class, live" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="classview_icon.png" alt="ClassView icon" />
-                <h3>ClassView</h3>
+                <h4>ClassView</h4>
               </div>
               <p class="x-app__desc">Watch your class's Chromebook screens, open tabs and sites in one view. Demo version.</p>
               <p class="x-app__tags"><span class="pill">Chromebooks</span><span class="pill">Teachers</span><span class="pill">Demo</span></p>
@@ -229,33 +206,22 @@
               <a class="x-shot" href="fridgechef/" tabindex="-1"><img src="hub-img/fridgechef.webp" alt="Fridge Chef: snap your fridge and get recipes for tonight" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="fridgechef_icon.png" alt="Fridge Chef icon" />
-                <h3>Fridge Chef</h3>
+                <h4>Fridge Chef</h4>
               </div>
               <p class="x-app__desc">Snap your fridge, get three recipes you can make tonight, with step-by-step cook mode.</p>
               <p class="x-app__tags"><span class="pill">Cooking</span><span class="pill">Gemini</span></p>
               <div class="links">
                 <a class="btn" href="fridgechef/">Open</a>
+                <a class="btn" href="https://github.com/yathinapps/yathin_apps/releases/download/fridgechef-windows/FridgeChef.exe">Windows app</a>
+                <a class="btn" href="https://github.com/yathinapps/yathin_apps/releases/download/fridgechef-android/FridgeChef.apk">Android app</a>
                 <a class="link fineprint" href="fridgechef/#video">Watch video</a>
-              </div>
-            </div>
-            <div class="x-app">
-              <a class="x-shot" href="quizlooop/" tabindex="-1"><img src="hub-img/quizlooop.webp" alt="QuizLooop: join or host a live quiz game" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="quizlooop_icon.png" alt="QuizLooop icon" />
-                <h3>QuizLooop</h3>
-              </div>
-              <p class="x-app__desc">Type any topic and Gemini makes a live quiz game. Friends join with a code. 11 modes like Racing, Boss Battle and Tower Defense, plus solo play and AI music.</p>
-              <p class="x-app__tags"><span class="pill">Games</span><span class="pill">School</span><span class="pill">Gemini</span></p>
-              <div class="links">
-                <a class="btn" href="quizlooop/">Open</a>
-                <a class="link fineprint" href="videos/quizlooop-demo.mp4?v=1794444500" target="_blank" rel="noopener">Watch video</a>
               </div>
             </div>
             <div class="x-app">
               <a class="x-shot" href="plantdoc/" tabindex="-1"><img src="hub-img/plantdoc.webp" alt="Plant Doc: snap a plant and get a health score" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="plantdoc_icon.png" alt="Plant Doc icon" />
-                <h3>Plant Doc</h3>
+                <h4>Plant Doc</h4>
               </div>
               <p class="x-app__desc">Snap your plant and Gemini scores its health from red to green, spots problems and gives care tips. Name and track every plant.</p>
               <p class="x-app__tags"><span class="pill">Plants</span><span class="pill">Gemini</span></p>
@@ -265,38 +231,17 @@
                 <a class="link fineprint" href="plantdoc/#video">Watch video</a>
               </div>
             </div>
-            <div class="x-app">
-              <a class="x-shot" href="whattowear/" tabindex="-1"><img src="hub-img/whattowear.webp" alt="What to Wear: outfit ideas from the weather" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="whattowear/whattowear_icon_sq.png" alt="What to Wear icon" />
-                <h3>What to Wear</h3>
-              </div>
-              <p class="x-app__desc">Check today's weather and get your outfit, from shorts to rain jacket. No sign-up, no API key.</p>
-              <p class="x-app__tags"><span class="pill">Weather</span><span class="pill">Free</span></p>
-              <div class="links">
-                <a class="btn" href="whattowear/">Open</a>
-                <a class="btn" href="whattowear/#phone">Download</a>
-                <a class="link fineprint" href="whattowear/?app=1">App preview</a>
-              </div>
-            </div>
-            <div class="x-app">
-              <a class="x-shot" href="screenread/" tabindex="-1"><img src="hub-img/screenread.webp" alt="Screen Read: screenshot it and copy the text" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="screenread/screenread_icon_sq.png" alt="Screen Read icon" />
-                <h3>Screen Read</h3>
-              </div>
-              <p class="x-app__desc">Take a screenshot or pick an image and copy the text in it. Free on your device, Gemini key optional for more accuracy.</p>
-              <p class="x-app__tags"><span class="pill">Text</span><span class="pill">Free</span></p>
-              <div class="links">
-                <a class="btn" href="screenread/">Open</a>
-                <a class="btn" href="screenread/#chrome">Chrome extension</a>
-              </div>
-            </div>
+          </div>
+        </div>
+        <div class="x-group" id="android">
+          <h3 class="x-gh">Android</h3>
+          <p class="x-gsub">Install the app on your Android phone, or open it on the web.</p>
+          <div class="cards">
             <div class="x-app">
               <a class="x-shot" href="brickbuilder/" tabindex="-1"><img src="hub-img/brickbuilder.webp" alt="A pile of building bricks next to a phone" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="brickbuilder/brickbuilder_icon.png" alt="Brick Builder icon" />
-                <h3>Brick Builder</h3>
+                <h4>Brick Builder</h4>
               </div>
               <p class="x-app__desc">Count your toy bricks and get things to build, with step-by-step pictures. Pick the size and how hard. No key needed, Gemini optional.</p>
               <p class="x-app__tags"><span class="pill">Kids</span><span class="pill">Free</span></p>
@@ -306,72 +251,44 @@
               </div>
             </div>
             <div class="x-app">
-              <a class="x-shot" href="pettranslator/" tabindex="-1"><img src="hub-img/pettranslator.webp" alt="A dog and a cat next to a phone" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <a class="x-shot" href="whattowear/" tabindex="-1"><img src="hub-img/whattowear.webp" alt="What to Wear: outfit ideas from the weather" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
-                <img class="x-icon" src="pettranslator/pettranslator_icon.png" alt="Pet Translator icon" />
-                <h3>Pet Translator</h3>
+                <img class="x-icon" src="whattowear/whattowear_icon_sq.png" alt="What to Wear icon" />
+                <h4>What to Wear</h4>
               </div>
-              <p class="x-app__desc">Snap a photo or short video of your dog or cat and find out what its ears, eyes and tail are saying, plus tips. Uses your free Gemini key.</p>
-              <p class="x-app__tags"><span class="pill">Pets</span><span class="pill">Free</span></p>
+              <p class="x-app__desc">Check today's weather and get your outfit, from shorts to rain jacket. No sign-up, no API key.</p>
+              <p class="x-app__tags"><span class="pill">Weather</span><span class="pill">Free</span></p>
               <div class="links">
-                <a class="btn" href="pettranslator/">Open</a>
+                <a class="btn" href="whattowear/">Open</a>
+                <a class="btn" href="whattowear/#phone">Download</a>
+                <a class="link fineprint" href="whattowear/?app=1">App preview</a>
               </div>
             </div>
+          </div>
+        </div>
+        <div class="x-group" id="web">
+          <span id="websites"></span>
+          <h3 class="x-gh">Web</h3>
+          <p class="x-gsub">Open in any browser. Nothing to install.</p>
+          <div class="cards">
             <div class="x-app">
-              <a class="x-shot" href="snapkit/" tabindex="-1"><img src="hub-img/snapkit.webp" alt="A child taking a photo of coins on a table" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <a class="x-shot" href="quizlooop/" tabindex="-1"><img src="hub-img/quizlooop.webp" alt="QuizLooop: join or host a live quiz game" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
-                <img class="x-icon" src="snapkit/snapkit_icon.png" alt="Snap Kit icon" />
-                <h3>Snap Kit</h3>
+                <img class="x-icon" src="quizlooop_icon.png" alt="QuizLooop icon" />
+                <h4>QuizLooop</h4>
               </div>
-              <p class="x-app__desc">Eight quick tools in one: count coins, map your room, turn a doodle into a story, settle game fights, check a dash light, make stickers, find gifts and get water reminders.</p>
-              <p class="x-app__tags"><span class="pill">Tools</span><span class="pill">Free</span></p>
+              <p class="x-app__desc">Type any topic and Gemini makes a live quiz game. Friends join with a code. 11 modes like Racing, Boss Battle and Tower Defense, plus solo play and AI music.</p>
+              <p class="x-app__tags"><span class="pill">Games</span><span class="pill">School</span><span class="pill">Gemini</span></p>
               <div class="links">
-                <a class="btn" href="snapkit/">Open</a>
-                <a class="btn" href="https://github.com/yathinapps/yathin_apps/releases/download/snapkit-android/SnapKit.apk">Android app</a>
-                <a class="btn" href="snapkit/SnapKit-Chrome.zip">Chrome extension</a>
-              </div>
-            </div>
-            <div class="x-app">
-              <a class="x-shot" href="finko/" tabindex="-1"><img src="hub-img/finko.webp" alt="Virtual Finko: drive your robot pet around the house" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="finko/finko_icon.png" alt="Virtual Finko icon" />
-                <h3>Finko</h3>
-              </div>
-              <p class="x-app__desc">Virtual Finko, a robot pet you can play with: he cooks, goes to school, does homework, works at a pizzeria and talks back.</p>
-              <p class="x-app__tags"><span class="pill">Game</span><span class="pill">Robot pet</span></p>
-              <div class="links">
-                <a class="btn" href="finko/">Open</a>
-              </div>
-            </div>
-            <div class="x-app">
-              <a class="x-shot" href="games/" tabindex="-1"><img src="hub-img/games.webp" alt="Colorful game controller surrounded by games" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="games/gamecenter_icon.png" alt="Game Center icon" />
-                <h3>Game Center</h3>
-              </div>
-              <p class="x-app__desc">Free games in one place: Laser Tag with AI teams on three floors, Looop Kart racing, Block Blaster, Popcorn Party, Tic Tac Toe vs AI, Snake, Solitaire, Minesweeper and more. More games are coming soon.</p>
-              <p class="x-app__tags"><span class="pill">Game</span><span class="pill">Free</span></p>
-              <div class="links">
-                <a class="btn" href="games/">Play</a>
-              </div>
-            </div>
-            <div class="x-app">
-              <a class="x-shot" href="dinorun/" tabindex="-1"><img src="hub-img/dinorun.webp" alt="Pixel dinosaur running past a cactus" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="dinorun/dinorun_icon.png" alt="Dino Run icon" />
-                <h3>Dino Run</h3>
-              </div>
-              <p class="x-app__desc">The no-internet dino game in full color, with sunglasses, day and night, Easy, Normal and Hard levels (10 lives on Easy) and a speed boost. Survive 2 hours to win. No key needed.</p>
-              <p class="x-app__tags"><span class="pill">Game</span><span class="pill">Free</span></p>
-              <div class="links">
-                <a class="btn" href="dinorun/">Play</a>
+                <a class="btn" href="quizlooop/">Open</a>
+                <a class="link fineprint" href="videos/quizlooop-demo.mp4?v=1794444500" target="_blank" rel="noopener">Watch video</a>
               </div>
             </div>
             <div class="x-app">
               <a class="x-shot" href="studybuddy/" tabindex="-1"><img src="hub-img/studybuddy.webp" alt="A child reading a book with a tablet" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="studybuddy/studybuddy_icon.png" alt="Study Buddy icon" />
-                <h3>Study Buddy</h3>
+                <h4>Study Buddy</h4>
               </div>
               <p class="x-app__desc">Learn any topic or hear a brand-new story. Pick the length, like 10 minutes, and it reads out loud at your speed, with key words and a quick quiz.</p>
               <p class="x-app__tags"><span class="pill">Learning</span><span class="pill">AI</span><span class="pill">Free</span></p>
@@ -383,7 +300,7 @@
               <a class="x-shot" href="maker/" tabindex="-1"><img src="hub-img/maker.webp" alt="Designing a colorful poster on a drawing tablet" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="maker/maker_icon.png" alt="Maker 2.0 icon" />
-                <h3>Maker 2.0</h3>
+                <h4>Maker 2.0</h4>
               </div>
               <p class="x-app__desc">Design posts, posters, thumbnails and invites. Templates, text effects, stickers, free photos, layers and animations, plus AI Magic Design and AI images. Download PNG, JPG or video.</p>
               <p class="x-app__tags"><span class="pill">Design</span><span class="pill">AI</span><span class="pill">Free</span></p>
@@ -395,7 +312,7 @@
               <a class="x-shot" href="shopncode/" tabindex="-1"><img src="hub-img/shopncode.webp" alt="A laptop with code and an online shop" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="shopncode/shopncode_icon.png" alt="Shop N' Code icon" />
-                <h3>Shop N' Code</h3>
+                <h4>Shop N' Code</h4>
               </div>
               <p class="x-app__desc">Describe a website and Yathin AI, AI+ or your Gemini key builds it with a live preview you can change and download. Then search Google Shopping, Amazon, Walmart and more from one box.</p>
               <p class="x-app__tags"><span class="pill">Code</span><span class="pill">Shopping</span><span class="pill">Free</span></p>
@@ -407,7 +324,7 @@
               <a class="x-shot" href="tripready/" tabindex="-1"><img src="hub-img/tripready.webp" alt="A traveler looking over a seaside town" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="tripready/tripready_icon.png" alt="Trip Ready icon" />
-                <h3>Trip Ready</h3>
+                <h4>Trip Ready</h4>
               </div>
               <p class="x-app__desc">Type a place or tap I'm here. Get the weather, what to pack and wear, sights, hills, parks and monuments, where to stay, how to get around, emergency numbers and the local apps.</p>
               <p class="x-app__tags"><span class="pill">Travel</span><span class="pill">Free</span></p>
@@ -419,7 +336,7 @@
               <a class="x-shot" href="textlift/" tabindex="-1"><img src="hub-img/textlift.webp" alt="TextLift: import a video and lift the text" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="textlift/textlift_icon.png" alt="TextLift icon" />
-                <h3>TextLift</h3>
+                <h4>TextLift</h4>
               </div>
               <p class="x-app__desc">Pull the text out of any video, even animated, and put it on a new background. Trim, slow it down, restyle the words, then save MP4 or MP3.</p>
               <p class="x-app__tags"><span class="pill">Video</span><span class="pill">Free</span></p>
@@ -428,47 +345,22 @@
               </div>
             </div>
             <div class="x-app">
-              <a class="x-shot" href="yathinai/" tabindex="-1"><img src="hub-img/yathinai.webp" alt="Yathin AI: free AI, no key, no download" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <a class="x-shot" href="pettranslator/" tabindex="-1"><img src="hub-img/pettranslator.webp" alt="A dog and a cat next to a phone" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
-                <img class="x-icon" src="yathinai/yathinai_icon.png" alt="Yathin AI icon" />
-                <h3>Yathin AI</h3>
+                <img class="x-icon" src="pettranslator/pettranslator_icon.png" alt="Pet Translator icon" />
+                <h4>Pet Translator</h4>
               </div>
-              <p class="x-app__desc">A free AI you can talk to. It chats, writes code, makes 3D models you can print and runs physics experiments. No key, no download, with a safe Kids mode.</p>
-              <p class="x-app__tags"><span class="pill">AI</span><span class="pill">Kids mode</span><span class="pill">Free</span></p>
+              <p class="x-app__desc">Snap a photo or short video of your dog or cat and find out what its ears, eyes and tail are saying, plus tips. Uses your free Gemini key.</p>
+              <p class="x-app__tags"><span class="pill">Pets</span><span class="pill">Free</span></p>
               <div class="links">
-                <a class="btn" href="yathinai/">Open</a>
-              </div>
-            </div>
-            <div class="x-app">
-              <a class="x-shot" href="os/" tabindex="-1"><img src="hub-img/os.webp" alt="Yathin OS desktop with the Yathin AI welcome screen" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="os/yathinos_icon.svg" alt="Yathin OS icon" />
-                <h3>Yathin OS</h3>
-              </div>
-              <p class="x-app__desc">A free operating system with Yathin AI built in.</p>
-              <p class="x-app__tags"><span class="pill">OS</span><span class="pill">Yathin AI</span><span class="pill">Free</span></p>
-              <div class="links">
-                <a class="btn" href="os/">Open</a>
-                <a class="btn" href="os/#download">Download</a>
-              </div>
-            </div>
-            <div class="x-app">
-              <a class="x-shot" href="os/#prism" tabindex="-1"><img src="hub-img/prism.webp" alt="Cue Prism browser with the Yathin AI side panel" loading="lazy" decoding="async" width="800" height="500" /></a>
-              <div class="x-app__top">
-                <img class="x-icon" src="os/prism_icon.png" alt="Cue Prism icon" />
-                <h3>Cue Prism</h3>
-              </div>
-              <p class="x-app__desc">A fast browser with Yathin AI and Scam Guard.</p>
-              <p class="x-app__tags"><span class="pill">Browser</span><span class="pill">Yathin AI</span><span class="pill">Free</span></p>
-              <div class="links">
-                <a class="btn" href="os/#prism">Open</a>
+                <a class="btn" href="pettranslator/">Open</a>
               </div>
             </div>
             <div class="x-app">
               <a class="x-shot" href="destin/" tabindex="-1"><img src="hub-img/destin.webp" alt="Destin Time map with live driving directions" loading="lazy" decoding="async" width="800" height="500" /></a>
               <div class="x-app__top">
                 <img class="x-icon" src="destin/icons/icon-192.png" alt="Destin Time icon" />
-                <h3>Destin Time</h3>
+                <h4>Destin Time</h4>
               </div>
               <p class="x-app__desc">Free maps with live directions and offline areas.</p>
               <p class="x-app__tags"><span class="pill">Maps</span><span class="pill">Offline</span><span class="pill">Free</span></p>
@@ -477,19 +369,125 @@
               </div>
             </div>
           </div>
+        </div>
+        <div class="x-group" id="chrome">
+          <h3 class="x-gh">Chrome extensions</h3>
+          <p class="x-gsub">Add them to Chrome and use them on any page.</p>
+          <div class="cards">
+            <div class="x-app">
+              <a class="x-shot" href="screenread/" tabindex="-1"><img src="hub-img/screenread.webp" alt="Screen Read: screenshot it and copy the text" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <div class="x-app__top">
+                <img class="x-icon" src="screenread/screenread_icon_sq.png" alt="Screen Read icon" />
+                <h4>Screen Read</h4>
+              </div>
+              <p class="x-app__desc">Take a screenshot or pick an image and copy the text in it. Free on your device, Gemini key optional for more accuracy.</p>
+              <p class="x-app__tags"><span class="pill">Text</span><span class="pill">Free</span></p>
+              <div class="links">
+                <a class="btn" href="screenread/">Open</a>
+                <a class="btn" href="screenread/#chrome">Chrome extension</a>
+              </div>
+            </div>
+            <div class="x-app">
+              <a class="x-shot" href="snapkit/" tabindex="-1"><img src="hub-img/snapkit.webp" alt="A child taking a photo of coins on a table" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <div class="x-app__top">
+                <img class="x-icon" src="snapkit/snapkit_icon.png" alt="Snap Kit icon" />
+                <h4>Snap Kit</h4>
+              </div>
+              <p class="x-app__desc">Eight quick tools in one: count coins, map your room, turn a doodle into a story, settle game fights, check a dash light, make stickers, find gifts and get water reminders.</p>
+              <p class="x-app__tags"><span class="pill">Tools</span><span class="pill">Free</span></p>
+              <div class="links">
+                <a class="btn" href="snapkit/">Open</a>
+                <a class="btn" href="https://github.com/yathinapps/yathin_apps/releases/download/snapkit-android/SnapKit.apk">Android app</a>
+                <a class="btn" href="snapkit/SnapKit-Chrome.zip">Chrome extension</a>
+              </div>
+            </div>
+          </div>
+        </div>
         </section>
 
-        <section class="section" id="about">
-          <div class="head"><h2>Free apps that make everyday things easier.</h2></div>
+        <section class="section" id="ai" data-nav="AI">
+          <div class="head"><h2>AI</h2><p class="fineprint" style="margin-top:6px">Free AI to talk to, and a browser with AI built in. No key needed.</p></div>
+          <div class="cards">
+            <div class="x-app">
+              <a class="x-shot" href="yathinai/" tabindex="-1"><img src="hub-img/yathinai.webp" alt="Yathin AI: free AI, no key, no download" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <div class="x-app__top">
+                <img class="x-icon" src="yathinai/yathinai_icon.png" alt="Yathin AI icon" />
+                <h4>Yathin AI</h4>
+              </div>
+              <p class="x-app__desc">A free AI you can talk to. It chats, writes code, makes 3D models you can print and runs physics experiments. No key, no download, with a safe Kids mode.</p>
+              <p class="x-app__tags"><span class="pill">AI</span><span class="pill">Kids mode</span><span class="pill">Free</span></p>
+              <div class="links">
+                <a class="btn" href="yathinai/">Open</a>
+              </div>
+            </div>
+            <div class="x-app">
+              <a class="x-shot" href="os/#prism" tabindex="-1"><img src="hub-img/prism.webp" alt="Cue Prism browser with the Yathin AI side panel" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <div class="x-app__top">
+                <img class="x-icon" src="os/prism_icon.png" alt="Cue Prism icon" />
+                <h4>Cue Prism</h4>
+              </div>
+              <p class="x-app__desc">A fast browser with Yathin AI and Scam Guard.</p>
+              <p class="x-app__tags"><span class="pill">Browser</span><span class="pill">Yathin AI</span><span class="pill">Free</span></p>
+              <div class="links">
+                <a class="btn" href="os/#prism">Open</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="games" data-nav="Games">
+          <div class="head"><h2>Games</h2><p class="fineprint" style="margin-top:6px">Free games to play right in your browser.</p></div>
+          <div class="cards">
+            <div class="x-app">
+              <a class="x-shot" href="games/" tabindex="-1"><img src="hub-img/games.webp" alt="Colorful game controller surrounded by games" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <div class="x-app__top">
+                <img class="x-icon" src="games/gamecenter_icon.png" alt="Game Center icon" />
+                <h4>Game Center</h4>
+              </div>
+              <p class="x-app__desc">Free games in one place: Laser Tag with AI teams on three floors, Looop Kart racing, Block Blaster, Popcorn Party, Tic Tac Toe vs AI, Snake, Solitaire, Minesweeper and more. More games are coming soon.</p>
+              <p class="x-app__tags"><span class="pill">Game</span><span class="pill">Free</span></p>
+              <div class="links">
+                <a class="btn" href="games/">Play</a>
+              </div>
+            </div>
+            <div class="x-app">
+              <a class="x-shot" href="dinorun/" tabindex="-1"><img src="hub-img/dinorun.webp" alt="Pixel dinosaur running past a cactus" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <div class="x-app__top">
+                <img class="x-icon" src="dinorun/dinorun_icon.png" alt="Dino Run icon" />
+                <h4>Dino Run</h4>
+              </div>
+              <p class="x-app__desc">The no-internet dino game in full color, with sunglasses, day and night, Easy, Normal and Hard levels (10 lives on Easy) and a speed boost. Survive 2 hours to win. No key needed.</p>
+              <p class="x-app__tags"><span class="pill">Game</span><span class="pill">Free</span></p>
+              <div class="links">
+                <a class="btn" href="dinorun/">Play</a>
+              </div>
+            </div>
+            <div class="x-app">
+              <a class="x-shot" href="finko/" tabindex="-1"><img src="hub-img/finko.webp" alt="Virtual Finko: drive your robot pet around the house" loading="lazy" decoding="async" width="800" height="500" /></a>
+              <div class="x-app__top">
+                <img class="x-icon" src="finko/finko_icon.png" alt="Virtual Finko icon" />
+                <h4>Finko</h4>
+              </div>
+              <p class="x-app__desc">Virtual Finko, a robot pet you can play with: he cooks, goes to school, does homework, works at a pizzeria and talks back.</p>
+              <p class="x-app__tags"><span class="pill">Game</span><span class="pill">Robot pet</span></p>
+              <div class="links">
+                <a class="btn" href="finko/">Open</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="about" data-nav="About">
+          <div class="head"><h2>About</h2></div>
           <div class="prose">
-            <p>Yathin builds free apps that use Google Gemini to make everyday things easier.</p>
-            <p>Most apps need a free Gemini API key from <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
+            <p>Yathin Looops is the home of everything Yathin Pedamallu makes: free apps for school, home and fun, and Yathin OS to run them all. Everything here was built without spending a penny.</p>
+            <p>Some apps use Google Gemini. They need a free Gemini API key from <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>; add it once with the API key button at the top. Yathin AI needs no key.</p>
           </div>
         </section>
 
         <section class="section" id="pictures">
           <style>#pictures .strip-wrap{position:relative}#pictures .pics{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x proximity;padding:6px 4px 22px;cursor:grab;scrollbar-width:thin;-webkit-overflow-scrolling:touch}#pictures .pics.drag{cursor:grabbing;scroll-snap-type:none;user-select:none}#pictures .pic{flex:0 0 380px;scroll-snap-align:start;display:block;background:light-dark(#fff,#1c1c1e);border-radius:22px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.08);text-decoration:none;color:var(--text-primary)}#pictures img{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}#pictures span{display:block;padding:12px 16px 14px;font-weight:600;font-size:15px}#pictures .arr{position:absolute;top:calc(50% - 30px);width:46px;height:46px;border-radius:50%;border:0;background:#1c1c1e;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.2);z-index:2}#pictures .arr.l{left:-12px}#pictures .arr.r{right:-12px}@media(max-width:700px){#pictures .pic{flex-basis:78vw}#pictures .arr{display:none}}</style>
-          <div class="head"><h2>Pictures</h2></div>
+          <div class="head"><h2>Pictures</h2><p class="fineprint" style="margin-top:6px">Pictures of each app to share. Tap one to open it full size.</p></div>
           <div class="strip-wrap"><button class="arr l" aria-label="Previous pictures">&#8249;</button><div class="pics"><a class="pic" href="promo/study-buddy-free-app.jpg" target="_blank" rel="noopener"><img src="promo/study-buddy-free-app.jpg" alt="Study Buddy: learn anything or hear a story, read out loud" loading="lazy" width="1200" height="630"><span>Learn it. Hear it.</span></a><a class="pic" href="promo/study-buddy-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/study-buddy-free-app-2.jpg" alt="Study Buddy: pick a topic, press play" loading="lazy" width="1200" height="630"><span>Pick a topic. Press play.</span></a><a class="pic" href="promo/maker-2-free-app.jpg" target="_blank" rel="noopener"><img src="promo/maker-2-free-app.jpg" alt="Maker 2.0: design posts, posters and thumbnails with AI" loading="lazy" width="1200" height="630"><span>Design anything with AI</span></a><a class="pic" href="promo/maker-2-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/maker-2-free-app-2.jpg" alt="Maker 2.0: design anything, free" loading="lazy" width="1200" height="630"><span>Design anything. Free.</span></a><a class="pic" href="promo/shop-n-code-free-app.jpg" target="_blank" rel="noopener"><img src="promo/shop-n-code-free-app.jpg" alt="Shop N' Code: build a website with AI, shop every store" loading="lazy" width="1200" height="630"><span>Build a site. Shop every store.</span></a><a class="pic" href="promo/shop-n-code-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/shop-n-code-free-app-2.jpg" alt="Shop N' Code: type an idea, get a website" loading="lazy" width="1200" height="630"><span>Type an idea. Get a website.</span></a><a class="pic" href="promo/trip-ready-free-app.jpg" target="_blank" rel="noopener"><img src="promo/trip-ready-free-app.jpg" alt="Trip Ready: weather, packing, places and apps for any trip" loading="lazy" width="1200" height="630"><span>Ready for any trip</span></a><a class="pic" href="promo/trip-ready-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/trip-ready-free-app-2.jpg" alt="Trip Ready: land anywhere, know everything" loading="lazy" width="1200" height="630"><span>Land anywhere. Know everything.</span></a><a class="pic" href="promo/textlift-free-app.jpg" target="_blank" rel="noopener"><img src="promo/textlift-free-app.jpg" alt="TextLift: lift the text off any video" loading="lazy" width="1200" height="630"><span>Lift the text off any video</span></a><a class="pic" href="promo/snap-kit-free-app.jpg" target="_blank" rel="noopener"><img src="promo/snap-kit-free-app.jpg" alt="Snap Kit: 8 tools, one snap" loading="lazy" width="1200" height="630"><span>8 tools. One snap.</span></a><a class="pic" href="promo/yathin-looops-free-app.jpg" target="_blank" rel="noopener"><img src="promo/yathin-looops-free-app.jpg" alt="Yathin Looops: simple free apps, all in one place" loading="lazy" width="1200" height="630"><span>Simple free apps, all in one place</span></a><a class="pic" href="promo/yathin-looops-free-apps-2.jpg" target="_blank" rel="noopener"><img src="promo/yathin-looops-free-apps-2.jpg" alt="These apps are free: Yathin Looops" loading="lazy" width="1200" height="630"><span>Yathin Looops</span></a><a class="pic" href="promo/yathin-looops-free-apps-3.jpg" target="_blank" rel="noopener"><img src="promo/yathin-looops-free-apps-3.jpg" alt="Real apps, zero cost: Yathin Looops" loading="lazy" width="1200" height="630"><span>Yathin Looops</span></a><a class="pic" href="promo/yathin-looops-free-apps-4.jpg" target="_blank" rel="noopener"><img src="promo/yathin-looops-free-apps-4.jpg" alt="One home for every app: Yathin Looops" loading="lazy" width="1200" height="630"><span>Yathin Looops</span></a><a class="pic" href="promo/yathin-ai-free-app.jpg?v=2" target="_blank" rel="noopener"><img src="promo/yathin-ai-free-app.jpg?v=2" alt="Yathin AI: your own AI, no key, no download" loading="lazy" width="1200" height="630"><span>Your own AI. No key, no download</span></a><a class="pic" href="promo/yathin-ai-free-app-2.jpg?v=2" target="_blank" rel="noopener"><img src="promo/yathin-ai-free-app-2.jpg?v=2" alt="Yathin AI: your own AI, for free?" loading="lazy" width="1200" height="630"><span>Your own AI, for free?</span></a><a class="pic" href="promo/yathin-ai-plus-free.jpg?v=2" target="_blank" rel="noopener"><img src="promo/yathin-ai-plus-free.jpg?v=2" alt="Yathin AI+: way smarter, coming soon" loading="lazy" width="1200" height="630"><span>Yathin AI+ is coming soon</span></a><a class="pic" href="promo/magic-cursor-free-app.jpg" target="_blank" rel="noopener"><img src="promo/magic-cursor-free-app.jpg" alt="Magic Cursor: circle anything on your screen and ask AI" loading="lazy" width="1200" height="630"><span>Circle anything on your screen and ask AI</span></a><a class="pic" href="promo/magic-cursor-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/magic-cursor-free-app-2.jpg" alt="Magic Cursor: stuck on something? Circle it" loading="lazy" width="1200" height="630"><span>Stuck on something? Circle it</span></a><a class="pic" href="promo/classview-free-app.jpg" target="_blank" rel="noopener"><img src="promo/classview-free-app.jpg" alt="ClassView: see every Chromebook in your class" loading="lazy" width="1200" height="630"><span>See every Chromebook in your class</span></a><a class="pic" href="promo/classview-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/classview-free-app-2.jpg" alt="ClassView: who's on YouTube?" loading="lazy" width="1200" height="630"><span>Who's on YouTube?</span></a><a class="pic" href="promo/fridge-chef-free-app.jpg" target="_blank" rel="noopener"><img src="promo/fridge-chef-free-app.jpg" alt="Fridge Chef: snap your fridge, get 3 recipes" loading="lazy" width="1200" height="630"><span>Snap your fridge, get 3 recipes</span></a><a class="pic" href="promo/fridge-chef-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/fridge-chef-free-app-2.jpg" alt="Fridge Chef: what's for dinner tonight?" loading="lazy" width="1200" height="630"><span>What's for dinner tonight?</span></a><a class="pic" href="promo/plant-doc-free-app.jpg" target="_blank" rel="noopener"><img src="promo/plant-doc-free-app.jpg" alt="Plant Doc: photo your plant, get a health score" loading="lazy" width="1200" height="630"><span>Photo your plant, get a health score</span></a><a class="pic" href="promo/plant-doc-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/plant-doc-free-app-2.jpg" alt="Plant Doc: is your plant sick?" loading="lazy" width="1200" height="630"><span>Is your plant sick?</span></a><a class="pic" href="promo/what-to-wear-free-app.jpg" target="_blank" rel="noopener"><img src="promo/what-to-wear-free-app.jpg" alt="What to Wear: today's weather, turned into an outfit" loading="lazy" width="1200" height="630"><span>Today's weather, turned into an outfit</span></a><a class="pic" href="promo/what-to-wear-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/what-to-wear-free-app-2.jpg" alt="What to Wear: jacket or no jacket?" loading="lazy" width="1200" height="630"><span>Jacket or no jacket?</span></a><a class="pic" href="promo/screen-read-free-app.jpg" target="_blank" rel="noopener"><img src="promo/screen-read-free-app.jpg" alt="Screen Read: grab text from any screenshot" loading="lazy" width="1200" height="630"><span>Grab text from any screenshot</span></a><a class="pic" href="promo/screen-read-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/screen-read-free-app-2.jpg" alt="Screen Read: need the text in that picture?" loading="lazy" width="1200" height="630"><span>Need the text in that picture?</span></a><a class="pic" href="promo/brick-builder-free-app.jpg" target="_blank" rel="noopener"><img src="promo/brick-builder-free-app.jpg" alt="Brick Builder: count your bricks, get step-by-step builds" loading="lazy" width="1200" height="630"><span>Count your bricks, get builds</span></a><a class="pic" href="promo/brick-builder-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/brick-builder-free-app-2.jpg" alt="Brick Builder: pile of bricks? Build something!" loading="lazy" width="1200" height="630"><span>Pile of bricks? Build something!</span></a><a class="pic" href="promo/pet-translator-free-app.jpg" target="_blank" rel="noopener"><img src="promo/pet-translator-free-app.jpg" alt="Pet Translator: snap your pet, find out what it is saying" loading="lazy" width="1200" height="630"><span>Snap your pet, find out what it is saying</span></a><a class="pic" href="promo/pet-translator-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/pet-translator-free-app-2.jpg" alt="Pet Translator: what is my dog really saying?" loading="lazy" width="1200" height="630"><span>What is my dog really saying?</span></a><a class="pic" href="promo/dino-run-free-app.jpg?v=3" target="_blank" rel="noopener"><img src="promo/dino-run-free-app.jpg?v=3" alt="Dino Run: the no-internet dino game, in full color" loading="lazy" width="1200" height="630"><span>The no-internet dino game, in full color</span></a><a class="pic" href="promo/dino-run-free-app-2.jpg?v=3" target="_blank" rel="noopener"><img src="promo/dino-run-free-app-2.jpg?v=3" alt="Dino Run: can you survive 2 hours?" loading="lazy" width="1200" height="630"><span>Can you survive 2 hours?</span></a><a class="pic" href="promo/quizlooop-free-app.jpg" target="_blank" rel="noopener"><img src="promo/quizlooop-free-app.jpg" alt="QuizLooop: live quiz games with friends, 11 modes" loading="lazy" width="1200" height="630"><span>Live quiz games with friends</span></a><a class="pic" href="promo/quizlooop-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/quizlooop-free-app-2.jpg" alt="QuizLooop: can you beat the whole class?" loading="lazy" width="1200" height="630"><span>Can you beat the whole class?</span></a><a class="pic" href="promo/virtual-finko-free-app.jpg" target="_blank" rel="noopener"><img src="promo/virtual-finko-free-app.jpg" alt="Virtual Finko: a robot pet you can play with" loading="lazy" width="1200" height="630"><span>A robot pet you can play with</span></a><a class="pic" href="promo/virtual-finko-free-app-2.jpg" target="_blank" rel="noopener"><img src="promo/virtual-finko-free-app-2.jpg" alt="Virtual Finko: want a robot pet?" loading="lazy" width="1200" height="630"><span>Want a robot pet?</span></a></div><button class="arr r" aria-label="More pictures">&#8250;</button></div>
         </section>
       </main>
@@ -498,6 +496,19 @@
       </footer>
     </div>
     <script src="hark.js"></script>
+    <script>
+      (function () {
+        var nav = document.getElementById("nav"), menu = document.getElementById("menu-btn"), links = document.getElementById("nav-links");
+        var ab = document.getElementById("apps-btn"), am = document.getElementById("apps-menu");
+        function setMenu(o) { links.classList.toggle("on", o); menu.setAttribute("aria-expanded", o ? "true" : "false"); menu.textContent = o ? "Close" : "Menu"; }
+        function setApps(o) { am.classList.toggle("on", o); ab.setAttribute("aria-expanded", o ? "true" : "false"); }
+        menu.addEventListener("click", function () { setMenu(!links.classList.contains("on")); });
+        ab.addEventListener("click", function (e) { e.stopPropagation(); setApps(!am.classList.contains("on")); });
+        links.addEventListener("click", function (e) { if (e.target.closest("a")) { setMenu(false); setApps(false); } });
+        document.addEventListener("click", function (e) { if (!nav.contains(e.target)) { setMenu(false); setApps(false); } });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") { setMenu(false); setApps(false); } });
+      })();
+    </script>
     <script src="ya-key.js"></script>
     <script>
       (function () {

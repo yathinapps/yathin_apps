@@ -7,6 +7,17 @@ set -e
 [ $# -eq 0 ] || { echo "usage: mac-t2-install (takes no arguments; fixed package set)"; exit 2; }
 KVER=$(uname -r)
 export DEBIAN_FRONTEND=noninteractive
+# the t2linux kernel (Yathin OS 0.2.3+, "Yathin OS (Mac with T2 chip)") has the T2 drivers built in:
+# nothing to build, just make them load early
+if modinfo -k "$KVER" t2bce_core >/dev/null 2>&1; then
+  mkdir -p /etc/initramfs-tools /etc/modules-load.d
+  for m in t2bce_dma t2bce_core t2bce_vhci; do grep -qx $m /etc/initramfs-tools/modules 2>/dev/null || echo $m >> /etc/initramfs-tools/modules; done
+  echo t2bce_vhci > /etc/modules-load.d/yathin-t2.conf
+  modprobe t2bce_vhci || true
+  update-initramfs -u -k "$KVER" >/dev/null 2>&1 || echo "note: initramfs not updated (normal on the live USB)"
+  echo "Mac T2 support: the t2linux kernel $KVER already has the T2 drivers"
+  exit 0
+fi
 PK="linux-headers-$KVER linux-headers-amd64 git gcc make"
 apt-get install -y -q --no-install-recommends $PK || { apt-get update -q; apt-get install -y -q --no-install-recommends $PK; }
 /usr/lib/yathinos/build-apple-t2 "$KVER"
@@ -27,7 +38,7 @@ chmod 755 /etc/kernel/postinst.d/zz-yathin-apple-t2
 cp /etc/kernel/postinst.d/zz-yathin-apple-t2 /etc/kernel/header_postinst.d/zz-yathin-apple-t2
 # kernel options for T2 Macs on an installed system (the live USB has its own boot menu entry)
 if [ -f /etc/default/grub ] && ! grep -q 'pcie_ports=compat' /etc/default/grub; then
-  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 intel_iommu=on iommu=pt pcie_ports=compat"/' /etc/default/grub
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 intel_iommu=on iommu=pt pm_async=off pcie_ports=compat"/' /etc/default/grub
   command -v update-grub >/dev/null && update-grub >/dev/null 2>&1 || true
 fi
 modprobe apple-bce || true

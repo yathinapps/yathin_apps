@@ -1,0 +1,3 @@
+# Yathin OS: the T2 chip's internal USB Ethernet link (used by macOS for Touch ID / BridgeOS) is not a
+# network the user can use. Name it t2_ncm so NetworkManager leaves it alone (t2linux wiki, Basic setup).
+SUBSYSTEM=="net", ACTION=="add", ATTR{address}=="ac:de:48:00:11:22", NAME="t2_ncm"

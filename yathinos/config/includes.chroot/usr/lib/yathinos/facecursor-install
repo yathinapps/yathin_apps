@@ -1,0 +1,29 @@
+#!/bin/sh
+# Yathin OS: Face Cursor's private Python (MediaPipe Face Mesh + OpenCV, about 310 MB), installed on the
+# first start (yathin-get facecursor -> cuestore-helper apt-install facecursor, as root). Was in the ISO
+# until 0.2.2. Needs the internet (PyPI).
+set -e
+[ $# -eq 0 ] || { echo "usage: facecursor-install (no arguments)"; exit 2; }
+V=/opt/yathinos/venv
+mkdir -p /opt/yathinos
+echo "STATUS Setting up Python for Face Cursor"
+[ -x "$V/bin/python3" ] || python3 -m venv --system-site-packages "$V"
+echo "PROGRESS 10"
+echo "STATUS Downloading MediaPipe (face tracking)"
+"$V/bin/pip" install --no-cache-dir --disable-pip-version-check -q --no-deps mediapipe==0.10.18
+echo "PROGRESS 55"
+echo "STATUS Downloading OpenCV"
+"$V/bin/pip" install --no-cache-dir --disable-pip-version-check -q \
+    absl-py attrs flatbuffers "numpy<2" "protobuf>=4.25.3,<5" "opencv-python-headless==4.10.0.84"
+echo "PROGRESS 90"
+"$V/bin/python3" - <<'PY'
+import sys, types
+m = types.ModuleType("matplotlib"); m.pyplot = types.ModuleType("matplotlib.pyplot")
+sys.modules["matplotlib"] = m; sys.modules["matplotlib.pyplot"] = m.pyplot
+import numpy as np, cv2
+from mediapipe.python.solutions import face_mesh
+face_mesh.FaceMesh(max_num_faces=1).process(np.zeros((240, 320, 3), np.uint8))
+print("STATUS Face Cursor is ready (OpenCV %s)" % cv2.__version__)
+PY
+touch "$V/.yathin-ready"
+echo "PROGRESS 100"

@@ -26,5 +26,16 @@ for p in $SLIM; do
   fi
 done
 apt-get clean
+# GNOME's stock wallpapers (gnome-shell depends on the package; Yathin OS has its own, ~31 MB) and other
+# docs: dpkg won't bring them back on updates
+mkdir -p /etc/dpkg/dpkg.cfg.d
+cat > /etc/dpkg/dpkg.cfg.d/yathin-slim <<'X'
+# Yathin OS: files not installed (keeps the system small)
+path-exclude=/usr/share/backgrounds/gnome/*
+path-exclude=/usr/share/gnome-background-properties/adwaita.xml
+path-exclude=/usr/share/gnome-background-properties/gnome-backgrounds.xml
+X
+rm -rf /usr/share/backgrounds/gnome /usr/share/gnome-background-properties/adwaita.xml \
+  /usr/share/gnome-background-properties/gnome-backgrounds.xml 2>/dev/null || true
 rm -rf /usr/share/doc/*/changelog* /usr/share/man/??_* /usr/share/man/??/ 2>/dev/null || true
 echo "slim: installed size now $(dpkg-query -W -f='${Installed-Size}\n' | awk '{s+=$1} END {printf "%d MB", s/1024}')"

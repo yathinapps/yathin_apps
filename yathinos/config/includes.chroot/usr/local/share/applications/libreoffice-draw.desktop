@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=LibreOffice Draw
+Exec=libreoffice --draw %U
+NoDisplay=true

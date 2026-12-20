@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=What to Wear
+Comment=Outfit ideas for today's weather
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/whattowear/
+Icon=yathin-app-whattowear
+Terminal=false
+Categories=Utility;X-Yathin-Apps;
+Keywords=Yathin;Looops;WhattoWear;

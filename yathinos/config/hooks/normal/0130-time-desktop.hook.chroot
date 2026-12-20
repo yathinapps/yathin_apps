@@ -1,0 +1,48 @@
+#!/bin/sh
+# Yathin OS 0.2.3: clock, time zone, swap and desktop icons
+#  - NTP on (systemd-timesyncd); the RTC stays in UTC (Debian's default; not changed for Macs either)
+#  - geoclue for GNOME's automatic time zone: Mozilla Location Service closed in 2024, so Wi-Fi location
+#    uses beaconDB (free, MLS-compatible); the NetworkManager dispatcher 90-yathin-timezone sets a first
+#    zone from the public IP while the zone is still UTC
+#  - zram swap (half of RAM, zstd) instead of no swap on the live USB / a swap file
+#  - Desktop Icons NG: Home, Trash and ~/Desktop on the desktop (dconf 00-yathinos), Add to desktop
+set -e
+systemctl enable systemd-timesyncd.service 2>/dev/null || true
+G=/etc/geoclue/geoclue.conf
+if [ -f "$G" ]; then
+  sed -i 's#^url=https://location.services.mozilla.com/v1/geolocate?key=.*#url=https://api.beacondb.net/v1/geolocate#' "$G"
+  grep -q 'beacondb' "$G" || sed -i '/^\[wifi\]/a url=https://api.beacondb.net/v1/geolocate' "$G"
+  sed -i '/^\[wifi\]/,/^\[/ s/^enable=false/enable=true/' "$G"
+  grep -q '^\[org.gnome.SettingsDaemon.Datetime\]' "$G" || printf '\n[org.gnome.SettingsDaemon.Datetime]\nallowed=true\nsystem=true\nusers=\n' >> "$G"
+  echo "geoclue: $(grep -A3 '^\[wifi\]' "$G" | tr '\n' ' ')"
+fi
+chmod 755 /etc/NetworkManager/dispatcher.d/90-yathin-timezone
+mkdir -p /etc/systemd
+cat > /etc/systemd/zram-generator.conf <<'Z'
+# Yathin OS: compressed swap in RAM (faster than disk swap, nothing written to the USB stick or SSD)
+[zram0]
+zram-size = min(ram / 2, 8192)
+compression-algorithm = zstd
+swap-priority = 100
+Z
+chmod 755 /etc/grub.d/09_yathin_mac_t2 2>/dev/null || true
+[ -d /usr/share/gnome-shell/extensions/ding@rastersoft.com ] && echo "Desktop Icons NG: installed" || echo "WARN: Desktop Icons NG missing"
+dconf update
+
+# ---- first boot stays responsive (0.2.2 hung on a T2 Mac): background jobs wait and run at idle priority ----
+for u in apt-daily apt-daily-upgrade man-db packagekit fwupd-refresh e2scrub_all plocate-updatedb; do
+  mkdir -p /etc/systemd/system/$u.service.d
+  printf '[Service]\n# Yathin OS: never compete with the desktop\nNice=19\nIOSchedulingClass=idle\nCPUSchedulingPolicy=idle\n' \
+    > /etc/systemd/system/$u.service.d/yathin-idle.conf
+done
+for t in apt-daily apt-daily-upgrade man-db fwupd-refresh; do
+  mkdir -p /etc/systemd/system/$t.timer.d
+  printf '[Timer]\n# Yathin OS: not in the first half hour after boot\nOnBootSec=30min\nRandomizedDelaySec=30min\n' \
+    > /etc/systemd/system/$t.timer.d/yathin-later.conf
+done
+# GNOME Software's background service refreshes AppStream/Flatpak metadata at login (heavy on first boot);
+# Cue Store is the store, so it doesn't autostart
+for f in /etc/xdg/autostart/org.gnome.Software.desktop /etc/xdg/autostart/gnome-software-service.desktop; do
+  [ -f "$f" ] && { grep -q '^Hidden=true' "$f" || sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nHidden=true/' "$f"; echo "autostart off: $f"; }
+done
+true

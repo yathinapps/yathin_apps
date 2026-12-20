@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Snap Kit
+Comment=8 free photo tools in one app
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/snapkit/
+Icon=yathin-app-snapkit
+Terminal=false
+Categories=Graphics;X-Yathin-Apps;
+Keywords=Yathin;Looops;SnapKit;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=QuizLooop
+Comment=Quizzes on any topic
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/quizlooop/
+Icon=yathin-app-quizlooop
+Terminal=false
+Categories=Education;Game;X-Yathin-Apps;
+Keywords=Yathin;Looops;QuizLooop;

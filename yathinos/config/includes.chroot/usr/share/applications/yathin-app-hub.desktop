@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Looops Hub
+Comment=All Yathin Looops apps in one place
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/
+Icon=yathin-os
+Terminal=false
+Categories=Network;WebBrowser;X-Yathin-Apps;
+Keywords=Yathin;Looops;YathinLooopsHub;

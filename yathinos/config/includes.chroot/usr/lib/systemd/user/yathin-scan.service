@@ -1,0 +1,9 @@
+[Unit]
+Description=Yathin Shield weekly quick virus scan (Downloads, Desktop, Documents)
+ConditionPathExists=/usr/bin/clamscan
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/bin/yathin-scan --timer

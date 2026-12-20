@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pet Translator
+Comment=Read dog and cat body language
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/pettranslator/
+Icon=yathin-app-pettranslator
+Terminal=false
+Categories=Education;X-Yathin-Apps;
+Keywords=Yathin;Looops;PetTranslator;

@@ -1,5 +1,8 @@
 #!/bin/sh
-# Face Cursor runs in the bundled venv (MediaPipe + OpenCV, installed at build time)
+# Face Cursor runs in its own venv (MediaPipe + OpenCV), installed on the first start (install on click)
 PY=/opt/yathinos/venv/bin/python3
-[ -x "$PY" ] || PY=/usr/bin/python3
+case "$1" in --stop|--status) exec /usr/bin/python3 /usr/lib/yathinos/face_cursor.py "$@" ;; esac
+if [ ! -e /opt/yathinos/venv/.yathin-ready ]; then
+  exec yathin-get facecursor -- "$@"
+fi
 exec "$PY" /usr/lib/yathinos/face_cursor.py "$@"

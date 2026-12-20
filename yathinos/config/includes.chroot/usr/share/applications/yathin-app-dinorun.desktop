@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dino Run
+Comment=Jump over the cactus
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/dinorun/
+Icon=yathin-app-dinorun
+Terminal=false
+Categories=Game;X-Yathin-Apps;
+Keywords=Yathin;Looops;DinoRun;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Trip Ready
+Comment=Free travel guide for any place
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/tripready/
+Icon=yathin-app-tripready
+Terminal=false
+Categories=Utility;X-Yathin-Apps;
+Keywords=Yathin;Looops;TripReady;

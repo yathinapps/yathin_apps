@@ -10,6 +10,7 @@ GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
 import json
 import os
 import platform
+import subprocess
 import sys
 import threading
 
@@ -21,6 +22,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
 
+import datetime_core  # noqa: E402
+import desktop_icons  # noqa: E402
 import scam_check  # noqa: E402
 import wallanim  # noqa: E402
 
@@ -333,7 +336,7 @@ class SettingsWindow(Adw.ApplicationWindow):
                           "and in Power Saver. Off shows the still picture",
                           self.s.get("live_enabled", True), self.on_live)
         og.add(r)
-        r, _ = switch_row("Pause on battery", "Saves power when the charger is unplugged",
+        r, _ = switch_row("Pause on low battery", "Pauses when the charger is unplugged and the battery is below 20%",
                           self.s.get("live_pause_battery", True), lambda v: self.set("live_pause_battery", v))
         og.add(r)
         og.add(combo_row("Animation speed", None, ["Normal", "Slow"], ["normal", "slow"],
@@ -390,11 +393,84 @@ class SettingsWindow(Adw.ApplicationWindow):
         tg.add(combo_row("Pointer style", "The mouse pointer for the whole system",
                          ["Adwaita", "DMZ White", "DMZ Black"], ["Adwaita", "DMZ-White", "DMZ-Black"],
                          self.s["pointer_theme"], self.on_pointer))
-        tg.add(combo_row("Clock", None, ["24-hour", "12-hour (AM/PM)"], ["24h", "12h"],
-                         yc.gs_get(yc.IFACE, "clock-format", "24h") or "24h",
-                         lambda v: yc.gs_set(yc.IFACE, "clock-format", v)))
         page.add(tg)
+
+        # ---- Date & time: 12/24-hour, automatic time zone, time zone picker ----
+        dtg = Adw.PreferencesGroup(title="Date & time",
+                                   description="The time itself comes from the internet (NTP)")
+        dtg.add(combo_row("Time format", None, [l for _v, l in datetime_core.FORMATS],
+                          [v for v, _l in datetime_core.FORMATS],
+                          datetime_core.normalize_format(yc.gs_get(yc.IFACE, "clock-format", "12h")),
+                          lambda v: yc.gs_set(yc.IFACE, "clock-format", v)))
+        r, _ = switch_row("Set time zone automatically", "Uses your location or internet connection",
+                          bool(yc.gs_get("org.gnome.desktop.datetime", "automatic-timezone", True)),
+                          self.on_auto_tz)
+        dtg.add(r)
+        tz = datetime_core.current_timezone()
+        self.tz_row, _b = button_row("Time zone", datetime_core.label(tz), "Change", self.pick_timezone)
+        dtg.add(self.tz_row)
+        page.add(dtg)
+
+        # ---- Desktop icons (Desktop Icons NG): Home, Trash and the files in ~/Desktop ----
+        dig = Adw.PreferencesGroup(title="Desktop icons",
+                                   description="Home, Trash and your Desktop folder. Right-click an app in the "
+                                               "app grid → Add to desktop")
+        r, _ = switch_row("Show desktop icons", None, desktop_icons.enabled(), self.on_desktop_icons)
+        dig.add(r)
+        dig.add(combo_row("Icon size", None, [l for _v, l in desktop_icons.SIZES], [v for v, _l in desktop_icons.SIZES],
+                          desktop_icons.size(), desktop_icons.set_size))
+        page.add(dig)
         return page
+
+    def on_auto_tz(self, on):
+        yc.gs_set("org.gnome.desktop.datetime", "automatic-timezone", bool(on))
+        yc.gs_set("org.gnome.system.location", "enabled", True) if on else None
+
+    def on_desktop_icons(self, on):
+        desktop_icons.set_enabled(on)
+        self.toast("Desktop icons on" if on else "Desktop icons off")
+
+    def pick_timezone(self):
+        zones = datetime_core.timezones()
+        win = Adw.Window(transient_for=self, modal=True, title="Time zone", default_width=420, default_height=560)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(Adw.HeaderBar())
+        se = Gtk.SearchEntry(placeholder_text="Search a city, e.g. Chicago", margin_start=12, margin_end=12,
+                             margin_top=6, margin_bottom=6)
+        box.append(se)
+        lb = Gtk.ListBox(css_classes=["boxed-list"], margin_start=12, margin_end=12, margin_bottom=12)
+        box.append(Gtk.ScrolledWindow(child=lb, vexpand=True))
+        win.set_content(box)
+
+        def fill(*_):
+            while True:
+                c = lb.get_first_child()
+                if c is None:
+                    break
+                lb.remove(c)
+            for z in datetime_core.search(zones, se.get_text())[:200]:
+                row = Adw.ActionRow(title=esc(datetime_core.label(z)), subtitle=esc(z), activatable=True)
+                row.tz = z
+                lb.append(row)
+
+        def chosen(_lb, row):
+            tz = row.tz
+            win.close()
+
+            def work():
+                ok, msg = datetime_core.set_timezone(tz)
+                GLib.idle_add(lambda: (self._tz_done(ok, msg, tz), False)[1])
+            threading.Thread(target=work, daemon=True).start()
+        se.connect("search-changed", fill)
+        lb.connect("row-activated", chosen)
+        fill()
+        win.present()
+
+    def _tz_done(self, ok, msg, tz):
+        if ok:
+            self.tz_row.set_subtitle(esc(datetime_core.label(tz)))
+            yc.gs_set("org.gnome.desktop.datetime", "automatic-timezone", False)
+        self.toast(msg)
 
     def wall_tile(self, did, name, dark):
         """A wallpaper thumbnail drawn by the same renderer as the live wallpaper; plays on hover."""
@@ -535,6 +611,25 @@ class SettingsWindow(Adw.ApplicationWindow):
             self.shield_sw[key] = sw
         page.add(g)
 
+        # ---- virus scan (ClamAV, on demand; installed on the first scan) ----
+        import shield_scan
+        vg = Adw.PreferencesGroup(title="Virus scan",
+                                  description="ClamAV, free. Scans only when you ask, plus a quick scan once a week. "
+                                              "Threats go to quarantine")
+        self.scan_row, self.scan_btn = button_row(
+            "Scan now", "Quick: Downloads, Desktop and Documents" if shield_scan.available() else
+            "The virus scanner installs the first time (about 250 MB, needs the internet)", "Scan now",
+            lambda: self.on_scan("quick"), suggested=True)
+        vg.add(self.scan_row)
+        self.full_row, self.full_btn = button_row("Full scan", "Your whole home folder (takes longer)", "Full scan",
+                                                  lambda: self.on_scan("full"))
+        vg.add(self.full_row)
+        nq = len(shield_scan._load_index())
+        self.q_row = arow("Quarantine", "%d item(s). They can't run. Restore or delete them with yathin-scan" % nq
+                          if nq else "Empty")
+        vg.add(self.q_row)
+        page.add(vg)
+
         sg = Adw.PreferencesGroup(title="Scam Guard",
                                   description="Runs quietly in the background and works offline")
         r, _ = switch_row("Check what I copy", "Links, phone numbers, crypto wallets and pushy messages",
@@ -566,6 +661,50 @@ class SettingsWindow(Adw.ApplicationWindow):
         cg.add(self.scam_result)
         page.add(cg)
         return page
+
+    def on_scan(self, kind):
+        import shield_scan
+        if not shield_scan.available():
+            # install on click: yathin-get shows "Installing Yathin Shield virus scan…" (or the offline message)
+            self.scan_row.set_subtitle(esc("Installing the virus scanner…"))
+
+            def inst():
+                subprocess.run(["yathin-get", "clamav"])
+                GLib.idle_add(lambda: (self._scan_after_install(kind), False)[1])
+            threading.Thread(target=inst, daemon=True).start()
+            return
+        row = self.scan_row if kind == "quick" else self.full_row
+        self.scan_btn.set_sensitive(False)
+        self.full_btn.set_sensitive(False)
+        row.set_subtitle(esc("Scanning… you can keep working"))
+
+        def work():
+            return shield_scan.scan(shield_scan.quick_paths() if kind == "quick" else [os.path.expanduser("~")],
+                                    full=kind == "full")
+
+        def done(res):
+            self.scan_btn.set_sensitive(True)
+            self.full_btn.set_sensitive(True)
+            if not res["ok"]:
+                row.set_subtitle(esc("The scan didn't finish: %s" % res["error"]))
+            elif res["found"]:
+                row.set_subtitle(esc("%d threat(s) moved to quarantine: %s" % (
+                    len(res["found"]), ", ".join(os.path.basename(p) for p, _t in res["found"])[:160])))
+                self.q_row.set_subtitle(esc("%d item(s)" % len(shield_scan._load_index())))
+            else:
+                row.set_subtitle(esc("No threats found"))
+            self.toast("Scan finished: " + ("%d threat(s) quarantined" % len(res["found"]) if res["found"]
+                                            else "no threats"))
+        threading.Thread(target=lambda: (lambda r: GLib.idle_add(lambda: (done(r), False)[1]))(work()),
+                         daemon=True).start()
+
+    def _scan_after_install(self, kind):
+        import shield_scan
+        if shield_scan.available():
+            self.on_scan(kind)
+        else:
+            self.scan_row.set_subtitle(esc("The virus scanner isn't installed yet. Connect to the internet and "
+                                           "press Scan now again"))
 
     def refresh_shield(self):
         if not hasattr(self, "shield_hero"):

@@ -24,6 +24,29 @@ import yathinos_common as yc  # noqa: E402
 PIDFILE = os.path.join(yc.RUNTIME_DIR, "yathin-live-wallpaper.pid")
 FPS = 20
 IDLE_PAUSE_MS = 3 * 60 * 1000
+LOW_BATTERY = 20          # percent: below this, on battery, the animation pauses (0.2.2 paused on any battery)
+
+
+SHELL_SLOW_S = 2.0        # gnome-shell watchdog: a D-Bus ping slower than this counts as a stall
+SHELL_STRIKES = 3         # stalls in a row before the animation turns itself off for this session
+OFF_MARK = "yathin-live-wallpaper.off"
+
+
+def watchdog_step(strikes, ping_seconds):
+    """Next strike count after one ping (None = no answer). Returns (strikes, turn_off)."""
+    stalled = ping_seconds is None or ping_seconds > SHELL_SLOW_S
+    strikes = strikes + 1 if stalled else 0
+    return strikes, strikes >= SHELL_STRIKES
+
+
+def battery_pause(on_battery, percent, setting=True):
+    """Pause only on battery AND below LOW_BATTERY % (pure, unit-tested). Unknown percent: keep animating."""
+    if not setting or not on_battery:
+        return False
+    try:
+        return float(percent) < LOW_BATTERY
+    except (TypeError, ValueError):
+        return False
 
 
 def running_pid():
@@ -69,6 +92,7 @@ class Live:
         self.frames = 0
         self.pause = {}           # reason -> bool
         self.failed = False
+        self.strikes = 0
         self.iface = yc.gs(yc.IFACE)
         if self.iface is not None:
             self.iface.connect("changed::color-scheme", lambda *_: self.refresh_scene())
@@ -79,6 +103,13 @@ class Live:
                                                  "/org/freedesktop/UPower", "org.freedesktop.UPower", None)
         except Exception:
             self.upower = None
+        self.battery = None       # UPower's combined battery (Percentage)
+        try:
+            self.battery = Gio.DBusProxy.new_sync(sysbus, Gio.DBusProxyFlags.NONE, None, "org.freedesktop.UPower",
+                                                  "/org/freedesktop/UPower/devices/DisplayDevice",
+                                                  "org.freedesktop.UPower.Device", None)
+        except Exception:
+            self.battery = None
         self.ppd = None           # power-profiles-daemon: pause in Power Saver mode
         try:
             self.ppd = Gio.DBusProxy.new_sync(sysbus, Gio.DBusProxyFlags.NONE, None, "net.hadess.PowerProfiles",
@@ -283,21 +314,61 @@ class Live:
                               "org.gnome.Mutter.IdleMonitor", "GetIdletime", "(t)")
             self.pause["idle"] = bool(idle and idle > IDLE_PAUSE_MS)
             self.pause["covered"] = self.covered()
-            on_batt = False
-            if self.upower is not None and self.s.get("live_pause_battery", True):
+            on_batt, pct = False, None
+            if self.upower is not None:
                 v = self.upower.get_cached_property("OnBattery")
                 on_batt = bool(v.unpack()) if v is not None else False
-            self.pause["battery"] = on_batt
+            if on_batt and self.battery is not None:
+                v = self.battery.get_cached_property("Percentage")
+                pct = v.unpack() if v is not None else None
+            self.pause["battery"] = battery_pause(on_batt, pct, self.s.get("live_pause_battery", True))
             saver = False
             if self.ppd is not None:
                 v = self.ppd.get_cached_property("ActiveProfile")
                 saver = v is not None and v.unpack() == "power-saver"
             self.pause["power_saver"] = saver
+        if not self.force and self.fast is not None and self.shell_watchdog():
+            return True
+        self.keep_lowest()
         if any(self.pause.values()):
             self.stop_fast()
         else:
             self.start_fast()
         return True
+
+    def shell_watchdog(self):
+        """If gnome-shell stops answering while we animate, turn the animation off for this session
+        (a T2 Mac hung on 0.2.2; never add load to a struggling desktop). True when it turned off."""
+        if self.bus is None:
+            return False
+        t0 = time.monotonic()
+        try:
+            self.bus.call_sync("org.gnome.Shell", "/org/gnome/Shell", "org.freedesktop.DBus.Peer", "Ping", None,
+                               None, self.Gio.DBusCallFlags.NONE, 4000, None)
+            dt = time.monotonic() - t0
+        except Exception:
+            dt = None
+        self.strikes, off = watchdog_step(self.strikes, dt)
+        if off:
+            try:
+                open(os.path.join(yc.RUNTIME_DIR, OFF_MARK), "w").write("gnome-shell stalled\n")
+            except OSError:
+                pass
+            yc.notify("Animated background paused", "The desktop was slow to respond, so the background "
+                      "stays still until you restart. Turn it back on in Settings → Personalize.", "yathin-os")
+            self.fail(RuntimeError("gnome-shell not responding"))
+            return True
+        return False
+
+    def keep_lowest(self):
+        """Desktop Icons NG also draws in desktop-type windows: keep the wallpaper under them."""
+        for w in self.windows:
+            gw = w.get_window()
+            if gw is not None:
+                try:
+                    gw.lower()
+                except Exception:
+                    pass
 
     def quit(self):
         self.stop_fast()
@@ -345,6 +416,8 @@ def main(argv):
             return 0
         if running_pid():
             return 0
+        if os.path.exists(os.path.join(yc.RUNTIME_DIR, OFF_MARK)):
+            return 0      # the watchdog turned it off for this session
     yc.setup_app("yathin-live-wallpaper")
     try:
         os.nice(5)

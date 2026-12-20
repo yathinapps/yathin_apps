@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Read
+Comment=Grab text from any screenshot
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/screenread/
+Icon=yathin-app-screenread
+Terminal=false
+Categories=Utility;X-Yathin-Apps;
+Keywords=Yathin;Looops;ScreenRead;

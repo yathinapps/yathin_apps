@@ -1,0 +1,11 @@
+[Unit]
+Description=Yathin Shield weekly quick virus scan
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=6h
+Persistent=true
+OnBootSec=2h
+
+[Install]
+WantedBy=timers.target

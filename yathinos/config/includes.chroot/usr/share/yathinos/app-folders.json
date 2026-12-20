@@ -1,0 +1,30 @@
+{
+ "apps": [
+  "yathin-app-hub.desktop",
+  "yathin-app-fridgechef.desktop",
+  "yathin-app-plantdoc.desktop",
+  "yathin-app-studybuddy.desktop",
+  "yathin-app-textlift.desktop",
+  "yathin-app-screenread.desktop",
+  "yathin-app-snapkit.desktop",
+  "yathin-app-tripready.desktop",
+  "yathin-app-whattowear.desktop",
+  "yathin-app-pettranslator.desktop",
+  "yathin-app-quizlooop.desktop",
+  "yathin-app-shopncode.desktop",
+  "yathin-app-brickbuilder.desktop",
+  "yathin-app-finko.desktop",
+  "yathin-app-dinorun.desktop",
+  "yathin-app-classview.desktop",
+  "yathin-app-yathinai.desktop",
+  "yathin-app-yathinai-next.desktop",
+  "yathin-destin.desktop",
+  "yathin-game-center.desktop"
+ ],
+ "office": [
+  "yathin-write.desktop",
+  "yathin-sheets.desktop",
+  "yathin-slides.desktop",
+  "yathin-design.desktop"
+ ]
+}

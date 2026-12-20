@@ -1,0 +1,24 @@
+#!/bin/sh
+# Yathin OS: first time zone from the internet connection. Until a zone is set, Debian's default is UTC,
+# which put the clock 6 hours off in Texas. When a network comes up and the system zone is still UTC,
+# this looks up the zone of the public IP (free, no key: ipapi.co, then ip-api.com) and sets it.
+# It never changes a zone that isn't UTC: after that GNOME's automatic time zone (geoclue) and the
+# Date & time picker in Yathin Settings are in charge. Opt out: touch /etc/yathinos/no-ip-timezone
+# NTP (systemd-timesyncd) sets the time itself; the hardware clock setting (RTC in UTC) is not touched.
+[ "$2" = "up" ] || [ "$2" = "connectivity-change" ] || exit 0
+[ -e /etc/yathinos/no-ip-timezone ] && exit 0
+cur=$(timedatectl show -p Timezone --value 2>/dev/null)
+case "$cur" in ""|UTC|Etc/UTC|Etc/Universal|Universal|Zulu|Etc/Zulu) ;; *) exit 0 ;; esac
+(
+  sleep 3
+  tz=""
+  for url in "https://ipapi.co/timezone" "http://ip-api.com/line/?fields=timezone"; do
+    tz=$(curl -fsS --max-time 8 -A "YathinOS-timezone/1.0" "$url" 2>/dev/null | head -1 | tr -d '\r ')
+    case "$tz" in */*) [ -f "/usr/share/zoneinfo/$tz" ] && break ;; esac
+    tz=""
+  done
+  if [ -n "$tz" ]; then
+    timedatectl set-timezone "$tz" && logger -t yathin-timezone "time zone set to $tz from the network"
+  fi
+) >/dev/null 2>&1 &
+exit 0

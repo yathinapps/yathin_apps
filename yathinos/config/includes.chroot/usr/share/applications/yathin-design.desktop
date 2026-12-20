@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Design
+GenericName=Design
+Comment=Posts, posters, thumbnails and cards (Maker 2.0)
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/maker/
+Icon=yathin-design
+Terminal=false
+Categories=Graphics;Office;X-Yathin-Office;
+Keywords=Design;Poster;Maker;

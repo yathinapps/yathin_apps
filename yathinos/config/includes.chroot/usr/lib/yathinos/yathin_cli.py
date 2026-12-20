@@ -28,7 +28,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dev_langs as dl  # noqa: E402
 
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 WORKER_URL = os.environ.get("YATHIN_AI_URL", "https://yathin-ai.yathinlooops.workers.dev")
 DEFAULT_LANG = "python"
 TIP = "Type 'yathin lang' to switch coding language, 'yathin ai' for help"

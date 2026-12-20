@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Fridge Chef
+Comment=Recipes from what's in your fridge
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/fridgechef/
+Icon=yathin-app-fridgechef
+Terminal=false
+Categories=Education;Utility;X-Yathin-Apps;
+Keywords=Yathin;Looops;FridgeChef;

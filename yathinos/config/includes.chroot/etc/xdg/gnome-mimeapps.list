@@ -1,4 +1,15 @@
 [Default Applications]
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=yathin-write.desktop
+application/msword=yathin-write.desktop
+application/vnd.oasis.opendocument.text=yathin-write.desktop
+application/rtf=yathin-write.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=yathin-sheets.desktop
+application/vnd.ms-excel=yathin-sheets.desktop
+application/vnd.oasis.opendocument.spreadsheet=yathin-sheets.desktop
+text/csv=yathin-sheets.desktop
+application/vnd.openxmlformats-officedocument.presentationml.presentation=yathin-slides.desktop
+application/vnd.ms-powerpoint=yathin-slides.desktop
+application/vnd.oasis.opendocument.presentation=yathin-slides.desktop
 x-scheme-handler/http=chromium.desktop
 x-scheme-handler/https=chromium.desktop
 text/html=chromium.desktop

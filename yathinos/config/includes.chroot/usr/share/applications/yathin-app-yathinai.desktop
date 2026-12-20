@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin AI Studio
+Comment=Voice and robot studio with Yathin AI
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/yathinai/
+Icon=yathin-app-yathinai
+Terminal=false
+Categories=Utility;X-Yathin-Apps;
+Keywords=Yathin;Looops;YathinAIStudio;

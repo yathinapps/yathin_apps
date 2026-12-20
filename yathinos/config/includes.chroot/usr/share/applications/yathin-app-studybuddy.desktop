@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Study Buddy
+Comment=Learn anything, or hear a story
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/studybuddy/
+Icon=yathin-app-studybuddy
+Terminal=false
+Categories=Education;X-Yathin-Apps;
+Keywords=Yathin;Looops;StudyBuddy;

@@ -6,7 +6,7 @@ set -euo pipefail
 SRC="$(cd "${1:-$(dirname "$0")}" && pwd)"
 WORK="${2:-/work}"
 OUT="${3:-$WORK/out}"
-VERSION=0.2.2
+VERSION=0.2.3
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -q
@@ -136,4 +136,7 @@ grep -h "^Cue Prism" "$OUT/build.log" >> "$OUT/prism.txt" 2>/dev/null || true
 mv "$ISO" "$OUT/yathinos-${VERSION}-amd64.iso"
 cd "$OUT" && sha256sum "yathinos-${VERSION}-amd64.iso" > "yathinos-${VERSION}-amd64.iso.sha256"
 du -h "$OUT/yathinos-${VERSION}-amd64.iso"
+# size report: what is on the ISO next to the squashfs, and the kernels inside it
+{ echo "== /live"; ls -la "$WORK/lb/binary/live/"; echo "== kernels in the image"; ls "$WORK/lb/chroot/lib/modules";
+  du -sh "$WORK/lb/chroot/lib/modules/"* "$WORK/lb/chroot/usr/lib/firmware" 2>/dev/null; } | tee "$OUT/size.txt"
 du -sh "$WORK/lb/chroot/opt/yathinos" 2>/dev/null || true

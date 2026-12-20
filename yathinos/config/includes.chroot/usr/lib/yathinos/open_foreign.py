@@ -260,6 +260,10 @@ def main(argv):
         from urllib.parse import unquote, urlparse
         path = unquote(urlparse(path).path)
     kind = kind_of(path)
+    if not dry and kind in ("apk", "aab", "mac"):       # .exe/.msi are scanned by yathin-wine
+        import shield_scan
+        if not shield_scan.precheck(path):
+            return 1
     has_bottles = bottles_installed() if kind == "windows" and not dry else os.environ.get("YATHINOS_FAKE_BOTTLES") == "1"
     if kind == "windows" and not has_bottles and not dry:
         run_wine(path)            # no choice to make: straight to Wine, as before

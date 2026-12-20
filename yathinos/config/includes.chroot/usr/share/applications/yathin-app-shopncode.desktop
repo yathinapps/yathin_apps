@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Shop N' Code
+Comment=Build a website with AI
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/shopncode/
+Icon=yathin-app-shopncode
+Terminal=false
+Categories=Development;X-Yathin-Apps;
+Keywords=Yathin;Looops;ShopN'Code;

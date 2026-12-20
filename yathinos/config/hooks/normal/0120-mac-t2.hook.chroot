@@ -1,0 +1,53 @@
+#!/bin/sh
+# Yathin OS 0.2.3: Intel Macs with the Apple T2 chip (2018-2020). Ships the t2linux kernel next to the
+# default one; the boot menu picks it on Apple hardware (GRUB smbios check, see bootloaders/grub-pc/config.cfg
+# and /etc/grub.d/09_yathin_mac_t2 on installed systems). With it: keyboard, trackpad, Touch Bar, audio
+# (speakers + mic), FaceTime HD camera (UVC over the T2), fan/SMC, and Wi-Fi once Apple's firmware is copied
+# from macOS (Settings > Hardware > Get Mac Wi-Fi firmware; Apple's firmware is never in the ISO).
+# Packages: AdityaGarg8's T2 apt repo for Debian 12 (https://github.com/AdityaGarg8/t2-ubuntu-repo):
+#   linux-image-<newest 6.18 LTS>-t2-bookworm  T2 kernel (t2bce_*, hid-appletb-*, appletbdrm, apfs, brcmfmac patches)
+#   apple-t2-audio-config                       ALSA/PipeWire profiles for the T2 audio device
+#   tiny-dfr-adv                                Touch Bar function row (only starts when a Touch Bar exists)
+#   apple-firmware-script                       get-apple-firmware (renames macOS's Wi-Fi/Bluetooth firmware)
+# Runs after 0100/0110 so their "newest kernel" steps work on the Debian kernel. The T2 apt sources are
+# removed again afterwards (non-Mac installs don't get a third-party repo).
+set -e
+export DEBIAN_FRONTEND=noninteractive
+KEYASC=/usr/share/yathinos/keys/t2-ubuntu-repo.asc
+KEY=/usr/share/keyrings/yathin-t2-ubuntu-repo.gpg
+gpg --dearmor < "$KEYASC" > "$KEY"
+L=/etc/apt/sources.list.d/yathin-build-t2.list
+cat > "$L" <<EOF
+deb [signed-by=$KEY] https://adityagarg8.github.io/t2-ubuntu-repo ./
+deb [signed-by=$KEY] https://github.com/AdityaGarg8/t2-ubuntu-repo/releases/download/bookworm ./
+EOF
+apt-get update -q
+
+# newest 6.18 LTS T2 image (not xanmod: x86-64-v3 builds don't run on every T2 Mac CPU)
+T2PKG=$(apt-cache pkgnames linux-image- | grep -E '^linux-image-6\.18\.[0-9]+-[0-9]+-t2-bookworm$' | sort -V | tail -1)
+[ -n "$T2PKG" ] || { echo "ERROR: no linux-image-6.18.*-t2-bookworm in the T2 repo"; exit 1; }
+T2VER=${T2PKG#linux-image-}
+echo "T2: kernel $T2VER"
+
+# T2 modules early (keyboard at a LUKS prompt and in the initramfs shell); unknown names are skipped
+# by initramfs-tools for the Debian kernel
+for m in t2bce_dma t2bce_core t2bce_vhci; do
+  grep -qx "$m" /etc/initramfs-tools/modules 2>/dev/null || echo "$m" >> /etc/initramfs-tools/modules
+done
+apt-get install -y -q --no-install-recommends "$T2PKG" apple-t2-audio-config tiny-dfr-adv apple-firmware-script
+[ -f "/boot/vmlinuz-$T2VER" ] || { echo "ERROR: T2 kernel image missing"; exit 1; }
+for m in t2bce_core t2bce_vhci t2bce_audio hid_appletb_kbd hid_appletb_bl appletbdrm apfs brcmfmac uvcvideo; do
+  modinfo -k "$T2VER" "$m" >/dev/null 2>&1 && echo "T2: module $m OK" || { echo "ERROR: T2 module $m missing"; exit 1; }
+done
+# the out-of-tree apple-bce/apple-touchbar from 0100 are for the Debian kernel only: no conflict, they live in
+# that kernel's /lib/modules. tiny-dfr starts only when a Touch Bar shows up (udev SYSTEMD_WANTS).
+systemctl disable tiny-dfr.service >/dev/null 2>&1 || true
+# record which kernel is the Mac one (boot menu hook, grub.d script and CI read it)
+mkdir -p /etc/yathinos
+echo "$T2VER" > /etc/yathinos/t2-kernel
+update-initramfs -c -k "$T2VER" 2>/dev/null || update-initramfs -u -k "$T2VER"
+ls -la "/boot/initrd.img-$T2VER"
+
+rm -f "$L"
+apt-get update -q >/dev/null 2>&1 || true
+echo "T2: installed $T2PKG, apple-t2-audio-config $(dpkg-query -W -f='${Version}' apple-t2-audio-config), tiny-dfr-adv $(dpkg-query -W -f='${Version}' tiny-dfr-adv)"

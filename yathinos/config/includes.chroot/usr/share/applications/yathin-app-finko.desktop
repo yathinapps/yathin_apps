@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Finko
+Comment=Your virtual robot pet
+Exec=/usr/bin/yathin-webapp https://yathinlooops.pages.dev/finko/
+Icon=yathin-app-finko
+Terminal=false
+Categories=Game;X-Yathin-Apps;
+Keywords=Yathin;Looops;Finko;

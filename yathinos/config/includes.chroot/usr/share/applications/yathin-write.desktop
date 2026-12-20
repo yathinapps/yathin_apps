@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin Write
+GenericName=Documents
+Comment=Write documents, letters and reports (installed the first time you open it)
+Exec=/usr/bin/yathin-get yathin-write -- %U
+Icon=yathin-write
+Terminal=false
+StartupNotify=true
+StartupWMClass=libreoffice-writer
+Categories=Office;X-Yathin-Office;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;application/rtf;text/rtf;

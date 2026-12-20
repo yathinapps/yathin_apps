@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Yathin OS accounts helper, run as root through pkexec (polkit action org.yathinos.accounts.manage).
+
+Allowlist (anything else is refused):
+  accounts-helper autologin on|off          automatic login for the calling user (PKEXEC_UID)
+  accounts-helper adduser USERNAME TYPE     TYPE = standard | admin | kids
+                                            stdin: line 1 full name, line 2 password
+"""
+import grp
+import os
+import pwd
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import accountslib as al  # noqa: E402
+
+DAEMON_CONF = os.environ.get("YATHIN_GDM_CONF", "/etc/gdm3/daemon.conf")
+KIDS_LIST = "/var/lib/yathinos/kids-users"
+
+
+def die(msg, code=2):
+    sys.stderr.write(msg + "\n")
+    sys.exit(code)
+
+
+def live():
+    try:
+        return os.path.isdir("/run/live/medium") or "boot=live" in open("/proc/cmdline").read()
+    except OSError:
+        return False
+
+
+def caller():
+    uid = os.environ.get("PKEXEC_UID")
+    if not uid or not uid.isdigit():
+        die("run me with pkexec")
+    pw = pwd.getpwuid(int(uid))
+    if pw.pw_uid < 1000:
+        die("not for system users")
+    return pw
+
+
+def cmd_autologin(state):
+    if state not in ("on", "off"):
+        die("autologin on|off")
+    me = caller()
+    try:
+        text = open(DAEMON_CONF).read()
+    except OSError:
+        text = "[daemon]\n"
+    new = al.set_autologin(text, me.pw_name if state == "on" else None)
+    tmp = DAEMON_CONF + ".yathin-new"
+    with open(tmp, "w") as f:
+        f.write(new)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, DAEMON_CONF)
+    print("autologin %s for %s" % (state, me.pw_name))
+
+
+def cmd_adduser(name, kind):
+    caller()
+    if not al.valid_username(name):
+        die("That username can't be used. Use lowercase letters and numbers, starting with a letter.", 4)
+    if kind not in al.TYPES:
+        die("type must be standard, admin or kids")
+    try:
+        pwd.getpwnam(name)
+        die("Someone already uses the username %s" % name, 5)
+    except KeyError:
+        pass
+    data = sys.stdin.read().split("\n")
+    full = (data[0] if data else "").strip()
+    password = data[1] if len(data) > 1 else ""
+    if not al.valid_full_name(full):
+        die("Type the person's name (no : or , characters)", 4)
+    bad = al.password_problem(password)
+    if bad:
+        die(bad, 4)
+    subprocess.run(["adduser", "--quiet", "--disabled-password", "--gecos", full, name], check=True,
+                   stdin=subprocess.DEVNULL)
+    subprocess.run(["chpasswd"], input="%s:%s\n" % (name, password), text=True, check=True)
+    if kind == "admin":
+        for g in ("sudo", "lpadmin"):
+            try:
+                grp.getgrnam(g)
+                subprocess.run(["usermod", "-aG", g, name], check=True)
+            except KeyError:
+                pass
+    if kind == "kids":
+        pw = pwd.getpwnam(name)
+        d = os.path.join(pw.pw_dir, ".config", "yathinos")
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "kids-first-login"), "w").close()
+        for root, dirs, files in os.walk(os.path.join(pw.pw_dir, ".config")):
+            for p in [root] + [os.path.join(root, x) for x in dirs + files]:
+                os.chown(p, pw.pw_uid, pw.pw_gid)
+        os.makedirs(os.path.dirname(KIDS_LIST), exist_ok=True)
+        with open(KIDS_LIST, "a") as f:
+            f.write(name + "\n")
+    print("added %s (%s)" % (name, kind))
+
+
+def main(argv):
+    if live():
+        die("You're trying Yathin OS from USB. Install it to manage accounts.", 3)
+    if len(argv) == 3 and argv[1] == "autologin":
+        return cmd_autologin(argv[2])
+    if len(argv) == 4 and argv[1] == "adduser":
+        return cmd_adduser(argv[2], argv[3])
+    die(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

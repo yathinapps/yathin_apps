@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kids Mode (first login)
+Comment=Turns Kids Mode on the first time a Kids account logs in
+Exec=/usr/lib/yathinos/login/kids-first-login
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Phase=Application

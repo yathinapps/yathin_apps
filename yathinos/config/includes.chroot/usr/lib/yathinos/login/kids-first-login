@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""At the first login of a Kids account (made in Settings > Accounts), turn Kids Mode on once."""
+import os
+import sys
+
+MARK = os.path.expanduser("~/.config/yathinos/kids-first-login")
+if not os.path.exists(MARK):
+    sys.exit(0)
+sys.path.insert(0, "/usr/lib/yathinos")
+try:
+    import kids_mode
+    kids_mode.set_mode(True)
+finally:
+    try:
+        os.remove(MARK)
+    except OSError:
+        pass

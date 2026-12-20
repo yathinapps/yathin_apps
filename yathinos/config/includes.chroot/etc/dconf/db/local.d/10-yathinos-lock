@@ -1,0 +1,18 @@
+# Yathin OS lock screen: lock on suspend and lid close, after 10 minutes idle, and on Super+L.
+[org/gnome/desktop/screensaver]
+lock-enabled=true
+lock-delay=uint32 0
+idle-activation-enabled=true
+
+[org/gnome/desktop/session]
+idle-delay=uint32 600
+
+[org/gnome/desktop/lockdown]
+disable-lock-screen=false
+
+[org/gnome/settings-daemon/plugins/power]
+lid-close-ac-action='suspend'
+lid-close-battery-action='suspend'
+
+[org/gnome/settings-daemon/plugins/media-keys]
+screensaver=['<Super>l']

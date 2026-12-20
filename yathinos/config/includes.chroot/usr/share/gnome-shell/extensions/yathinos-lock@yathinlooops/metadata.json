@@ -1,0 +1,9 @@
+{
+  "uuid": "yathinos-lock@yathinlooops",
+  "name": "Yathin OS Lock Screen",
+  "description": "Gives the lock screen the same Yathin OS look as the sign-in screen: the navy ribbon background and the logo. Part of Yathin Looops.",
+  "shell-version": ["43", "44"],
+  "session-modes": ["user", "unlock-dialog"],
+  "url": "https://yathinlooops.pages.dev/",
+  "version": 1
+}

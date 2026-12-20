@@ -1,0 +1,32 @@
+#!/bin/sh
+# Yathin OS sign-in: branded GDM login screen, lock screen, the boot-time sign-in policy and the
+# Settings > Accounts helpers. The installed system always asks for a password; the live USB
+# keeps auto-login (live-config) and locks on suspend (Enter unlocks, the live user has no password).
+set -e
+
+chmod 755 /usr/lib/yathinos/login/login-policy /usr/lib/yathinos/login/patch-gdm-theme \
+          /usr/lib/yathinos/login/accounts-helper /usr/lib/yathinos/login/passwd-helper \
+          /usr/lib/yathinos/login/kids-first-login
+chmod 644 /usr/lib/yathinos/login/accountslib.py /usr/share/polkit-1/actions/org.yathinos.accounts.policy
+
+# boot-time policy (runs before GDM)
+mkdir -p /etc/systemd/system/graphical.target.wants
+ln -sf /etc/systemd/system/yathin-login-policy.service /etc/systemd/system/graphical.target.wants/
+
+# GDM: never auto-login in the image itself (live-config enables it at live boot only)
+if [ -f /etc/gdm3/daemon.conf ]; then
+  sed -i -e 's/^[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable = false/' \
+         -e 's/^[[:space:]]*AutomaticLogin[[:space:]]*=.*/# AutomaticLogin =/' /etc/gdm3/daemon.conf
+fi
+
+# GDM greeter settings: /usr/share/gdm/dconf/95-yathinos-login sorts after Debian's 90-debian-settings
+# (gdm.service re-runs generate-config at every start too)
+[ -x /usr/share/gdm/generate-config ] && /usr/share/gdm/generate-config || echo "WARN: gdm generate-config failed"
+
+# GDM greeter background (GNOME Shell theme resource)
+/usr/lib/yathinos/login/patch-gdm-theme || echo "WARN: login screen keeps the stock background"
+
+# lock screen dconf + extension
+chmod -R a+rX /usr/share/gnome-shell/extensions/yathinos-lock@yathinlooops /usr/share/yathinos/login
+dconf update || true
+echo "login: sign-in screen, lock screen and accounts helpers installed"

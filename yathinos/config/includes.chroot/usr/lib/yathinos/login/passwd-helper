@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Yathin OS: change your own password, run as root through pkexec.
+
+polkit action org.yathinos.accounts.password asks for the CURRENT password of the person running it
+(auth_self), so this only ever changes the password of PKEXEC_UID. stdin: the new password.
+usage: passwd-helper set
+"""
+import os
+import pwd
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import accountslib as al  # noqa: E402
+
+
+def main(argv):
+    if argv[1:] != ["set"]:
+        sys.stderr.write(__doc__)
+        return 2
+    uid = os.environ.get("PKEXEC_UID", "")
+    if not uid.isdigit() or int(uid) < 1000:
+        sys.stderr.write("run me with pkexec as a normal user\n")
+        return 2
+    user = pwd.getpwuid(int(uid)).pw_name
+    pw = sys.stdin.read()
+    if pw.endswith("\n"):
+        pw = pw[:-1]
+    bad = al.password_problem(pw)
+    if bad:
+        sys.stderr.write(bad + "\n")
+        return 4
+    subprocess.run(["chpasswd"], input="%s:%s\n" % (user, pw), text=True, check=True)
+    print("password changed for %s" % user)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

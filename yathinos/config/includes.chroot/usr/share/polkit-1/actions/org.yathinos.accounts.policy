@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Yathin OS</vendor>
+  <vendor_url>https://yathinlooops.pages.dev/</vendor_url>
+  <icon_name>system-users</icon_name>
+
+  <action id="org.yathinos.accounts.manage">
+    <description>Manage sign-in and accounts on this laptop</description>
+    <message>Type an administrator password to change sign-in settings or add a person</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/yathinos/login/accounts-helper</annotate>
+  </action>
+
+  <action id="org.yathinos.accounts.password">
+    <description>Change your password</description>
+    <message>Type your current password to change it</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/yathinos/login/passwd-helper</annotate>
+  </action>
+</policyconfig>

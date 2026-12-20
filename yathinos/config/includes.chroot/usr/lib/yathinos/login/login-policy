@@ -1,0 +1,38 @@
+#!/bin/sh
+# Yathin OS sign-in policy, run at boot before the login screen (yathin-login-policy.service).
+#
+#  Live USB:  keep automatic login (live-config sets it), but give the live user an empty password,
+#             so the lock screen that appears after suspend opens with just Enter.
+#  Installed: on the first boot, make sure GDM never logs anyone in automatically (whatever the
+#             installer or the live session left behind). After that /etc/gdm3/daemon.conf is the
+#             source of truth: Settings > Accounts ("Require password at startup") changes it.
+set -u
+CONF=/etc/gdm3/daemon.conf
+STAMP=/var/lib/yathinos/login-policy.done
+
+is_live() {
+  [ -d /run/live/medium ] && return 0
+  grep -qw 'boot=live' /proc/cmdline 2>/dev/null
+}
+
+if is_live; then
+  U=$(sed -n 's/.*\busername=\([^ ]*\).*/\1/p' /proc/cmdline)
+  [ -n "$U" ] || U=$(awk -F: '$3==1000{print $1}' /etc/passwd)
+  if [ -n "$U" ] && id "$U" >/dev/null 2>&1; then
+    passwd -d "$U" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
+
+[ -f "$STAMP" ] && exit 0
+if [ -f "$CONF" ]; then
+  sed -i -e 's/^[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable = false/' \
+         -e 's/^[[:space:]]*AutomaticLogin[[:space:]]*=.*/# AutomaticLogin =/' \
+         -e 's/^[[:space:]]*TimedLoginEnable[[:space:]]*=.*/TimedLoginEnable = false/' "$CONF"
+fi
+# AccountsService caches the auto-login user; drop the stale flag
+for f in /var/lib/AccountsService/users/*; do
+  [ -f "$f" ] && sed -i '/^AutomaticLogin=/d' "$f"
+done
+mkdir -p /var/lib/yathinos && touch "$STAMP"
+exit 0

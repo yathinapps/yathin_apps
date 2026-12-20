@@ -1,0 +1,19 @@
+# Yathin OS sign-in screen (GDM greeter). Compiled by /usr/share/gdm/generate-config.
+[org/gnome/login-screen]
+logo='/usr/share/yathinos/login/login-logo.png'
+disable-user-list=false
+disable-restart-buttons=false
+banner-message-enable=false
+
+[org/gnome/desktop/interface]
+clock-show-date=true
+clock-show-weekday=true
+color-scheme='prefer-dark'
+
+[org/gnome/desktop/a11y]
+always-show-universal-access-status=true
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/yathinos/login/login-bg.jpg'
+picture-options='zoom'
+primary-color='#0b1230'

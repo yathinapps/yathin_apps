@@ -1,0 +1,2 @@
+// Yathin OS: keep the branded login screen after gnome-shell updates (the script is idempotent)
+DPkg::Post-Invoke { "if [ -x /usr/lib/yathinos/login/patch-gdm-theme ]; then /usr/lib/yathinos/login/patch-gdm-theme >/dev/null 2>&1 || true; fi"; };

@@ -113,6 +113,8 @@ mkdir -p "$I/usr/share/yathinos/debs-core"
 bash "$SRC/pkg/build-core-deb.sh" "$SRC" "$I/usr/share/yathinos/debs-core" \
   || echo "WARN: yathinos-core .deb not built; the ISO will not get Yathin updates through apt"
 
+export MKSQUASHFS_OPTIONS="-b 1M"   # 1 MiB blocks: ~5% smaller squashfs than the 128K default
+
 lb build 2>&1 | tee "$OUT/build.log"
 ISO=$(ls -1 *.iso 2>/dev/null | head -1 || true)
 if [ -z "$ISO" ]; then echo "ERROR: no ISO produced"; tail -60 "$OUT/build.log"; exit 1; fi

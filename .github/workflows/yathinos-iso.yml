@@ -76,6 +76,7 @@ jobs:
           python3 yathinos/tests/test_scam_check.py
           python3 yathinos/tests/test_feedback.py
           python3 yathinos/tests/test_nmwifi.py
+          python3 yathinos/tests/test_webapps.py
           python3 yathinos/tests/test_hwinfo.py
           for f in build-apple-t2 mac-t2-install t2-notice; do sh -n $L/$f; done
           sh -n yathinos/config/hooks/normal/0110-laptop-input.hook.chroot

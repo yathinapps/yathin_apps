@@ -47,9 +47,11 @@ categories=['X-Yathin-WebApps']
 apps=['yathin-web-apps.desktop', 'yathin-web-docs.desktop', 'yathin-web-sheets.desktop', 'yathin-web-slides.desktop', 'yathin-web-mail.desktop', 'yathin-web-drive.desktop', 'yathin-web-chat.desktop', 'yathin-web-notes.desktop', 'yathin-web-tasks.desktop', 'yathin-web-video.desktop']
 
 [org/gnome/shell/extensions/dash-to-dock]
+# a fixed dock that runs edge to edge (panel mode): the space it reserves is exactly the bar you see, so
+# maximized and app windows reach right down to the dock with no strip of wallpaper around it (0.2.2)
 dock-position='BOTTOM'
 dock-fixed=true
-extend-height=false
+extend-height=true
 intellihide=false
 autohide=false
 dash-max-icon-size=48
@@ -61,18 +63,19 @@ show-show-apps-button=true
 apply-custom-theme=false
 custom-theme-shrink=true
 transparency-mode='FIXED'
-background-opacity=0.55
+background-opacity=0.85
 custom-background-color=true
 background-color='#1d1b20'
 running-indicator-style='DOTS'
 click-action='focus-minimize-or-previews'
 hot-keys=false
 disable-overview-on-startup=true
-height-fraction=0.9
+height-fraction=1.0
 multi-monitor=false
 
 [org/gnome/mutter]
 center-new-windows=true
+auto-maximize=true
 dynamic-workspaces=true
 edge-tiling=true
 

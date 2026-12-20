@@ -4,7 +4,7 @@ Name=Yathin AI
 Comment=Your AI, built into Yathin OS
 Exec=yathin-ai
 Icon=yathin-ai
-Categories=Network;Utility;
+Categories=Utility;
 Keywords=ai;chat;assistant;yathin;
 StartupWMClass=yathin-ai
 Actions=share;code;web;
@@ -20,4 +20,3 @@ Exec=yathin-ai --code
 [Desktop Action web]
 Name=Open the web version
 Exec=yathin-ai --web
-StartupNotify=true

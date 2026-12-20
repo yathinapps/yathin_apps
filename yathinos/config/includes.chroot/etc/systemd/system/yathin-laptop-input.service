@@ -1,0 +1,11 @@
+[Unit]
+Description=Yathin OS: touchpad defaults for this laptop (tap-to-click; natural scrolling on Macs)
+Before=display-manager.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/yathinos/laptop-input-setup
+
+[Install]
+WantedBy=multi-user.target

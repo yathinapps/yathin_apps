@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+"""Runs at every boot before the login screen (yathin-laptop-input.service).
+
+Tap-to-click is on for every touchpad. Natural scrolling (content follows the fingers) is on for Macs
+only, like macOS; other laptops keep classic scrolling. Writes the GNOME default (dconf, the user can
+still change it) and the X11 libinput option, both from hwinfo.
+Yathin OS · Created by Yathin Pedamallu · Part of Yathin Looops
+"""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/yathinos")
+import hwinfo  # noqa: E402
+
+ETC = os.environ.get("YATHINOS_ETC", "/etc")
+
+
+def dconf_text(natural):
+    return ("# written at boot by /usr/lib/yathinos/laptop-input-setup (Mac: natural scrolling on)\n"
+            "[org/gnome/desktop/peripherals/touchpad]\n"
+            "tap-to-click=true\n"
+            f"natural-scroll={'true' if natural else 'false'}\n")
+
+
+def xorg_text(natural):
+    return ("# written at boot by /usr/lib/yathinos/laptop-input-setup\n"
+            'Section "InputClass"\n'
+            '    Identifier "Yathin OS touchpad scrolling"\n'
+            '    MatchIsTouchpad "on"\n'
+            '    Driver "libinput"\n'
+            f'    Option "NaturalScrolling" "{"true" if natural else "false"}"\n'
+            "EndSection\n")
+
+
+def _write_if_changed(path, text):
+    try:
+        with open(path, encoding="utf-8") as f:
+            if f.read() == text:
+                return False
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return True
+
+
+def main():
+    natural = hwinfo.natural_scroll_default()
+    changed = _write_if_changed(os.path.join(ETC, "dconf/db/local.d/50-yathin-touchpad"), dconf_text(natural))
+    _write_if_changed(os.path.join(ETC, "X11/xorg.conf.d/41-yathin-natural-scroll.conf"), xorg_text(natural))
+    if changed and not os.environ.get("YATHINOS_ETC"):
+        subprocess.run(["dconf", "update"], check=False)
+    kind = hwinfo.mac_keyboard_kind() or "not a Mac"
+    print(f"laptop input: natural scrolling {'on' if natural else 'off'}; Mac keyboard: {kind}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Yathin OS: laptop keyboard/touchpad setup that runs at every boot (tap-to-click, natural scrolling on Macs)
+set -e
+chmod 755 /usr/lib/yathinos/laptop-input-setup
+mkdir -p /etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/yathin-laptop-input.service /etc/systemd/system/multi-user.target.wants/
+# default for the image itself (a non-Mac); the service rewrites it on the real machine at boot
+YATHINOS_SYSFS=/nonexistent /usr/lib/yathinos/laptop-input-setup || true
+dconf update || true

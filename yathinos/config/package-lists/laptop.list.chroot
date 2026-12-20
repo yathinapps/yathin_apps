@@ -1,0 +1,4 @@
+# Yathin OS: laptop keyboards, touchpads and Wi-Fi (non-free-firmware is enabled in build.sh)
+xserver-xorg-input-libinput
+firmware-misc-nonfree
+firmware-iwlwifi

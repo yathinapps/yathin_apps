@@ -109,8 +109,11 @@ class ShieldScan(unittest.TestCase):
         self.assertIn("OnCalendar=weekly", timer)
         self.assertIn("ExecStart=/usr/bin/yathin-scan --timer", svc)
         self.assertIn("ConditionPathExists=/usr/bin/clamscan", svc)
-        w = os.path.join(I, "etc/systemd/user/timers.target.wants/yathin-scan.timer")
-        self.assertEqual(os.readlink(w), "/usr/lib/systemd/user/yathin-scan.timer")
+        # enabled by the chroot hook (no symlink in git: it breaks the Pages deploys)
+        self.assertFalse(os.path.lexists(os.path.join(I, "etc/systemd/user/timers.target.wants/yathin-scan.timer")))
+        hook = open(os.path.join(HERE, "..", "config", "hooks", "normal", "0600-system-tools.hook.chroot")).read()
+        self.assertIn("systemctl --global enable yathin-scan.timer", hook)
+        self.assertIn("/usr/lib/systemd/user/yathin-scan.timer /etc/systemd/user/timers.target.wants/yathin-scan.timer", hook)
 
 
 if __name__ == "__main__":

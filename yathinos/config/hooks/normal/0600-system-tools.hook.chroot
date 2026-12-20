@@ -51,6 +51,13 @@ rm -f /etc/popularity-contest.conf
 # autostart hidden it only starts when an app asks for it.
 systemctl --global mask tracker-extract-3.service tracker-writeback-3.service 2>/dev/null || true
 systemctl --global unmask tracker-miner-fs-3.service 2>/dev/null || true
+# Yathin Shield weekly quick scan for every user (enabled here, not as a symlink in includes.chroot:
+# an absolute symlink in git breaks the Pages deploys of the repo)
+systemctl --global enable yathin-scan.timer 2>/dev/null || true
+if [ ! -e /etc/systemd/user/timers.target.wants/yathin-scan.timer ]; then
+  mkdir -p /etc/systemd/user/timers.target.wants
+  ln -sf /usr/lib/systemd/user/yathin-scan.timer /etc/systemd/user/timers.target.wants/yathin-scan.timer
+fi
 for f in /etc/xdg/autostart/tracker-miner-fs-3.desktop /etc/xdg/autostart/tracker-extract-3.desktop \
          /etc/xdg/autostart/org.gnome.Evolution-alarm-notify.desktop; do
   [ -f "$f" ] && { grep -q '^Hidden=true' "$f" || echo 'Hidden=true' >> "$f"; }

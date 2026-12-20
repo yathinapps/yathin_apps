@@ -16,3 +16,5 @@ gstreamer1.0-vaapi
 intel-media-va-driver
 i965-va-driver
 ffmpeg
+# gst-launch-1.0 / gst-discoverer-1.0: check that a video or song plays (Settings help, CI decode test)
+gstreamer1.0-tools

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Power
+GenericName=Shut down or restart
+Comment=Shut down, restart, sleep, sign out or lock
+Exec=yathin-power
+Icon=yathin-power
+Terminal=false
+StartupNotify=false
+Categories=System;
+Keywords=shut down;shutdown;power off;turn off;restart;reboot;sleep;suspend;sign out;log out;logout;lock;

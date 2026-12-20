@@ -1,0 +1,3 @@
+#!/bin/sh
+# Power: Shut down, Restart, Sleep, Sign out, Lock (dock, app grid, Ctrl+Alt+Delete)
+exec /usr/bin/python3 /usr/lib/yathinos/power.py "$@"

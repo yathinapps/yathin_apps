@@ -73,7 +73,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1366x900x24" timeout 480 ./dist/linux-unpacked/cue-prism --no-sandbox --smoke="$PWD/shots" 2>&1 | grep -v -E 'bus\.cc|dbus|Fontconfig' || true
           ls -la shots
           test -f shots/smoke-report.json
-          node -e "const r=require('./shots/smoke-report.json');console.log(JSON.stringify(r.checks,null,2));const c=r.checks;console.log('wallpaper/guest checks:',JSON.stringify(c.wallpaper||null));console.log("sign-in check:",JSON.stringify(c.signin||null));if(!c.newtabLoaded||!c.scamWarning||!c.malwareBlock||!(c.signin&&c.signin.ok))process.exit(1)"
+          node -e "const r=require('./shots/smoke-report.json');console.log(JSON.stringify(r.checks,null,2));const c=r.checks;console.log('wallpaper/guest checks:',JSON.stringify(c.wallpaper||null));console.log('sign-in check:',JSON.stringify(c.signin||null));if(!c.newtabLoaded||!c.scamWarning||!c.malwareBlock||!(c.signin&&c.signin.ok))process.exit(1)"
       - name: Upload screenshots
         if: runner.os == 'Linux' && always()
         uses: actions/upload-artifact@v4

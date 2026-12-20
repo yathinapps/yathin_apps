@@ -33,6 +33,9 @@ case "$VER" in *[!0-9.]*|.*|*.) echo "build-core-deb: bad version '$VER'" >&2; e
 # Shipping them would undo those edits on every update, so they stay unowned and keep their build-time state.
 # Change dconf defaults in a NEW file under /etc/dconf/db/local.d/ (postinst runs dconf update).
 HOOK_EDITED="etc/xdg/mimeapps.list etc/xdg/gnome-mimeapps.list etc/dconf/db/local.d/00-yathinos"
+# Paths a Debian package also ships (the apt workflow's clash check): they come with the ISO and stay unowned.
+# etc/dconf/profile/user is in debian-edu-config.
+DEBIAN_OWNED="etc/dconf/profile/user"
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 R="$TMP/core"; mkdir -p "$R/DEBIAN"
@@ -44,7 +47,7 @@ else
   ( cd "$INC" && find . -type f -o -type l | sed 's#^\./##' | tr '\n' '\0' ) > "$TMP/list"
 fi
 tar -C "$INC" --null -T "$TMP/list" -cf - | tar -C "$R" -xf -
-for f in $HOOK_EDITED; do rm -f "$R/$f"; done
+for f in $HOOK_EDITED $DEBIAN_OWNED; do rm -f "$R/$f"; done
 rm -rf "$R/usr/share/yathinos/debs" "$R/usr/share/yathinos/debs-extra" "$R/usr/share/yathinos/debs-core"
 
 # modes: dirs 755, scripts (shebang or git +x) 755, everything else 644

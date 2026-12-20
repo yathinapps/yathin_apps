@@ -19,6 +19,26 @@ env:
   ISO: yathinos-0.2.1-amd64.iso
 
 jobs:
+  t2-driver:
+    name: Apple T2 driver builds for the Debian 12 kernel
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 20
+    steps:
+      - name: Git for checkout
+        run: apt-get update -q && apt-get install -y -q git ca-certificates
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: yathinos
+      - name: Compile apple-bce (+ Touch Bar) against linux-headers-amd64
+        run: |
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends linux-headers-amd64 gcc make kmod
+          KVER=$(ls /lib/modules | sort -V | tail -1)
+          echo "Debian 12 kernel headers: $KVER"
+          sh yathinos/config/includes.chroot/usr/lib/yathinos/build-apple-t2 "$KVER" /tmp/t2src
+          ls -la /lib/modules/$KVER/updates
+          modinfo /lib/modules/$KVER/updates/apple-bce.ko | grep -E '^(filename|vermagic|alias)'
+
   apps:
     name: Test apps (Debian 12, GTK4/libadwaita 1.2)
     runs-on: ubuntu-latest
@@ -67,6 +87,7 @@ jobs:
 
   iso:
     name: Build ISO + release + QEMU boot
+    needs: t2-driver
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -95,6 +116,26 @@ jobs:
           cat $WORK/out/prism.txt || true
           SIZE=$(stat -c %s $WORK/out/$ISO); echo "ISO size: $SIZE bytes ($(( SIZE / 1048576 )) MiB)"
           if [ "$SIZE" -gt 2400000000 ]; then echo "::warning::ISO is over 2.4 GB ($SIZE bytes)"; fi
+      - name: Laptop input check (apple-bce in the squashfs and the initramfs, boot menu entries)
+        run: |
+          sudo apt-get install -y -q squashfs-tools initramfs-tools-core xorriso zstd >/dev/null
+          SQ=$WORK/lb/binary/live/filesystem.squashfs
+          sudo unsquashfs -l "$SQ" 'lib/modules' 'usr/lib/modules' 2>/dev/null | grep -E 'apple-(bce|ibridge|touchbar)\.ko' | tee /tmp/sq.txt || true
+          grep -q 'apple-bce\.ko' /tmp/sq.txt || { echo "::error::apple-bce.ko is not in the squashfs"; exit 1; }
+          # the ISO's own files, still in live-build's binary tree
+          mkdir -p /tmp/isoc && B=$WORK/lb/binary
+          sudo cp $B/live/initrd.img* $B/boot/grub/grub.cfg $B/isolinux/live.cfg /tmp/isoc/ 2>/dev/null || true
+          sudo chmod -R a+rX /tmp/isoc
+          for I in /tmp/isoc/initrd.img*; do
+            echo "== $(basename $I)"
+            lsinitramfs "$I" | grep -E '/(apple-bce|applespi|i2c-hid-acpi|hid-multitouch|intel-ish-ipc|amd_sfh|psmouse|pinctrl-[a-z]+)\.ko(\.xz|\.zst)?$' | sed 's#.*/##' | sort -u | tee /tmp/ird.txt
+            grep -q 'apple-bce\.ko' /tmp/ird.txt || { echo "::error::apple-bce is not in the initramfs ($I)"; exit 1; }
+            D=$(mktemp -d); unmkinitramfs "$I" "$D"
+            M=$(find "$D" -path '*/conf/modules' | head -1)
+            grep -qx 'apple-bce' "$M" 2>/dev/null || { echo "::error::apple-bce is not listed in the initramfs conf/modules ($I)"; exit 1; }
+            echo "conf/modules lists $(grep -vc '^#' "$M") modules, apple-bce included"
+          done
+          grep -c 'safe input mode' /tmp/isoc/grub.cfg /tmp/isoc/live.cfg || echo "::warning::safe input mode boot entry missing"
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4

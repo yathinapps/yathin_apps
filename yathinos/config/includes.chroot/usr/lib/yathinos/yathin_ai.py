@@ -5,6 +5,7 @@
   yathin-ai --web      open the full web version in a browser app window
   yathin-ai --share    open with Share screen already on
   yathin-ai --ask Q    open and ask Q right away
+  yathin-ai --code     open and get help with my code (what `yathin` saw in the Terminal)
 
 Tools (turned on/off in Yathin Settings > Yathin AI): open apps, open websites,
 turn Magic Cursor / Face Cursor on or off, open Game Center.
@@ -116,6 +117,25 @@ def run_tool(name, arg, s):
     return None
 
 
+def code_help():
+    """(question shown in the chat, context sent along) from ~/.cache/yathin/term-context.json,
+    which the `yathin` Terminal command writes on each run or error. None when there's nothing yet."""
+    try:
+        import yathin_cli
+        ctx = yathin_cli.load_context()
+        if not ctx.get("cwd"):
+            return None
+        q = ("Help with my code: explain my last error simply and give me the fixed file."
+             if (ctx.get("last_error") or "").strip() else
+             "Help with my code: look at what I'm doing in the Terminal and suggest what to do next.")
+        extra = yathin_cli.context_text(ctx)
+        if yathin_cli.kids_on():
+            extra += "\n\n" + yathin_cli.KIDSAFE
+        return q, extra
+    except Exception:
+        return None
+
+
 def png_of_screen(max_w=1440):
     from magic_cursor import grab_screen
     img, _how = grab_screen()
@@ -142,6 +162,11 @@ class ChatWindow(Adw.ApplicationWindow):
         self.share_btn.connect("toggled", self.on_share)
         if self.s.get("ai_share_button", True):
             hb.pack_start(self.share_btn)
+        code_btn = Gtk.Button(tooltip_text="Help with my code: sends what you're doing in the Terminal "
+                                           "(folder, language, last error)")
+        code_btn.set_child(Adw.ButtonContent(icon_name="utilities-terminal-symbolic", label="Help with my code"))
+        code_btn.connect("clicked", lambda *_: self.on_code_help())
+        hb.pack_start(code_btn)
         menu = Gio.Menu()
         menu.append("New chat", "win.new")
         menu.append("Yathin AI settings & tools", "win.settings")
@@ -207,9 +232,13 @@ class ChatWindow(Adw.ApplicationWindow):
                 ("Is this a scam?", SCAM_Q, True),
                 ("Open Chrome", "Open the web browser.", False),
                 ("Turn on Magic Cursor", "Turn on Magic Cursor.", False),
-                ("Play a game", "Open Game Center.", False))):
+                ("Play a game", "Open Game Center.", False),
+                ("Help with my code", None, False))):
             b = Gtk.Button(label=label, css_classes=["yai-chip"])
-            b.connect("clicked", lambda _b, q=q, sh=share: self.ask(q, force_share=sh))
+            if q is None:
+                b.connect("clicked", lambda *_: self.on_code_help())
+            else:
+                b.connect("clicked", lambda _b, q=q, sh=share: self.ask(q, force_share=sh))
             chips.attach(b, i % 2, i // 2, 1, 1)
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         v.append(chips)
@@ -256,15 +285,23 @@ class ChatWindow(Adw.ApplicationWindow):
             self.entry.set_text("")
             self.ask(q)
 
-    def ask(self, q, force_share=False):
+    def on_code_help(self):
+        h = code_help()
+        if h is None:
+            self.toasts.add_toast(Adw.Toast(title="Nothing from the Terminal yet. First try: yathin run FILE",
+                                        timeout=5))
+            return
+        self.ask(h[0], extra=h[1], no_share=True)
+
+    def ask(self, q, force_share=False, extra=None, no_share=False):
         if self.busy:
             return
-        share = force_share or self.share_btn.get_active()
+        share = not no_share and (force_share or self.share_btn.get_active())
         self.busy = True
         self.send_btn.set_sensitive(False)
         self.bubble(("🖥  " if share else "") + q, True)
-        content = q
-        if self.s.get("ai_tool_scam", True):
+        content = q + ("\n\n" + extra if extra else "")
+        if self.s.get("ai_tool_scam", True) and not extra:
             r = scam_check.analyze(q)
             if r["level"] != "low":
                 content += "\n\n(Yathin Shield offline check of this text: %s)" % scam_check.summary(r)
@@ -328,6 +365,8 @@ class App(Adw.Application):
         # registered options are parsed by GApplication and forwarded to the running window
         self.add_main_option("share", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
                              "Open with Share screen on", None)
+        self.add_main_option("code", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
+                             "Help with my code (uses what the yathin command saw in the Terminal)", None)
         self.add_main_option("ask", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
                              "Ask this question right away", "QUESTION")
 
@@ -347,6 +386,8 @@ class App(Adw.Application):
         w.present()
         if ask:
             GLib.timeout_add(500, lambda: (w.ask(ask), False)[1])
+        elif opts.contains("code"):
+            GLib.timeout_add(500, lambda: (w.on_code_help(), False)[1])
         return 0
 
     def do_startup(self):

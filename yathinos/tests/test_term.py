@@ -223,6 +223,7 @@ assert rc == 3 and "free Yathin AI answers" in out
 # answer parsing
 b = y.split_answer("File: game.py\n```python\nprint(1)\n```\n```sh\n$ python3 game.py\n```")
 assert b == [("code", "python", "print(1)", "game.py"), ("cmd", "sh", "python3 game.py", None)], b
+assert y.split_answer("**File: print123.py**\n```python\nprint(*range(1, 4))\n```")[0][3] == "print123.py"
 assert y.suggest_name("javascript", None, {}, "python") == "ai_code.js"
 assert y.suggest_name("java", None, {}, "java") == "Main.java"
 

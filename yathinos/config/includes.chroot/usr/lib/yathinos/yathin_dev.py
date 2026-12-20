@@ -90,6 +90,18 @@ class DevWindow(Adw.ApplicationWindow):
         g.add(hero)
         self.page.add(g)
 
+        cg = Adw.PreferencesGroup(title="Terminal")
+        self.lang_row_t = Adw.ActionRow(title="Change coding language",
+                                        subtitle=self.lang_subtitle(), activatable=True)
+        self.lang_row_t.add_prefix(Gtk.Image(icon_name="utilities-terminal-symbolic", pixel_size=24))
+        chg = Gtk.Button(label="Change…", valign=Gtk.Align.CENTER, css_classes=["dev-pill"])
+        chg.connect("clicked", lambda *_: self.on_change_lang())
+        self.lang_row_t.add_suffix(chg)
+        self.lang_row_t.connect("activated", lambda *_: self.on_change_lang())
+        cg.add(self.lang_row_t)
+        self.page.add(cg)
+        self.connect("notify::is-active", lambda *_: self.lang_row_t.set_subtitle(self.lang_subtitle()))
+
         tg = Adw.PreferencesGroup(title="Make something")
         tiles = Gtk.Box(spacing=14, homogeneous=True)
         tiles.append(self.template_tile("yathin-dev-discord", "Make a Discord bot",
@@ -217,6 +229,23 @@ class DevWindow(Adw.ApplicationWindow):
                 "discord.py is ready. Put your token in .env, then run ./run.sh" if rc == 0 else
                 "No internet right now: ./run.sh gets discord.py the first time you start the bot", 8), False)[1])
         threading.Thread(target=work, daemon=True).start()
+
+    def lang_subtitle(self):
+        try:
+            import yathin_cli
+            name = yathin_cli.lang_name(yathin_cli.current_lang())
+        except Exception:  # noqa: BLE001
+            name = "Python"
+        return GLib.markup_escape_text("Now: %s · the Terminal shows it in the prompt. Same as typing yathin lang"
+                                       % name)
+
+    def on_change_lang(self):
+        """Opens a Terminal running `yathin lang` (the language picker), then leaves a shell open there."""
+        os.makedirs(dl.CODE_DIR, exist_ok=True)
+        cmd = ["gnome-terminal", "--title=Change coding language", "--working-directory=" + dl.CODE_DIR, "--",
+               "bash", "-c", "yathin lang; exec bash -i"]
+        if not yc.spawn(cmd):
+            yc.spawn(["x-terminal-emulator", "-e", "bash -c 'yathin lang; exec bash -i'"])
 
     def on_terminal(self):
         os.makedirs(dl.CODE_DIR, exist_ok=True)

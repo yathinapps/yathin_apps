@@ -7,11 +7,15 @@ Icon=yathin-ai
 Categories=Network;Utility;
 Keywords=ai;chat;assistant;yathin;
 StartupWMClass=yathin-ai
-Actions=share;web;
+Actions=share;code;web;
 
 [Desktop Action share]
 Name=Ask about my screen
 Exec=yathin-ai --share
+
+[Desktop Action code]
+Name=Help with my code
+Exec=yathin-ai --code
 
 [Desktop Action web]
 Name=Open the web version

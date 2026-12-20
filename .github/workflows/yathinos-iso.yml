@@ -147,9 +147,12 @@ jobs:
             echo "== $(basename $I)"
             lsinitramfs "$I" | grep -E '/(apple-bce|applespi|i2c-hid-acpi|hid-multitouch|intel-ish-ipc|amd_sfh|psmouse|pinctrl-[a-z]+)\.ko(\.xz|\.zst)?$' | sed 's#.*/##' | sort -u | tee /tmp/ird.txt
             grep -q 'apple-bce\.ko' /tmp/ird.txt || { echo "::error::apple-bce is not in the initramfs ($I)"; exit 1; }
-            D=$(mktemp -d); unmkinitramfs "$I" "$D"
-            M=$(find "$D" -path '*/conf/modules' | head -1)
-            grep -qx 'apple-bce' "$M" 2>/dev/null || { echo "::error::apple-bce is not listed in the initramfs conf/modules ($I)"; exit 1; }
+            # unpack with Debian's own initramfs-tools (the runner's Ubuntu may use dracut or a newer format)
+            M=/tmp/conf-modules.txt
+            sudo docker run --rm -v "$(dirname "$I"):/i:ro" debian:bookworm sh -c \
+              "apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends initramfs-tools-core zstd xz-utils cpio >/dev/null \
+               && D=\$(mktemp -d) && unmkinitramfs /i/$(basename "$I") \$D && cat \$(find \$D -path '*/conf/modules' | head -1)" > "$M" || true
+            grep -qx 'apple-bce' "$M" 2>/dev/null || { echo "::error::apple-bce is not listed in the initramfs conf/modules ($I)"; cat "$M"; exit 1; }
             echo "conf/modules lists $(grep -vc '^#' "$M") modules, apple-bce included"
           done
           grep -c 'safe input mode' /tmp/isoc/grub.cfg /tmp/isoc/live.cfg || echo "::warning::safe input mode boot entry missing"

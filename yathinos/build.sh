@@ -36,7 +36,7 @@ lb config \
   --iso-application "Yathin OS" \
   --iso-publisher "Yathin Looops - https://yathinlooops.pages.dev/" \
   --iso-volume "YATHINOS_${VERSION//./_}" \
-  --bootappend-live "boot=live components quiet splash username=yathin hostname=yathinos locales=en_US.UTF-8 keyboard-layouts=us"
+  --bootappend-live "boot=live components quiet splash username=yathin user-fullname=Yathin hostname=yathinos locales=en_US.UTF-8 keyboard-layouts=us"
 
 # our config (package lists, hooks, files, boot menus)
 rsync -a "$SRC/config/" config/

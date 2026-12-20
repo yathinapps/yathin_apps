@@ -235,7 +235,7 @@ jobs:
           K=$(echo "$LS" | grep -o 'vmlinuz[^ ]*' | head -1); I=$(echo "$LS" | grep -o 'initrd[^ ]*' | head -1)
           echo "kernel: $K initrd: $I"
           xorriso -osirrox on -indev "$ISOF" -extract /live/$K /tmp/vmlinuz -extract /live/$I /tmp/initrd >/dev/null 2>&1
-          APPEND="boot=live components quiet splash username=yathin hostname=yathinos locales=en_US.UTF-8 keyboard-layouts=us yathinos.demo=1"
+          APPEND="boot=live components quiet splash username=yathin user-fullname=Yathin hostname=yathinos locales=en_US.UTF-8 keyboard-layouts=us yathinos.demo=1"
           : > serial.log
           qemu-system-x86_64 $ACCEL -m 6144 -smp 4 -cdrom "$ISOF" -kernel /tmp/vmlinuz -initrd /tmp/initrd \
             -append "$APPEND" -vga none -device VGA,edid=on,xres=1280,yres=800 \

@@ -62,11 +62,36 @@ def sh(cmd, timeout=60, inp=None):
         return 127, str(e)
 
 
+_ALLOWED = []
+
+
+def _allow_introspect(bus):
+    """GNOME Shell 43 has no 'introspect' setting: GetWindows only answers callers that own one of the portal
+    backend names (or unsafe mode). CI only: take over the gtk (or gnome) portal backend name on this connection
+    so the shell lets us list windows. The portal process gives the name up (it allows replacement)."""
+    if _ALLOWED:
+        return
+    from gi.repository import GLib
+    for name in ("org.freedesktop.impl.portal.desktop.gtk", "org.freedesktop.impl.portal.desktop.gnome"):
+        try:
+            r = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                              GLib.Variant("(su)", (name, 2 | 4)), GLib.VariantType("(u)"), 0, 3000, None).unpack()[0]
+        except Exception as e:  # noqa: BLE001
+            r = "error %s" % e
+        ser("YQA introspect: RequestName %s -> %s" % (name, r))
+        if r in (1, 4):
+            _ALLOWED.append(name)
+            time.sleep(1.0)     # let the shell's name watcher see the new owner
+            return
+    _ALLOWED.append("")
+
+
 def windows():
     """{id: (title, wm_class, w, h)} of the normal windows on screen."""
     try:
         from gi.repository import Gio, GLib
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        _allow_introspect(bus)
         v = bus.call_sync("org.gnome.Shell", "/org/gnome/Shell/Introspect", "org.gnome.Shell.Introspect",
                           "GetWindows", None, GLib.VariantType("(a{ta{sv}})"), 0, 5000, None).unpack()[0]
         return {wid: (d.get("title", ""), d.get("wm-class", ""), d.get("width", 0), d.get("height", 0))

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Yathin OS 0.2.2 customer-test fixes (found by the QEMU qa-tour):
+#  - "Software & Updates" (software-properties-gtk) crashes on start on Yathin OS (it can't match the distro
+#    template); updates live in Yathin Settings > Updates, so the launcher is hidden from the app grid.
+#  - KDE's "System Settings" (systemsettings, pulled in as a dependency) showed up next to GNOME's and
+#    Yathin Settings; hidden from the app grid.
+# The programs stay installed; only their app-grid entries are hidden.
+set -e
+for d in software-properties-gtk.desktop kdesystemsettings.desktop systemsettings.desktop; do
+  f=/usr/share/applications/$d
+  [ -f "$f" ] || continue
+  if grep -q '^NoDisplay=' "$f"; then
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$f"
+  else
+    sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$f"
+  fi
+  echo "qa-fixes: hid $d from the app grid"
+done
+update-desktop-database -q /usr/share/applications || true
+echo "== qa-fixes hook done =="

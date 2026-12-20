@@ -136,8 +136,17 @@ def details(app_id):
     shots = []
     for s in a.get("screenshots") or []:
         sizes = s.get("sizes") or {}
+        if isinstance(sizes, list):
+            # newer Flathub API: [{"width": "752", "height": "577", "src": ...}, ...]; pick the one nearest 752 px wide
+            def _w(e):
+                try:
+                    return abs(int(e.get("width") or 0) - 752)
+                except (TypeError, ValueError):
+                    return 10 ** 6
+            entries = [e for e in sizes if isinstance(e, dict) and e.get("src")]
+            sizes = {"best": min(entries, key=_w)["src"]} if entries else {}
         best = None
-        for k in ("752x423", "1248x702", "624x351", "1504x846"):
+        for k in ("752x423", "1248x702", "624x351", "1504x846", "best"):
             if k in sizes:
                 best = sizes[k]
                 break

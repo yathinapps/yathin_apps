@@ -47,8 +47,10 @@ rm -f /etc/popularity-contest.conf
 
 # ---- lower idle RAM: no file indexer and no calendar-alarm agent at login ----
 # Files still searches by name without the indexer (GNOME's simple search engine).
-systemctl --global mask tracker-miner-fs-3.service tracker-extract-3.service tracker-writeback-3.service \
-  2>/dev/null || true
+# tracker-miner-fs-3 is NOT masked: Videos (Totem) asks it over D-Bus and showed "service is masked"; with its
+# autostart hidden it only starts when an app asks for it.
+systemctl --global mask tracker-extract-3.service tracker-writeback-3.service 2>/dev/null || true
+systemctl --global unmask tracker-miner-fs-3.service 2>/dev/null || true
 for f in /etc/xdg/autostart/tracker-miner-fs-3.desktop /etc/xdg/autostart/tracker-extract-3.desktop \
          /etc/xdg/autostart/org.gnome.Evolution-alarm-notify.desktop; do
   [ -f "$f" ] && { grep -q '^Hidden=true' "$f" || echo 'Hidden=true' >> "$f"; }

@@ -174,4 +174,13 @@ assert submit.parse_community({"apps": "x"}) == [] and submit.parse_community(No
 repo_feed = json.load(open(os.path.join(HERE, "..", "cuestore", "community.json")))
 assert isinstance(repo_feed["apps"], list)
 assert submit.community(lambda u: (_ for _ in ()).throw(OSError())) == []
+# Flathub's newer appstream gives screenshot sizes as a list of {width, height, src}; details() must not crash on it
+import flathub as _fh
+_orig = _fh.appstream
+_fh.appstream = lambda app_id: {"name": "Discord", "releases": [{"version": "1.0"}], "screenshots": [{"sizes": [
+    {"width": "2374", "height": "1822", "src": "https://dl.flathub.org/a_orig.png"},
+    {"width": "752", "height": "577", "src": "https://dl.flathub.org/a_752.png"}, {"width": "bad"}]}, {"sizes": []}]}
+_d = _fh.details("com.discordapp.Discord")
+assert _d["found"] and _d["version"] == "1.0" and _d["screenshots"] == ["https://dl.flathub.org/a_752.png"], _d
+_fh.appstream = _orig
 print("cuestore tests passed")

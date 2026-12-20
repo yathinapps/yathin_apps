@@ -9,6 +9,8 @@ const protection = require('./protection');
 const ai = require('./ai');
 const { APPS, BASE } = require('./apps');
 const updater = require('./updater');
+const account = require('./account');
+const wallpaper = require('./wallpaper');
 
 const SHORT = 'Prism';
 const FULL = 'Cue Prism';
@@ -68,7 +70,8 @@ const DEFAULT_SETTINGS = {
   adBlock: true,
   scamGuard: true,
   httpsUpgrade: true,
-  showBookmarksBar: true
+  showBookmarksBar: true,
+  guestNoteHidden: false
 };
 
 function initStores() {
@@ -78,6 +81,8 @@ function initStores() {
   history = new JsonStore(dir, 'history', []);
   downloadsStore = new JsonStore(dir, 'downloads', []);
   migrateSettings();
+  account.init(dir, { userAgent: CHROME_UA, onChange: accountChanged });
+  wallpaper.init(dir, settings, { onChange: wp => broadcastPages('wallpaper', wp) });
   if (SMOKE) { // smoke runs start from a clean, predictable state
     settings.data = Object.assign({}, DEFAULT_SETTINGS);
     bookmarks.reset();
@@ -139,11 +144,15 @@ const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2
 
 // ---------- internal pages: cueprism:// ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
-const PAGES = new Set(['newtab', 'settings', 'history', 'downloads', 'bookmarks', 'warning', 'apps', 'about', 'bmedit']);
+const PAGES = new Set(['newtab', 'settings', 'history', 'downloads', 'bookmarks', 'warning', 'apps', 'about', 'bmedit', 'profile']);
 function serveInternal(req) {
   const u = new URL(req.url);
   let file;
-  if (u.pathname.startsWith('/fonts/')) {
+  if (u.pathname.startsWith('/wp/')) { // cached wallpapers (photos and Yathin AI pictures) from the user data folder
+    const name = path.basename(decodeURIComponent(u.pathname));
+    if (!/^[\w.-]+\.(jpe?g|png|webp)$/i.test(name)) return new Response('Not found', { status: 404 });
+    file = path.join(app.getPath('userData'), 'wallpapers', name);
+  } else if (u.pathname.startsWith('/fonts/')) {
     const name = path.basename(u.pathname);
     try { file = require.resolve('@fontsource/roboto/files/' + name); } catch (e) { file = null; }
   } else if (u.pathname === '/' || u.pathname === '') {
@@ -551,9 +560,9 @@ class PrismWindow {
 
   flashDownloads() { this.ui('downloadStarted', true); }
 
-  toggleOverlay(kind, anchorX) {
+  toggleOverlay(kind, anchorX, opts) {
     if (this.overlay && this.overlayKind === kind) return this.closeOverlay();
-    this.openOverlay(kind, anchorX);
+    this.openOverlay(kind, anchorX, opts);
   }
   // opts: { query, width, height, y } — apps popover uses the defaults; the bookmark popup passes its own.
   openOverlay(kind, anchorX, opts = {}) {
@@ -821,6 +830,16 @@ function setSetting(key, value) {
   for (const w of windows) w.queueState();
   broadcastPages('settings', settings.data);
 }
+function accountChanged(info) {
+  if (!info.signedIn && settings && settings.data.guestNoteHidden) { settings.data.guestNoteHidden = false; settings.save(); }
+  for (const w of windows) w.ui('account', info);
+  broadcastPages('account', info);
+  broadcastPages('wallpaper', wallpaper.current());
+}
+async function startSignIn(w) {
+  const r = await account.signIn(w && w.win);
+  return r;
+}
 function broadcastPages(channel, data) {
   for (const wc of webContents.getAllWebContents()) {
     if (!wc.isDestroyed() && isInternal(wc.getURL())) wc.send('cue:event', channel, data);
@@ -850,6 +869,7 @@ ipcMain.on('ui:action', (e, a) => {
     case 'bmMove': if (bookmarks.move(a.id, a.parent || 'bar', a.index == null ? undefined : a.index | 0)) bookmarksChanged(); break;
     case 'menu': w.appMenu(a.x, a.y); break;
     case 'apps': w.toggleOverlay('apps', a.x); break;
+    case 'profile': w.toggleOverlay('profile', a.x, { width: 340, height: 330 }); break;
     case 'closeOverlay': w.closeOverlay(); break;
     case 'zoom': w.zoom(a.dir); break;
     case 'find':
@@ -873,6 +893,7 @@ ipcMain.handle('ui:invoke', async (e, what, arg) => {
   if (!w || e.sender !== w.win.webContents) return null;
   if (what === 'updateStatus') return updater.status();
   if (what === 'searchName') return (engine()).name;
+  if (what === 'account') return account.info();
   if (what === 'suggest') {
     const q = String(arg || '').toLowerCase();
     if (!q) return [];
@@ -1033,6 +1054,26 @@ ipcMain.handle('cue:invoke', async (e, what, arg = {}) => {
       return true;
     }
     case 'overlay:close': if (w) w.closeOverlay(); return true;
+    // ---- account (Yathin AI, Sign in with Google) and guest mode ----
+    case 'account:get': return Object.assign(account.info(), { guestNoteHidden: !!settings.data.guestNoteHidden, incognito: !!(w && w.incognito) });
+    case 'account:signin': { if (w && w.overlay && e.sender === w.overlay.webContents) w.closeOverlay(); return startSignIn(w); }
+    case 'account:signout': { if (w && w.overlay && e.sender === w.overlay.webContents) w.closeOverlay(); return account.signOut(); }
+    case 'guestnote:hide': settings.data.guestNoteHidden = true; settings.save(); return true;
+    case 'customize': { // open the wallpaper picker on a new tab page
+      if (!w) return false;
+      if (w.overlay && e.sender === w.overlay.webContents) w.closeOverlay();
+      const t = w.active;
+      if (t && t.wc.getURL().startsWith(NEWTAB)) t.wc.send('cue:event', 'customize', true);
+      else w.newTab(NEWTAB + '#customize');
+      return true;
+    }
+    // ---- new tab wallpapers (signed-in users only) ----
+    case 'wallpaper:get': return { current: wallpaper.current(), palette: wallpaper.palette(), screen: wallpaper.screenSize() };
+    case 'wallpaper:photos': return wallpaper.loadPhotos();
+    case 'wallpaper:color': return wallpaper.setColor(arg.color);
+    case 'wallpaper:photo': return wallpaper.setPhoto(arg.id);
+    case 'wallpaper:ai': return wallpaper.makeAi(arg.prompt, arg.style);
+    case 'wallpaper:clear': return wallpaper.clear();
     case 'scam:continue': {
       try {
         const u = new URL(arg.url);
@@ -1176,7 +1217,7 @@ async function composite(w) {
 async function runSmoke(w) {
   fs.mkdirSync(SMOKE, { recursive: true });
   const report = { app: FULL, short: SHORT, version: app.getVersion(), electron: process.versions.electron, lists: listStats, checks: {}, shots: [] };
-  const killer = setTimeout(() => { report.timeout = true; fs.writeFileSync(path.join(SMOKE, 'smoke-report.json'), JSON.stringify(report, null, 2)); app.exit(2); }, 170000);
+  const killer = setTimeout(() => { report.timeout = true; fs.writeFileSync(path.join(SMOKE, 'smoke-report.json'), JSON.stringify(report, null, 2)); app.exit(2); }, 420000);
   const shot = async (name) => {
     await sleep(600);
     const png = await composite(w);
@@ -1258,6 +1299,76 @@ async function runSmoke(w) {
     bm.ok = !!(bm.folderCreated && bm.folderOnBar && bm.renamed && bm.deleted);
     report.checks.bookmarks = bm;
   } catch (err) { report.checks.bookmarks = { ok: false, error: String(err && err.message || err) }; }
+  w.closeOverlay();
+
+  // 1.0.3: guest mode, profile menu and new-tab wallpapers
+  try {
+    const wpc = {};
+    report.checks.wallpaper = wpc;
+    const ntp = js => tab().executeJavaScript(js);
+    const ntpState = () => ntp('window.__ntp ? JSON.stringify(window.__ntp.state()) : null').then(x => x && JSON.parse(x));
+    const openNtp = async () => { w.newTab(NEWTAB); await waitFor(() => tab().getURL().startsWith(NEWTAB) && !tab().isLoading() && ntp('!!window.__ntpReady'), 15000); await sleep(800); };
+    account.smokeAccount(null);
+    await openNtp();
+    wpc.guestNote = await ntp('!document.getElementById("guest").hidden && document.getElementById("guest").textContent.includes("guest mode")');
+    await shot('09-guest-note.png');
+    w.toggleOverlay('profile', w.win.getContentSize()[0] - 56, { width: 340, height: 330 });
+    wpc.profileGuest = await waitFor(() => w.overlay && !w.overlay.webContents.isLoading() && w.overlay.webContents.executeJavaScript('!!document.getElementById("guest-note") && !!document.getElementById("in")'), 10000);
+    await sleep(600);
+    await shot('10-profile-menu-guest.png');
+    w.closeOverlay();
+    await ntp('__ntp.openPicker("photos")');
+    await sleep(1500);
+    wpc.pickerLockedForGuest = await ntp('!!document.getElementById("lock") && document.getElementById("lock").textContent.includes("Sign in to change wallpaper")');
+    await shot('11-picker-locked-guest.png');
+    try { wallpaper.setColor('#123456'); wpc.guestCanSet = true; } catch (e) { wpc.guestCanSet = false; }
+    // pretend a signed-in grown-up account (never written to disk)
+    account.smokeAccount({ email: 'smoke.test@example.com', name: 'Smoke Test', kid: 0 });
+    await waitFor(() => ntp('!document.getElementById("lock") && document.getElementById("guest").hidden'), 8000);
+    await ntp('__ntp.openPicker("colors")');
+    await sleep(800);
+    wpc.swatches = await ntp('document.querySelectorAll(".sw").length');
+    await shot('12-picker-colors.png');
+    await ntp('document.querySelectorAll(".sw")[5 * 12 + 4].click()');
+    wpc.colorApplied = await waitFor(async () => { const st = await ntpState(); return st && st.wp && st.wp.type === 'color'; }, 8000);
+    await ntp('__ntp.openPicker("photos")');
+    wpc.photosListed = await waitFor(() => ntp('document.querySelectorAll(".ph").length'), 8000) && await ntp('document.querySelectorAll(".ph").length');
+    await waitFor(() => ntp('[...document.querySelectorAll(".ph img")].slice(0, 6).every(i => i.complete && i.naturalWidth > 0)'), 20000);
+    await sleep(800);
+    await shot('13-picker-photos.png');
+    await ntp('document.querySelector(".ph[data-id=\\"1015\\"]") ? document.querySelector(".ph[data-id=\\"1015\\"]").click() : document.querySelectorAll(".ph")[3].click()');
+    wpc.photoApplied = await waitFor(async () => { const st = await ntpState(); return st && st.wp && st.wp.type === 'photo'; }, 60000, 500);
+    const cur = wallpaper.current();
+    wpc.photo = cur && { id: cur.id, author: cur.author, size: cur.size, bytes: cur.file ? fs.statSync(path.join(app.getPath('userData'), 'wallpapers', cur.file)).size : 0 };
+    await ntp('__ntp.closePicker()');
+    await waitFor(() => ntp('(() => { const u = getComputedStyle(document.getElementById("wp")).backgroundImage.match(/url\\("(.+)"\\)/); if (!u) return false; const i = new Image(); i.src = u[1]; return i.decode().then(() => true, () => false); })()'), 10000);
+    await sleep(900);
+    wpc.creditShown = await ntp('!document.getElementById("credit").hidden && document.getElementById("credit").textContent');
+    await shot('14-photo-applied.png');
+    await ntp('__ntp.openPicker("ai")');
+    await sleep(500);
+    await ntp(`(() => { const q = document.getElementById('ai-q'); q.value = 'A calm turquoise lagoon at sunrise with soft pink clouds'; q.dispatchEvent(new Event('input')); })()`);
+    await sleep(400);
+    await shot('15-picker-ai.png');
+    await ntp('document.getElementById("ai-go").click()');
+    wpc.aiResult = await waitFor(async () => { const st = await ntpState(); return st && st.wp && st.wp.type === 'ai'; }, 130000, 1000) ? 'generated' : await ntp('document.getElementById("ai-status") && document.getElementById("ai-status").textContent');
+    if (wpc.aiResult === 'generated') { const c = wallpaper.current(); wpc.aiVia = c && c.via; }
+    await sleep(800);
+    await shot('16-ai-generating-or-done.png');
+    if (wpc.aiResult === 'generated') {
+      await ntp('__ntp.closePicker()');
+      await sleep(1500);
+      await shot('17-ai-applied.png');
+    }
+    // kid-safe filter for under-18 (and unknown-age) accounts
+    account.smokeAccount({ email: 'smoke.kid@example.com', name: 'Smoke Kid', kid: 1 });
+    try { await wallpaper.makeAi('a scary zombie holding a gun', 'photo'); wpc.kidFilter = false; } catch (e) { wpc.kidFilter = e.code === 'kid'; wpc.kidMessage = e.message; }
+    wpc.kidAllowsSafe = wallpaper.kidCheck('a rainbow over sunflower fields') === null;
+    account.smokeAccount(null);
+    await sleep(500);
+    wpc.guestAgainDefault = await ntp('!document.body.classList.contains("has-wp")');
+    wpc.ok = !!(wpc.guestNote && wpc.profileGuest && wpc.pickerLockedForGuest && wpc.guestCanSet === false && wpc.swatches === 300 && wpc.colorApplied && wpc.photosListed === 900 && wpc.photoApplied && wpc.kidFilter && wpc.guestAgainDefault);
+  } catch (err) { report.checks.wallpaper = Object.assign(report.checks.wallpaper || {}, { ok: false, error: String(err && err.message || err) }); }
   w.closeOverlay();
 
   // Dark theme new tab

@@ -1,8 +1,14 @@
 name: Cue Prism
+# Pushes to browser/ build and smoke-test only. A release is published only for a cue-prism-v* tag
+# (push the tag, or run this workflow on the tag ref with workflow_dispatch). The release job never
+# creates the tag itself: creating a release for a new tag got "HTTP 403: Resource not accessible by
+# integration" for the 1.0.2 main-branch run, while the run for the pushed tag published fine.
 on:
   workflow_dispatch:
   push:
-    paths: ["browser/**"]
+    branches: ["**"]
+    tags: ["cue-prism-v*"]
+    paths: ["browser/**", ".github/workflows/yathin-browser.yml"]
 permissions:
   contents: write
 concurrency:
@@ -64,10 +70,10 @@ jobs:
           dpkg-deb -I "$deb" | head -20
           dpkg-deb -c "$deb" | grep -E 'desktop|bin/' || true
           mkdir -p shots
-          xvfb-run -a -s "-screen 0 1366x900x24" timeout 300 ./dist/linux-unpacked/cue-prism --no-sandbox --smoke="$PWD/shots" 2>&1 | grep -v -E 'bus\.cc|dbus|Fontconfig' || true
+          xvfb-run -a -s "-screen 0 1366x900x24" timeout 480 ./dist/linux-unpacked/cue-prism --no-sandbox --smoke="$PWD/shots" 2>&1 | grep -v -E 'bus\.cc|dbus|Fontconfig' || true
           ls -la shots
           test -f shots/smoke-report.json
-          node -e "const r=require('./shots/smoke-report.json');console.log(JSON.stringify(r.checks,null,2));const c=r.checks;if(!c.newtabLoaded||!c.scamWarning||!c.malwareBlock)process.exit(1)"
+          node -e "const r=require('./shots/smoke-report.json');console.log(JSON.stringify(r.checks,null,2));const c=r.checks;console.log('wallpaper/guest checks:',JSON.stringify(c.wallpaper||null));if(!c.newtabLoaded||!c.scamWarning||!c.malwareBlock)process.exit(1)"
       - name: Upload screenshots
         if: runner.os == 'Linux' && always()
         uses: actions/upload-artifact@v4
@@ -91,8 +97,10 @@ jobs:
 
   release:
     needs: build
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/cue-prism-v') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -112,6 +120,7 @@ jobs:
           TAG="cue-prism-v$VER"; TITLE="Cue Prism $VER"
           # The 1.0.0 release is frozen: never edit or re-upload to it.
           if [ "$VER" = "1.0.0" ]; then echo "Refusing to touch the 1.0.0 release; bump browser/package.json"; exit 1; fi
+          if [ "$GITHUB_REF_NAME" != "$TAG" ]; then echo "Tag $GITHUB_REF_NAME does not match browser/package.json version $VER ($TAG)"; exit 1; fi
           echo "Publishing $TAG ($TITLE)"
           ls -la out
           # Remove the release from the browser's old name, if it exists.

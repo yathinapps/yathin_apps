@@ -12,6 +12,8 @@ Prism uses the Chromium engine, so websites work just like they do in Chrome. It
 - **A familiar, Material You design**: tabs, back/forward/reload, an address bar that searches or opens URLs, bookmarks and a bookmarks bar, history, a downloads manager, incognito windows, zoom, find-in-page and print. Light and dark themes follow your system, and the font is Roboto.
 - **Search your way**: Google by default, with DuckDuckGo, Bing or Brave available in Settings.
 - **New tab page** with Yathin Looops, Yathin AI, Game Center, Destin Time and the Store, plus your most-visited sites.
+- **Sign in with Google** using your Yathin AI account (the same account as Yathin AI on yathinlooops.pages.dev). Without an account Prism runs in **guest mode**.
+- **New tab wallpapers** for signed-in accounts: 300 solid colours plus a custom colour, 900 photos (Lorem Picsum, Unsplash License, photographer credited) in categories, or **Make with Yathin AI** from a description (free, kid-safe for kids accounts). Saved per account on this computer.
 - **Nine-dots apps launcher** with every Yathin Looops app one click away.
 - **Yathin AI sidebar** ✨ to chat, ask about the page you're reading, or have it explain a screenshot of the tab.
 - **Built-in protection that works offline**:
@@ -23,22 +25,22 @@ Prism uses the Chromium engine, so websites work just like they do in Chrome. It
 
 ## Download
 
-Get the latest version from the **[Cue Prism 1.0.0 release](https://github.com/yathinapps/yathin_apps/releases/tag/cue-prism-v1.0.0)**.
+Get the latest version from the **[Cue Prism 1.0.3 release](https://github.com/yathinapps/yathin_apps/releases/tag/cue-prism-v1.0.3)**.
 
 | Your computer | File |
 |---|---|
-| Windows 10 / 11 (installer) | `CuePrism-Setup-1.0.0.exe` |
-| Windows (portable, no install) | `CuePrism-Portable-1.0.0.exe` |
-| macOS (Intel and Apple Silicon) | `CuePrism-1.0.0.dmg` |
-| Linux (any distro) | `CuePrism-1.0.0.AppImage` |
-| Debian / Ubuntu / Yathin OS | `cue-prism_1.0.0_amd64.deb` |
+| Windows 10 / 11 (installer) | `CuePrism-Setup-1.0.3.exe` |
+| Windows (portable, no install) | `CuePrism-Portable-1.0.3.exe` |
+| macOS (Intel and Apple Silicon) | `CuePrism-1.0.3.dmg` |
+| Linux (any distro) | `CuePrism-1.0.3.AppImage` |
+| Debian / Ubuntu / Yathin OS | `cue-prism_1.0.3_amd64.deb` |
 
 ## Opening Prism the first time
 
 Prism is free, so it isn't signed with a paid certificate. Your computer will ask you to confirm the first time you open it. That's normal.
 
 ### Windows: "Windows protected your PC" (SmartScreen)
-1. Run `CuePrism-Setup-1.0.0.exe` (or the portable `.exe`).
+1. Run `CuePrism-Setup-1.0.3.exe` (or the portable `.exe`).
 2. When the blue SmartScreen box appears, click **More info**.
 3. Click **Run anyway**.
 
@@ -52,8 +54,8 @@ If macOS says the app "is damaged", open Terminal and run:
 On newer macOS versions you can also go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ### Linux
-- **AppImage**: `chmod +x CuePrism-1.0.0.AppImage && ./CuePrism-1.0.0.AppImage` (some distros need `libfuse2`).
-- **.deb**: `sudo apt install ./cue-prism_1.0.0_amd64.deb`, then open **Prism** from your apps menu.
+- **AppImage**: `chmod +x CuePrism-1.0.3.AppImage && ./CuePrism-1.0.3.AppImage` (some distros need `libfuse2`).
+- **.deb**: `sudo apt install ./cue-prism_1.0.3_amd64.deb`, then open **Prism** from your apps menu.
 
 ## Make Prism your default browser
 Go to **⋮ → Prism settings → Default browser → Make default**. On Windows, this opens *Settings → Default apps*, where you pick **Prism** as your web browser.

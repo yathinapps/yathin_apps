@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile</title>
+<link rel="stylesheet" href="/pages.css">
+<style>
+  html, body { background: transparent; min-height: 0; height: 100%; overflow: hidden; }
+  .pop { position: absolute; inset: 0; background: var(--card); border-radius: 24px; border: 1px solid color-mix(in srgb, var(--outline) 70%, transparent); display: flex; flex-direction: column; overflow: hidden; animation: in .14s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 20px 14px; }
+  .av { width: 64px; height: 64px; border-radius: 32px; display: grid; place-items: center; background: var(--surface2); color: var(--muted); overflow: hidden; position: relative; font-size: 26px; font-weight: 700; }
+  .av.user { background: linear-gradient(135deg, #7c4dff, #00bcd4); color: #fff; }
+  .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .av svg { width: 38px; height: 38px; }
+  .nm { font-size: 17px; font-weight: 500; margin-top: 10px; }
+  .em { color: var(--muted); font-size: 13px; }
+  .chip { display: inline-block; margin-top: 8px; font-size: 11.5px; padding: 3px 10px; border-radius: 10px; background: var(--primary-soft); color: var(--text); }
+  .note { margin: 4px 16px 0; padding: 12px 14px; border-radius: 16px; background: var(--surface); font-size: 13px; line-height: 1.45; display: flex; gap: 10px; align-items: flex-start; }
+  .note svg.i { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--primary); }
+  .actions { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; margin-top: auto; }
+  .actions .btn { justify-content: center; width: 100%; }
+  .gbtn { background: #fff !important; color: #1f1f1f !important; border: 1px solid #dadce0 !important; }
+  .gbtn svg.g { width: 18px; height: 18px; }
+  .err { color: var(--danger); font-size: 12.5px; text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="pop" id="pop"></div>
+<script src="/common.js"></script>
+<script>
+const pop = document.getElementById('pop');
+function render(a) {
+  if (a && a.signedIn) {
+    const letter = escapeHtml(String(a.name || a.email)[0].toUpperCase());
+    pop.innerHTML = `<div class="head"><div class="av user">${letter}${a.pic ? `<img src="${escapeHtml(a.pic)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}</div>
+      <div class="nm">${escapeHtml(a.name || '')}</div><div class="em">${escapeHtml(a.email)}</div>
+      <span class="chip">${a.kid === false ? 'Yathin AI account' : 'Yathin AI account · Kid-safe on'}</span></div>
+      <div class="actions"><button class="btn tonal" id="wp">Change wallpaper</button><button class="btn" id="out">Sign out</button></div>`;
+    document.getElementById('wp').onclick = () => cue.invoke('customize');
+    document.getElementById('out').onclick = () => cue.invoke('account:signout');
+  } else {
+    pop.innerHTML = `<div class="head"><div class="av">${PERSON_ICON}</div><div class="nm">Guest</div><div class="em">Not signed in</div></div>
+      <div class="note" id="guest-note"><svg class="i" viewBox="0 0 24 24"><path d="${ICONS.info}"/></svg><span>${escapeHtml(GUEST_TEXT)}</span></div>
+      <div class="actions"><button class="btn gbtn" id="in">${GOOGLE_G}Sign in with Google</button><div class="err" id="err"></div></div>`;
+    document.getElementById('in').onclick = async () => {
+      try { await cue.invoke('account:signin'); } catch (e) { document.getElementById('err').textContent = errText(e); }
+    };
+  }
+  cue.invoke('overlay:size', { height: a && a.signedIn ? 300 : 320 });
+}
+cue.on('account', render);
+cue.invoke('account:get').then(render);
+addEventListener('keydown', e => { if (e.key === 'Escape') cue.invoke('overlay:close'); });
+</script>
+</body>
+</html>

@@ -172,3 +172,9 @@ body.incognito #incog-badge svg { width: 18px; height: 18px; }
 #updatebar #upd-msg { flex: 1; }
 #updatebar .upd-btn { height: 26px; padding: 0 14px; border-radius: 13px; border: 0; background: #1a73e8; color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
 #updatebar .upd-btn:hover { filter: brightness(1.08); }
+
+/* profile button (Yathin AI account / guest mode) */
+#profile-btn .avatar { position: relative; width: 26px; height: 26px; border-radius: 13px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, #7c4dff, #00bcd4); color: #fff; font-weight: 700; font-size: 13px; }
+#profile-btn .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#profile-btn.guest svg { width: 22px; height: 22px; }
+#profile-btn.on { background: var(--hover); }

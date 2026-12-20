@@ -326,7 +326,27 @@ window.prism.on('downloads', d => {
 });
 window.prism.on('downloadStarted', () => { const b = $('#dl-btn'); b.hidden = false; b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
 
-window.prism.on('overlay', kind => $('#apps-btn').classList.toggle('on', kind === 'apps'));
+window.prism.on('overlay', kind => { $('#apps-btn').classList.toggle('on', kind === 'apps'); $('#profile-btn').classList.toggle('on', kind === 'profile'); });
+// Profile button: avatar when signed in to Yathin AI, a person icon in guest mode.
+const PERSON = 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z';
+function showAccount(a) {
+  const b = $('#profile-btn');
+  b.classList.toggle('guest', !(a && a.signedIn));
+  if (a && a.signedIn) {
+    const letter = String(a.name || a.email || '?').trim()[0].toUpperCase();
+    b.innerHTML = '';
+    const av = document.createElement('span'); av.className = 'avatar'; av.textContent = letter;
+    if (a.pic) { const img = document.createElement('img'); img.src = a.pic; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onerror = () => img.remove(); av.appendChild(img); }
+    b.appendChild(av);
+    b.title = `${a.name || ''} (${a.email}) · Yathin AI account`;
+  } else {
+    b.innerHTML = svg(PERSON);
+    b.title = "Guest mode · Sign in to save wallpapers and settings";
+  }
+}
+$('#profile-btn').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); act('profile', { x: r.right }); };
+window.prism.on('account', showAccount);
+window.prism.invoke('account').then(showAccount).catch(() => showAccount(null));
 window.prism.on('fullscreen', fs => document.body.classList.toggle('fullscreen', fs));
 
 // ---------- state ----------

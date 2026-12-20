@@ -1,4 +1,14 @@
-**Prism by Cue · Cue Prism 1.0.2**: a fast, private web browser by Yathin Looops. Created by Yathin Pedamallu.
+**Prism by Cue · Cue Prism 1.0.3**: a fast, private web browser by Yathin Looops. Created by Yathin Pedamallu.
+
+What's new in 1.0.3
+- Sign in with Google: the new profile button (next to the menu) signs you in with your Yathin AI account, the same Google account as Yathin AI on yathinlooops.pages.dev. Sign-in opens in a small window; the session stays on this computer (encrypted where the system allows).
+- Guest mode: until you sign in, the new tab page and the profile menu show a small note, "You're in guest mode. Sign in to save wallpapers and settings.", with a Sign in button. You can dismiss it on the new tab page.
+- New tab wallpapers (signed-in accounts): click Customize at the bottom right of the new tab page.
+  - Colors: 300 solid colours in a palette grid, plus a custom colour picker.
+  - Photos: 900 photographs (Lorem Picsum, Unsplash License) in categories: Warm, Soft, Sea & sky, Green, Bright, Dark, Black & white. The photo is downloaded once at your screen's resolution and kept on this computer, and the photographer is credited in the corner.
+  - Make with Yathin AI: describe a wallpaper, pick a style (Photo, Painting, Anime, Minimal, Dreamy) and Yathin AI paints it for your screen, free. Kid-safe mode stays on for kids accounts (and accounts that haven't set their age), keeps pictures friendly and blocks unsafe words.
+  - Your choice is saved per account on this computer. Guests see the picker locked with "Sign in to change wallpaper".
+- 1.0.1 and 1.0.2 users get this update automatically.
 
 What's new in 1.0.2
 - New Cue Prism logo: a four-point star ribbon in orange, yellow, cyan and navy for the app icon (taskbar, dock, Start menu, tabs), and the new lowercase "cue prism" name logo with three colored dots on the new tab page, the About page and the Settings, History, Downloads and Bookmarks pages. Dark mode uses a light version of the name logo.
@@ -21,10 +31,10 @@ What's new in 1.0.1
 
 | Download | For |
 |---|---|
-| `CuePrism-Setup-1.0.2.exe` | Windows 10/11 installer (updates itself) |
-| `CuePrism-Portable-1.0.2.exe` | Windows portable (no install) |
-| `CuePrism-1.0.2.dmg` | macOS (Intel + Apple Silicon) |
-| `CuePrism-1.0.2.AppImage` | Linux (any distro, x64, updates itself) |
-| `cue-prism_1.0.2_amd64.deb` | Debian / Ubuntu / Yathin OS |
+| `CuePrism-Setup-1.0.3.exe` | Windows 10/11 installer (updates itself) |
+| `CuePrism-Portable-1.0.3.exe` | Windows portable (no install) |
+| `CuePrism-1.0.3.dmg` | macOS (Intel + Apple Silicon) |
+| `CuePrism-1.0.3.AppImage` | Linux (any distro, x64, updates itself) |
+| `cue-prism_1.0.3_amd64.deb` | Debian / Ubuntu / Yathin OS |
 
 The apps are free and not code-signed, so Windows and macOS show a warning the first time you open them. See the [README](https://github.com/yathinapps/yathin_apps/tree/main/browser#readme) for the one-time steps.

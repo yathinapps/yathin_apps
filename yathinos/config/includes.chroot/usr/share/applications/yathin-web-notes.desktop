@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+GenericName=Notes
+Comment=Notebooks on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://www.onenote.com/notebooks
+Icon=yathin-web-notes
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=notes;notebook;note;journal;
+StartupNotify=false

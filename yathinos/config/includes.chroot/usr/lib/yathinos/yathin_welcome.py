@@ -266,7 +266,7 @@ class Welcome(Adw.ApplicationWindow):
         for t in tiles + [self.chrome_tile,
                   self.tile("network-wireless", "Connect to Wi-Fi", "Pick a network and type its password",
                             lambda *_: yc.spawn(["yathin-wifi"])),
-                  self.tile("yathin-ms-365", "Office & Microsoft", "Word, Excel, PowerPoint, Outlook, Teams…",
+                  self.tile("yathin-web-apps", "Online Apps", "Docs, sheets, slides, mail and cloud files on the web",
                             lambda *_: yc.spawn(["yathin-webapp", "https://www.office.com/"])),
                   self.tile("yathin-dev", "Yathin Dev", "Code in Python, Java, Go, Rust… or make a Discord bot",
                             lambda *_: yc.spawn(["yathin-dev"])),

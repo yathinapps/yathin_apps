@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+GenericName=Mail
+Comment=Email and calendar on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://outlook.live.com/mail/
+Icon=yathin-web-mail
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=mail;email;e-mail;inbox;calendar;
+StartupNotify=false

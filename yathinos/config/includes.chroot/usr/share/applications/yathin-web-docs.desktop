@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Docs Online
+GenericName=Docs Online
+Comment=Write documents on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://www.office.com/launch/word
+Icon=yathin-web-docs
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=docs;document;docx;word processor;write;letter;essay;
+StartupNotify=false

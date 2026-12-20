@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Cloud Drive
+GenericName=Cloud Drive
+Comment=Your files in the cloud, on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://onedrive.live.com/
+Icon=yathin-web-drive
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=cloud;drive;files;storage;backup;photos;
+StartupNotify=false

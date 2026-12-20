@@ -24,9 +24,9 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
   Connected/Couldn't connect, Disconnect, Forget, a Wi-Fi on/off switch and Ethernet status. It uses
   NetworkManager (nmcli). Wi-Fi firmware for Intel, Realtek, Atheros and Broadcom chips is included
   (Debian's non-free-firmware).
-- **Office & Microsoft** app folder: Word, Excel, PowerPoint, Outlook, OneDrive, Clipchamp, Microsoft 365, Teams,
-  To Do and OneNote open on the web in the browser (sign in with a Microsoft account). Word, Outlook and
-  Clipchamp are on the dock.
+- **Online Apps** folder: Docs Online, Sheets Online, Slides Online, Mail, Cloud Drive, Notes, Team Chat, Tasks,
+  Video Editor and All Online Apps open the web versions in the default browser (Prism), with our own icons.
+  Docs Online, Mail and Video Editor are on the dock.
 - The ISO bundles the newest **Prism** release instead of a fixed version.
 - **Windows apps**: Wine (64-bit and 32-bit) is built in. Double-click an `.exe` or `.msi` in Files, or open
   **Run Windows app** and pick one. The first time, the Windows setup (`~/.wine`) is made quietly in the

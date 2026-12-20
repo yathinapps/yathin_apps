@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Slides Online
+GenericName=Slides Online
+Comment=Slides and presentations on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://www.office.com/launch/powerpoint
+Icon=yathin-web-slides
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=slides;presentation;pptx;slideshow;deck;
+StartupNotify=false

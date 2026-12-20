@@ -1,5 +1,5 @@
 #!/bin/sh
-# Opens a web app (Office & Microsoft launchers) in the built-in browser.
+# Opens a web app (the Online Apps launchers, yathin-web-*.desktop) in the built-in browser.
 #   yathin-webapp URL
 # Cue Prism (Electron) has no --app=URL window mode yet; it opens URLs given on its command line
 # as a tab, and it is the default browser when bundled, so xdg-open lands there. If a later Prism

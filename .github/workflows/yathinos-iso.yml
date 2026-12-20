@@ -65,7 +65,7 @@ jobs:
           done
           sh -n yathinos/config/hooks/normal/0100-yathinos.hook.chroot && bash -n yathinos/build.sh
           A=yathinos/config/includes.chroot/usr/share/applications
-          desktop-file-validate $A/yathin-ms-*.desktop $A/yathin-wifi.desktop \
+          desktop-file-validate $A/yathin-web-*.desktop $A/yathin-wifi.desktop \
             $A/yathin-wine.desktop $A/yathin-terminal.desktop $A/yathin-code.desktop $A/yathin-dev.desktop \
             $A/yathin-blocks.desktop $A/yathin-scratch.desktop \
             yathinos/config/includes.chroot/etc/xdg/autostart/yathin-demo-tour.desktop
@@ -215,7 +215,7 @@ jobs:
           ISOF=$WORK/out/$ISO
           mkdir -p qemu-shots
           # boot the live kernel straight from the ISO with yathinos.demo=1: the demo tour in the live session
-          # opens Wi-Fi, the app grid (Office & Microsoft), Yathin Dev, Yathin Blocks and Kids Mode and writes
+          # opens Wi-Fi, the app grid (Online Apps), Yathin Dev, Yathin Blocks and Kids Mode and writes
           # "YDEMO <name>" to the serial port when each is on screen
           LS=$(xorriso -indev "$ISOF" -ls /live/ 2>/dev/null | tr -d "'")
           K=$(echo "$LS" | grep -o 'vmlinuz[^ ]*' | head -1); I=$(echo "$LS" | grep -o 'initrd[^ ]*' | head -1)

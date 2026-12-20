@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sheets Online
+GenericName=Sheets Online
+Comment=Spreadsheets on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://www.office.com/launch/excel
+Icon=yathin-web-sheets
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=sheets;spreadsheet;xlsx;table;budget;numbers;
+StartupNotify=false

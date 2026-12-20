@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Team Chat
+GenericName=Team Chat
+Comment=Chat and video calls on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://teams.live.com/
+Icon=yathin-web-chat
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=chat;video;call;meeting;team;class;
+StartupNotify=false

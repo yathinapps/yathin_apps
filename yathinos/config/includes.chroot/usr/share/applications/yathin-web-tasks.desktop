@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tasks
+GenericName=Tasks
+Comment=Lists and tasks on the web. Opens in the browser; sign in with your account
+Exec=/usr/bin/yathin-webapp https://to-do.live.com/
+Icon=yathin-web-tasks
+Terminal=false
+Categories=Office;X-Yathin-WebApps;
+Keywords=tasks;todo;to do;lists;reminders;
+StartupNotify=false

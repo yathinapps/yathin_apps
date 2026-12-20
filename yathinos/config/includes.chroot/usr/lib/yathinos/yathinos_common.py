@@ -54,7 +54,7 @@ DEFAULTS = {
     # Personalize
     "style": "light",               # auto | light | dark  (auto = dark from 19:00 to 07:00)
     "accent": "purple",
-    "wallpaper": "lilac",           # a live design id (wallanim.DESIGNS) or "custom"
+    "wallpaper": "yathin",          # a live design id (wallanim.DESIGNS) or "custom"
     "live_enabled": True,           # animated wallpaper
     "live_pause_battery": True,
     "live_speed": "normal",         # normal | slow

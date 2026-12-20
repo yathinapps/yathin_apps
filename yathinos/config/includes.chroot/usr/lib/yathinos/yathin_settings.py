@@ -324,7 +324,9 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.wall_stack.set_visible_child_name("dark" if Adw.StyleManager.get_default().get_dark() else "light")
         page.add(wg)
         og = Adw.PreferencesGroup()
-        r, _ = switch_row("Animated wallpaper", "Moves gently; pauses when a window is maximized, when locked or idle",
+        r, _ = switch_row("Animated background",
+                          "Moves gently; pauses when a window is maximized or full screen, when locked or idle, "
+                          "and in Power Saver. Off shows the still picture",
                           self.s.get("live_enabled", True), self.on_live)
         og.add(r)
         r, _ = switch_row("Pause on battery", "Saves power when the charger is unplugged",

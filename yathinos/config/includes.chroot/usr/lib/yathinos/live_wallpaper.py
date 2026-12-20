@@ -5,7 +5,7 @@ GNOME 43 has no video wallpapers, so this draws in a GTK3 desktop-type window pe
 (below every window, no input, not in the dock, Alt+Tab or the overview), like the DING
 desktop-icons extension. Frames are rendered at a small internal size with cairo (wallanim.py)
 and scaled up, at 20 fps. It pauses when a maximized or fullscreen window covers the desktop,
-when the screen is locked or idle, and on battery (setting). If anything fails it hides itself
+when the screen is locked or idle, in Power Saver mode, and on battery (setting). If anything fails it hides itself
 and GNOME's static PNG of the same wallpaper shows instead.
 
   yathin-live-wallpaper                 run (once per session; autostart)
@@ -79,6 +79,12 @@ class Live:
                                                  "/org/freedesktop/UPower", "org.freedesktop.UPower", None)
         except Exception:
             self.upower = None
+        self.ppd = None           # power-profiles-daemon: pause in Power Saver mode
+        try:
+            self.ppd = Gio.DBusProxy.new_sync(sysbus, Gio.DBusProxyFlags.NONE, None, "net.hadess.PowerProfiles",
+                                              "/net/hadess/PowerProfiles", "net.hadess.PowerProfiles", None)
+        except Exception:
+            self.ppd = None
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         except Exception:
@@ -282,6 +288,11 @@ class Live:
                 v = self.upower.get_cached_property("OnBattery")
                 on_batt = bool(v.unpack()) if v is not None else False
             self.pause["battery"] = on_batt
+            saver = False
+            if self.ppd is not None:
+                v = self.ppd.get_cached_property("ActiveProfile")
+                saver = v is not None and v.unpack() == "power-saver"
+            self.pause["power_saver"] = saver
         if any(self.pause.values()):
             self.stop_fast()
         else:

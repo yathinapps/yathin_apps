@@ -21,6 +21,10 @@ def _hex(h):
 
 # id -> (name, style, light palette, dark palette); palette = (bg top, bg bottom, [colours])
 DESIGNS = [
+    # the default: the Yathin OS logo's cyan, amber and coral ribbons on navy
+    ("yathin", "Yathin", "brand",
+     ("#f5f7fd", "#e8ecf8", ["#00b4e6", "#f5a300", "#f4552f", "#2a2275"]),
+     ("#0a0c26", "#120f38", ["#03d1ff", "#ffae00", "#ff5d39", "#2b2480"])),
     ("lilac", "Lilac", "blobs",
      ("#f8f5fd", "#f3eefc", ["#c4aaff", "#ffc4d6", "#a0d4ff", "#ffd6a0", "#b6e8ca"]),
      ("#14121e", "#1b1730", ["#4f378b", "#7d5260", "#265482", "#6e5028", "#28644f"])),
@@ -59,7 +63,7 @@ SOFT = {"blobs", "mesh", "bokeh", "aurora"}     # soft gradients: fine at a smal
 def internal_width(style):
     """Internal render width for the live wallpaper (scaled up on screen). Keeps CPU low."""
     return 240 if style in SOFT else 280 if style == "ripples" else 360
-DEFAULT = "lilac"
+DEFAULT = "yathin"
 
 
 def design_name(did):
@@ -317,6 +321,56 @@ class Scene:
             g.add_color_stop_rgba(1, c[0], c[1], c[2], 0.2)
             cr.set_source(g)
             cr.fill()
+
+
+    def _brand(self, cr, w, h, t):
+        """Three ribbons (cyan, amber, coral) leave a navy bar on the left and fan out to the right,
+        drifting slowly like the Yathin OS logo breathing. 3 ribbons x 2 passes x 25 points per frame."""
+        n = 24
+        yc = h * 0.56
+        bar_end = w * 0.22
+        # soft glow behind the fan
+        self.soft(cr, w * 0.58, yc, max(w, h) * 0.55, self.col(0), 0.10 if self.dark else 0.07)
+        self.soft(cr, w * 0.75, h * 0.85, max(w, h) * 0.45, self.col(2), 0.08 if self.dark else 0.06)
+        bh = h * 0.05
+        for i, off in ((2, 1.0), (1, 0.08), (0, -1.0)):          # coral, amber, cyan (cyan on top)
+            p = self.p[i]
+            c = self.col(i)
+            ph = p[1] * TAU
+            mid, ths = [], []
+            for k in range(n + 1):
+                u = k / n
+                x = bar_end + (w * 1.05 - bar_end) * u
+                fan = u * u * (3 - 2 * u)                       # smoothstep: tight at the bar, wide at the right
+                drift = math.sin(t * (0.10 + 0.05 * p[0]) + ph + u * 2.2) * h * 0.045 * fan
+                drift += math.sin(t * 0.07 + p[2] * TAU + u * 3.1) * h * 0.02 * fan
+                mid.append((x, yc + off * fan * h * 0.30 + drift))
+                ths.append(bh * 0.5 + h * (0.05 + 0.012 * math.sin(t * 0.13 + ph + u * 4)) * fan)
+            for grow, alpha in ((2.4, 0.09 if self.dark else 0.07), (1.0, 0.95 if self.dark else 0.9)):
+                cr.move_to(mid[0][0], mid[0][1] - ths[0] / 2)
+                for (x, y), th in zip(mid[1:], ths[1:]):
+                    cr.line_to(x, y - th * grow / 2)
+                for (x, y), th in zip(reversed(mid), reversed(ths)):
+                    cr.line_to(x, y + th * grow / 2)
+                cr.close_path()
+                g = cairo.LinearGradient(bar_end, 0, w, 0)
+                g.add_color_stop_rgba(0, c[0], c[1], c[2], alpha * 0.55)
+                g.add_color_stop_rgba(0.35, c[0], c[1], c[2], alpha)
+                g.add_color_stop_rgba(1, c[0], c[1], c[2], alpha * 0.85)
+                cr.set_source(g)
+                cr.fill()
+
+        # the navy bar the ribbons split from (drawn over the ribbons' roots)
+        nb = self.col(3)
+        a_bar = 1.0 if self.dark else 0.85
+        g = cairo.LinearGradient(0, 0, bar_end + w * 0.06, 0)
+        g.add_color_stop_rgba(0, nb[0], nb[1], nb[2], 0.0)
+        g.add_color_stop_rgba(0.3, nb[0], nb[1], nb[2], a_bar)
+        g.add_color_stop_rgba(bar_end / (bar_end + w * 0.06), nb[0], nb[1], nb[2], a_bar)
+        g.add_color_stop_rgba(1, nb[0], nb[1], nb[2], 0.0)
+        cr.set_source(g)
+        cr.rectangle(-1, yc - bh / 2, bar_end + w * 0.06, bh)
+        cr.fill()
 
 
 def render_png(did, dark, path, w, h, t=0.0):

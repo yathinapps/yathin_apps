@@ -1,0 +1,3 @@
+#!/bin/sh
+# one-time first-login notice on Apple T2 Macs whose built-in keyboard isn't working yet
+exec /usr/bin/python3 -c 'import sys; sys.path.insert(0, "/usr/lib/yathinos"); import hardware_page; sys.exit(hardware_page.t2_notice_main(sys.argv))' "$@"

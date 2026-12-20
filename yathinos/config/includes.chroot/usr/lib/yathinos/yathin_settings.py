@@ -3,7 +3,7 @@
 Kids Mode, Feedback & Help and About Yathin OS.
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page wifi|personalize|shield|magic|face|ai|kids|feedback|about|account]
+  yathin-settings [--page wifi|personalize|shield|magic|face|ai|kids|hardware|feedback|about|account]
   yathin-settings --magic on|off|toggle      (Quick Settings toggle)
   yathin-settings --apply                    (login: push saved shortcuts + style into GNOME)
 """
@@ -55,6 +55,7 @@ PAGES = [  # name, title, icon
     ("face", "Face Cursor", "yathin-face-cursor-symbolic"),
     ("ai", "Yathin AI", "yathin-ai-symbolic"),
     ("kids", "Kids Mode", "yathin-kids-symbolic"),
+    ("hardware", "Hardware", "input-keyboard-symbolic"),
     ("feedback", "Feedback & Help", "mail-send-symbolic"),
     ("about", "About", "help-about-symbolic"),
 ]
@@ -231,7 +232,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         builders = {"wifi": self.wifi_page, "personalize": self.personalize_page, "shield": self.shield_page,
                     "magic": self.magic_page,
                     "face": self.face_page, "ai": self.ai_page, "kids": self.kids_page,
-                    "feedback": self.feedback_page,
+                    "feedback": self.feedback_page, "hardware": self.hardware_page,
                     "about": self.about_page}
         self.rows = {}
         for name, title, icon in PAGES:
@@ -939,6 +940,11 @@ class SettingsWindow(Adw.ApplicationWindow):
                        else "Thanks! Feedback #%s sent." % rid, 5)
             return False
         threading.Thread(target=work, daemon=True).start()
+
+    # ---------------------------------------------------------------- Hardware
+    def hardware_page(self):
+        from hardware_page import HardwarePage
+        return HardwarePage(self.toast)
 
     # ---------------------------------------------------------------- Kids Mode
     def kids_page(self):

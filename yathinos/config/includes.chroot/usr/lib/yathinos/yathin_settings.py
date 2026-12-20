@@ -3,7 +3,7 @@
 Kids Mode, Feedback & Help and About Yathin OS.
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page wifi|personalize|accounts|shield|magic|face|ai|kids|hardware|feedback|about|account]
+  yathin-settings [--page wifi|personalize|accounts|shield|magic|face|ai|kids|hardware|power|updates|feedback|about|account]
   yathin-settings --magic on|off|toggle      (Quick Settings toggle)
   yathin-settings --apply                    (login: push saved shortcuts + style into GNOME)
 """
@@ -57,6 +57,8 @@ PAGES = [  # name, title, icon
     ("ai", "Yathin AI", "yathin-ai-symbolic"),
     ("kids", "Kids Mode", "yathin-kids-symbolic"),
     ("hardware", "Hardware", "input-keyboard-symbolic"),
+    ("power", "Battery & Power", "battery-good-symbolic"),
+    ("updates", "Updates", "software-update-available-symbolic"),
     ("feedback", "Feedback & Help", "mail-send-symbolic"),
     ("about", "About", "help-about-symbolic"),
 ]
@@ -234,6 +236,7 @@ class SettingsWindow(Adw.ApplicationWindow):
                     "magic": self.magic_page,
                     "face": self.face_page, "ai": self.ai_page, "kids": self.kids_page,
                     "feedback": self.feedback_page, "hardware": self.hardware_page,
+                    "power": self.power_page, "updates": self.updates_page,
                     "about": self.about_page}
         self.rows = {}
         for name, title, icon in PAGES:
@@ -953,6 +956,14 @@ class SettingsWindow(Adw.ApplicationWindow):
     def hardware_page(self):
         from hardware_page import HardwarePage
         return HardwarePage(self.toast)
+
+    def power_page(self):
+        from power_page import PowerPage
+        return PowerPage(self.toast)
+
+    def updates_page(self):
+        from updates_page import UpdatesPage
+        return UpdatesPage(self.toast, open_wifi=lambda: (self.side.select_row(self.rows["wifi"]), None)[1])
 
     # ---------------------------------------------------------------- Kids Mode
     def kids_page(self):

@@ -1,0 +1,21 @@
+# Yathin OS system tools: Drivers app, power modes, plug and play, creator tools (see hooks/normal/0600-system-tools)
+# ---- Drivers app: hardware detection (lspci is in pciutils) ----
+usbutils
+hwinfo
+# ---- power modes (GNOME 43 Quick Settings shows Power Saver / Balanced / Performance with this) ----
+power-profiles-daemon
+# ---- plug and play: sound, Bluetooth, USB drives, printers ----
+pipewire-pulse
+wireplumber
+bluez
+gnome-bluetooth-sendto
+udisks2
+gvfs-backends
+gvfs-fuse
+cups
+cups-pk-helper
+system-config-printer
+# ---- creator tools: clipboard history (Super+V), GNOME screen recording ----
+gpaste-2
+gnome-shell-extension-gpaste
+gstreamer1.0-pipewire

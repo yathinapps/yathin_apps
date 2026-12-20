@@ -1,0 +1,60 @@
+#!/bin/sh
+# Yathin OS system tools: Drivers, power modes, plug and play, creator tools, privacy and lower idle RAM.
+# Runs in the chroot at build time. Packages: package-lists/system-tools.list.chroot
+set -e
+echo "== system tools hook =="
+
+# ---- helpers ----
+chmod 755 /usr/lib/yathinos/drivers-root /usr/lib/yathinos/update-root /usr/bin/yathin-drivers \
+          /usr/bin/yathin-screen-recorder
+python3 -m py_compile /usr/lib/yathinos/drivers_detect.py /usr/lib/yathinos/apt_components.py \
+  /usr/lib/yathinos/updates_core.py /usr/lib/yathinos/updates_page.py /usr/lib/yathinos/power_core.py \
+  /usr/lib/yathinos/power_page.py /usr/lib/yathinos/yathin_drivers.py
+
+# ---- Debian's contrib + non-free-firmware on the installed system (non-free is added by Drivers on demand).
+#      Only Debian's own servers are touched; no other repo is added or enabled. ----
+python3 -c 'import sys; sys.path.insert(0, "/usr/lib/yathinos"); import apt_components as a; print("apt sources:", a.ensure(["contrib", "non-free-firmware"]) or "already fine")' || true
+
+# ---- plug and play services ----
+for s in power-profiles-daemon.service bluetooth.service cups.service udisks2.service; do
+  systemctl enable "$s" 2>/dev/null && echo "enabled $s" || echo "WARN: no $s"
+done
+systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
+for t in powerprofilesctl lpstat system-config-printer udisksctl hwinfo lsusb lspci gpaste-client bluetoothctl; do
+  command -v $t >/dev/null || echo "WARN: $t missing"
+done
+dpkg -s pipewire-pulse wireplumber >/dev/null 2>&1 && echo "sound: PipeWire + WirePlumber" || echo "WARN: PipeWire missing"
+
+# ---- clipboard history: turn on the GPaste GNOME Shell extension next to ours ----
+D=/etc/dconf/db/local.d/00-yathinos
+EXT=GPaste@gnome-shell-extensions.gnome.org
+if [ -d "/usr/share/gnome-shell/extensions/$EXT" ] && [ -f "$D" ] && ! grep -q "$EXT" "$D"; then
+  sed -i "s/^enabled-extensions=\[\(.*\)\]/enabled-extensions=[\1, '$EXT']/" "$D"
+  echo "GPaste extension enabled (Super+V)"
+else
+  echo "WARN: GPaste extension not found or already enabled"
+fi
+# the GPaste "Clipboard History" launcher is ours (yathin-clipboard.desktop); hide GPaste's own settings tile
+for f in /usr/share/applications/org.gnome.GPaste.Ui.desktop; do
+  [ -f "$f" ] && { grep -q '^NoDisplay=true' "$f" || sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$f"; }
+done
+
+# ---- privacy: no telemetry. popularity-contest is never installed; remove it if anything pulled it in ----
+if dpkg -s popularity-contest >/dev/null 2>&1; then
+  apt-get purge -y -q popularity-contest && echo "removed popularity-contest"
+fi
+rm -f /etc/popularity-contest.conf
+
+# ---- lower idle RAM: no file indexer and no calendar-alarm agent at login ----
+# Files still searches by name without the indexer (GNOME's simple search engine).
+systemctl --global mask tracker-miner-fs-3.service tracker-extract-3.service tracker-writeback-3.service \
+  2>/dev/null || true
+for f in /etc/xdg/autostart/tracker-miner-fs-3.desktop /etc/xdg/autostart/tracker-extract-3.desktop \
+         /etc/xdg/autostart/org.gnome.Evolution-alarm-notify.desktop; do
+  [ -f "$f" ] && { grep -q '^Hidden=true' "$f" || echo 'Hidden=true' >> "$f"; }
+done
+
+dconf update || true
+update-desktop-database -q /usr/share/applications || true
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+echo "== system tools hook done =="

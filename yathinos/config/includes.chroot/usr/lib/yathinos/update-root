@@ -1,0 +1,35 @@
+#!/bin/sh
+# Yathin Settings > Updates root helper (run through pkexec).
+#   update-root check     apt-get update, then prints UPGRADABLE:<n>
+#   update-root install   apt-get update + upgrade (new dependencies allowed, nothing removed)
+# It uses the apt sources already on the system (Debian and Debian security). It never adds or
+# re-enables a Yathin OS apt repo. Progress goes to stdout as APT::Status-Fd lines (dlstatus:/pmstatus:)
+# plus STAGE:/UPGRADABLE:/DONE/FAILED: markers that Yathin Settings reads (updates_core.parse_status).
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+APT="apt-get -q -o APT::Status-Fd=1 -o Dpkg::Use-Pty=0"
+count() {
+  n=$(apt-get -s -o Debug::NoLocking=1 upgrade --with-new-pkgs 2>/dev/null | grep -c '^Inst ')
+  echo "UPGRADABLE:$n"
+}
+refresh() {
+  echo "STAGE:update"
+  # a source that fails (offline mirror, bad key) only warns; the others still refresh
+  $APT update 2>&1
+  rc=$?
+  [ $rc -ne 0 ] && echo "W: apt-get update exited with $rc"
+  return 0
+}
+case "$1" in
+  check)
+    refresh; count; echo DONE ;;
+  install)
+    refresh
+    echo "STAGE:upgrade"
+    if $APT -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+         upgrade --with-new-pkgs 2>&1; then
+      count; echo DONE
+    else
+      echo "FAILED:apt-get upgrade failed"; exit 1
+    fi ;;
+  *) echo "usage: update-root check|install"; exit 2 ;;
+esac

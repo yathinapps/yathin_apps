@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+"""Drivers root helper (run through pkexec by the Drivers app).
+  drivers-root install PKG [PKG...]   only packages in drivers_detect.ALLOWED
+  drivers-root mac-t2                 runs /usr/lib/yathinos/mac-t2-install, if it exists
+  drivers-root sources                makes sure Debian's contrib + non-free-firmware are enabled
+"""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/yathinos")
+import apt_components  # noqa: E402
+import drivers_detect  # noqa: E402
+
+ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C")
+BASE = ["contrib", "non-free-firmware"]
+
+
+def apt(*args):
+    return subprocess.call(["apt-get", "-q", "-o", "APT::Status-Fd=1", "-o", "Dpkg::Use-Pty=0"] + list(args), env=ENV)
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    cmd = argv[1]
+    if cmd == "sources":
+        print("changed:", apt_components.ensure(BASE) or "nothing")
+        return 0
+    if cmd == "mac-t2":
+        if not os.path.exists(drivers_detect.MAC_T2):
+            print("E: Mac T2 support isn't on this system")
+            return 1
+        return subprocess.call([drivers_detect.MAC_T2], env=ENV)
+    if cmd == "install":
+        pkgs = argv[2:]
+        bad = [p for p in pkgs if p not in drivers_detect.ALLOWED]
+        if not pkgs or bad:
+            print("E: not allowed: %s" % " ".join(bad or ["(nothing to install)"]))
+            return 2
+        need = list(BASE)
+        if any(drivers_detect.ALLOWED[p] == "non-free" for p in pkgs):
+            need.append("non-free")
+        ch = apt_components.ensure(need)
+        if ch:
+            print("Enabled %s in %s" % (" ".join(need), " ".join(ch)))
+        if "broadcom-sta-dkms" in pkgs or "nvidia-driver" in pkgs:
+            pkgs = pkgs + ["linux-headers-amd64"]       # DKMS drivers build against the kernel headers
+        apt("update")
+        rc = apt("install", "-y", *pkgs)
+        print("DONE" if rc == 0 else "FAILED:apt-get install exited with %d" % rc)
+        return rc
+    print("E: unknown command %s" % cmd)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

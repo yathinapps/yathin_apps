@@ -1,0 +1,3 @@
+#!/bin/sh
+# Drivers: recommended graphics, Wi-Fi, printer and Mac T2 drivers, installed in one click
+exec /usr/bin/python3 /usr/lib/yathinos/yathin_drivers.py "$@"

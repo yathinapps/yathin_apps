@@ -1,0 +1,13 @@
+#!/bin/sh
+# Screen Recorder: opens Kooha when it's installed; otherwise Cue Store installs it from Flathub.
+# (GNOME's own recorder also works: press Print Screen and pick the video button, or Ctrl+Shift+Alt+R.)
+APP=io.github.seadve.Kooha
+if command -v flatpak >/dev/null 2>&1 && flatpak info "$APP" >/dev/null 2>&1; then
+  exec flatpak run "$APP" "$@"
+fi
+for s in cue-store yathin-cuestore; do
+  command -v "$s" >/dev/null 2>&1 && exec "$s" --install "$APP"
+done
+notify-send -i yathin-screen-recorder "Screen Recorder" \
+  "Press Print Screen and choose the video button to record your screen." 2>/dev/null || true
+exit 0

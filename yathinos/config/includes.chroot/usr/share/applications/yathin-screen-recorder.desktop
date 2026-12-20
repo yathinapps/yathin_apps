@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Recorder
+Comment=Record your screen as a video (Kooha, installed from Cue Store the first time)
+Exec=yathin-screen-recorder
+Icon=yathin-screen-recorder
+Categories=GTK;AudioVideo;Recorder;
+Keywords=record;recorder;screencast;video;capture;screen;
+StartupNotify=false

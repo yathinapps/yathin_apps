@@ -1,0 +1,28 @@
+# Yathin OS system tools (0.2.2): clipboard history on Super+V, Print Screen = GNOME screenshot/recording,
+# USB drives open by themselves. The GPaste extension is turned on by hooks/normal/0600-system-tools.
+
+# Super+V opens the clipboard history (GPaste) instead of the notification list (still on Super+M)
+[org/gnome/shell/keybindings]
+toggle-message-tray=['<Super>m']
+show-screenshot-ui=['Print']
+screenshot=['<Shift>Print']
+screenshot-window=['<Alt>Print']
+show-screen-recording-ui=['<Ctrl><Shift><Alt>r']
+
+[org/gnome/GPaste]
+show-history='<Super>v'
+max-history-size=100
+trim-items=true
+track-extension-state=true
+images-support=true
+
+# plug and play: mount USB drives and phones when they're plugged in and open them in Files
+[org/gnome/desktop/media-handling]
+automount=true
+automount-open=true
+autorun-never=false
+
+# no usage statistics are collected or sent
+[org/gnome/desktop/privacy]
+send-software-usage-stats=false
+report-technical-problems=false

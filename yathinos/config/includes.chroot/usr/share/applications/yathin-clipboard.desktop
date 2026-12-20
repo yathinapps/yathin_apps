@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard History
+Comment=Everything you copied, to paste again (Super+V)
+Exec=gpaste-client ui
+Icon=yathin-clipboard
+Categories=GTK;Utility;
+Keywords=clipboard;copy;paste;history;gpaste;
+StartupNotify=true

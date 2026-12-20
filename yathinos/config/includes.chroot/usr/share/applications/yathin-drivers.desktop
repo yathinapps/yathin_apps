@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Drivers
+Comment=Install recommended drivers for graphics, Wi-Fi, printers and Macs
+Exec=yathin-drivers
+Icon=yathin-drivers
+StartupWMClass=yathin-drivers
+Categories=GTK;Settings;HardwareSettings;
+Keywords=driver;drivers;nvidia;amd;radeon;intel;graphics;gpu;wifi;broadcom;realtek;printer;firmware;mac;t2;
+StartupNotify=true

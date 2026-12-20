@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yathin AI Voice · Say “Hey Yathin”</title>
+<link rel="canonical" href="https://yathinlooops.pages.dev/yathinai/voice/">
+<meta name="description" content="Yathin AI Voice: a free voice assistant in your browser. Say “Hey Yathin” to ask anything, set alarms, reminders and timers, get the weather, convert units and more. Part of Yathin Looops.">
+<meta property="og:title" content="Yathin AI Voice"><meta property="og:description" content="Say “Hey Yathin”. A free voice assistant in your browser."><meta property="og:image" content="https://yathinlooops.pages.dev/promo/yathin-ai-free-app.jpg">
+<meta name="theme-color" content="#140f24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../yathinai_icon.png?v=3"><link rel="apple-touch-icon" href="../icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:Geist,system-ui,sans-serif;color:#f6f0ff;background:radial-gradient(900px 600px at 50% 30%,#2a1850 0,#140f24 60%,#0b0816 100%);min-height:100vh;display:flex;flex-direction:column}
+a{color:#f5b8e0}
+header{display:flex;align-items:center;gap:10px;padding:14px 18px}
+header img{width:34px;height:34px;border-radius:10px}
+header b{font-size:18px;background:linear-gradient(90deg,#f472b6,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+header .sp{flex:1}
+.ib{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:8px 14px;font:600 13px Geist,sans-serif;cursor:pointer}
+.ib:active,.big:active{transform:scale(1.05)}
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:0 16px 20px;gap:14px}
+#orbWrap{position:relative;width:min(62vw,300px);aspect-ratio:1;margin-top:8px;cursor:pointer}
+#orb{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd6f2 0,#f472b6 22%,#8b5cf6 55%,#3b1d78 80%);box-shadow:0 0 60px 10px rgba(167,139,250,.35),inset -20px -30px 60px rgba(20,8,50,.6);animation:breathe 4s ease-in-out infinite;transition:filter .3s,box-shadow .3s}
+#orb::after{content:"";position:absolute;inset:-14%;border-radius:50%;border:2px solid rgba(244,114,182,.0);transition:border-color .3s}
+#orbWrap.armed #orb{animation-duration:3s}
+#orbWrap.awake #orb{box-shadow:0 0 110px 30px rgba(244,114,182,.75),inset -20px -30px 60px rgba(20,8,50,.4);filter:brightness(1.25) saturate(1.2);animation:listen 1s ease-in-out infinite}
+#orbWrap.awake #orb::after{border-color:rgba(244,114,182,.6);animation:ring 1.2s ease-out infinite}
+#orbWrap.thinking #orb{animation:spin 1.4s linear infinite;filter:hue-rotate(40deg)}
+#orbWrap.speaking #orb{animation:talk .45s ease-in-out infinite alternate;box-shadow:0 0 90px 24px rgba(167,139,250,.6)}
+#orbWrap.ringing #orb{animation:talk .25s ease-in-out infinite alternate;filter:hue-rotate(-60deg) brightness(1.3)}
+@keyframes breathe{50%{transform:scale(1.04)}}@keyframes listen{50%{transform:scale(1.09)}}@keyframes talk{to{transform:scale(1.1)}}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes ring{from{transform:scale(.9);opacity:1}to{transform:scale(1.3);opacity:0}}
+#status{font-size:15px;color:#cfc3ea;min-height:20px;text-align:center}
+#heard{font-size:18px;color:#fff;min-height:24px;text-align:center;max-width:640px}
+#reply{font-size:20px;line-height:1.45;text-align:center;max-width:680px;min-height:28px;color:#fde7f6}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.big{border:0;border-radius:999px;padding:14px 26px;font:700 16px Geist,sans-serif;color:#fff;background:linear-gradient(135deg,#8b5cf6,#ec4899);cursor:pointer;box-shadow:0 8px 24px rgba(236,72,153,.35)}
+#typeRow{display:flex;gap:8px;width:min(560px,100%)}
+#typeRow input{flex:1;min-width:0;padding:12px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font:15px Geist,sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;width:min(980px,100%)}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px}
+.card h2{font-size:16px;margin:0 0 10px}
+.card .note{font-size:12.5px;color:#bdb0da;margin:8px 0 0}
+.list{display:flex;flex-direction:column;gap:6px}
+.it{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;font-size:14px}
+.it .k{font-size:18px}.it .tx{flex:1;min-width:0}.it .tx small{display:block;color:#bdb0da}
+.it button{background:none;border:0;color:#f5b8e0;cursor:pointer;font:600 13px Geist,sans-serif}
+form.add{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+form.add input,form.add select,.card select{padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#211838;color:#fff;font:14px Geist,sans-serif;min-width:0}
+form.add .full{grid-column:1/-1}
+label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:14px}
+#ringBox{position:fixed;inset:0;background:rgba(10,5,25,.82);display:none;align-items:center;justify-content:center;z-index:9;flex-direction:column;gap:16px;text-align:center;padding:20px}
+#ringBox.on{display:flex}#ringBox h3{font-size:30px;margin:0}
+#tmr{font-variant-numeric:tabular-nums}
+.hint{font-size:13px;color:#bdb0da;text-align:center;max-width:640px}
+footer{text-align:center;color:#a99bc8;font-size:13px;padding:18px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<header>
+  <img src="../yathinai_icon.png?v=3" alt=""><b>Yathin AI Voice</b><span class="sp"></span>
+  <span id="acct"></span>
+  <button class="ib" id="installBtn" style="display:none">Install app</button>
+</header>
+<main>
+  <div id="orbWrap" role="button" tabindex="0" aria-label="Tap to talk"><div id="orb"></div></div>
+  <div id="status">Starting…</div>
+  <div id="heard" aria-live="polite"></div>
+  <div id="reply" aria-live="polite"></div>
+  <div class="row">
+    <button class="big" id="talk">🎙️ Tap to talk</button>
+    <button class="ib" id="stopBtn">■ Stop</button>
+  </div>
+  <form id="typeRow" autocomplete="off"><input id="typeIn" placeholder="Or type: set a timer for 5 minutes" aria-label="Type a command"><button class="ib">Send</button></form>
+  <div class="hint" id="hint"></div>
+  <div class="cards">
+    <section class="card" id="alarmsCard">
+      <h2>⏰ Alarms &amp; reminders</h2>
+      <div class="list" id="alarmList"></div>
+      <form class="add" id="addForm">
+        <select id="aKind" aria-label="Type"><option value="alarm">Alarm</option><option value="reminder">Reminder</option></select>
+        <input type="datetime-local" id="aAt" aria-label="When" required>
+        <input class="full" id="aText" placeholder="What to remind you about (optional)" aria-label="Reminder text" maxlength="120">
+        <button class="ib full" id="aSave">Add</button>
+      </form>
+      <p class="note">⚠️ Alarms ring only while this page (or the installed app) is open. Installing the app and keeping it open works best. With notifications on, you'll also get a notification.</p>
+      <button class="ib" id="notifBtn" style="margin-top:8px">🔔 Turn on notifications</button>
+    </section>
+    <section class="card">
+      <h2>⏱️ Timers &amp; stopwatch</h2>
+      <div class="list" id="timerList"></div>
+      <div class="it" id="swRow" style="display:none"><span class="k">⏱️</span><span class="tx">Stopwatch <b id="swTime">0:00.0</b></span><button id="swStop">Stop</button></div>
+      <p class="note">Say “set a timer for 10 minutes”, “start the stopwatch”, “convert 5 miles to km”, “what is 15% of 80”, “what's the weather tomorrow”, “open Destin Time”, “tell me a joke” or “play a sound”.</p>
+    </section>
+    <section class="card">
+      <h2>⚙️ Settings</h2>
+      <label class="sw">Wake word “Hey Yathin” <input type="checkbox" id="sWake"></label>
+      <label class="sw">Kid-safe mode <input type="checkbox" id="sKid"></label>
+      <label class="sw">Voice <select id="sVoice" style="max-width:60%"></select></label>
+      <label class="sw">Speed <input type="range" id="sRate" min="0.7" max="1.4" step="0.1"></label>
+      <p class="note" id="wakeNote"></p>
+      <p class="note">Yathin AI answers come from your <a href="../">Yathin AI</a> account (no key needed). Building your own robot? See the <a href="../api/">API</a> and <a href="../robot/studio/">Robot Studio</a>.</p>
+    </section>
+  </div>
+</main>
+<div id="ringBox" role="alertdialog" aria-live="assertive"><div style="font-size:60px">⏰</div><h3 id="ringTitle">Alarm</h3><div id="ringText"></div><div class="row"><button class="big" id="ringStop">Stop</button><button class="ib" id="ringSnooze">Snooze 5 min</button></div></div>
+<footer>Yathin AI · Part of Yathin Looops · Created by Yathin Pedamallu · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy</a></footer>
+<script src="../yai-signin.js?v=1"></script>
+<script src="voice.js?v=1"></script>
+</body>
+</html>

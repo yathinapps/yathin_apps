@@ -152,7 +152,7 @@ jobs:
             sudo docker run --rm -v "$(dirname "$I"):/i:ro" debian:bookworm sh -c \
               "apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends initramfs-tools-core zstd xz-utils cpio >/dev/null \
                && D=\$(mktemp -d) && unmkinitramfs /i/$(basename "$I") \$D && cat \$(find \$D -path '*/conf/modules' | head -1)" > "$M" || true
-            grep -qx 'apple-bce' "$M" 2>/dev/null || { echo "::error::apple-bce is not listed in the initramfs conf/modules ($I)"; cat "$M"; exit 1; }
+            grep -qE '^[[:space:]]*apple-bce([[:space:]].*)?$' "$M" 2>/dev/null || { echo "::error::apple-bce is not listed in the initramfs conf/modules ($I)"; cat "$M"; exit 1; }
             echo "conf/modules lists $(grep -vc '^#' "$M") modules, apple-bce included"
           done
           grep -c 'safe input mode' /tmp/isoc/grub.cfg /tmp/isoc/live.cfg || echo "::warning::safe input mode boot entry missing"

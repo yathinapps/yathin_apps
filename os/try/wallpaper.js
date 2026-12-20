@@ -5,6 +5,9 @@
   "use strict";
   var TAU = Math.PI * 2;
   var DESIGNS = {
+    yathin: { name: "Yathin", style: "brand",
+      light: ["#f5f7fd", "#e8ecf8", ["#00b4e6", "#f5a300", "#f4552f", "#2a2275"]],
+      dark: ["#0a0c26", "#120f38", ["#03d1ff", "#ffae00", "#ff5d39", "#2b2480"]] },
     lilac: { name: "Lilac", style: "blobs",
       light: ["#f8f5fd", "#f3eefc", ["#c4aaff", "#ffc4d6", "#a0d4ff", "#ffd6a0", "#b6e8ca"]],
       dark: ["#14121e", "#1b1730", ["#4f378b", "#7d5260", "#265482", "#6e5028", "#28644f"]] },
@@ -24,7 +27,7 @@
   function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   function Scene(id, dark) {
-    var d = DESIGNS[id] || DESIGNS.lilac, pal = dark ? d.dark : d.light;
+    var d = DESIGNS[id] || DESIGNS.yathin, pal = dark ? d.dark : d.light;
     this.id = id; this.style = d.style; this.dark = dark;
     this.top = pal[0]; this.bottom = pal[1]; this.cols = pal[2].map(hex);
     var s = 0; for (var i = 0; i < id.length; i++) s += id.charCodeAt(i);
@@ -105,10 +108,42 @@
     }
   };
 
+  /* The default: the Yathin OS logo's cyan, amber and coral ribbons leaving a navy bar and fanning out,
+     drifting slowly (same maths as wallanim.py _brand). */
+  Scene.prototype._brand = function (c, w, h, t) {
+    var n = 24, yc = h * 0.56, barEnd = w * 0.22, bh = h * 0.05, dark = this.dark, self = this;
+    this.soft(c, w * 0.58, yc, Math.max(w, h) * 0.55, this.col(0), dark ? 0.10 : 0.07);
+    this.soft(c, w * 0.75, h * 0.85, Math.max(w, h) * 0.45, this.col(2), dark ? 0.08 : 0.06);
+    [[2, 1.0], [1, 0.08], [0, -1.0]].forEach(function (r) {
+      var i = r[0], off = r[1], p = self.p[i], col = self.col(i), ph = p[1] * TAU, mid = [], ths = [];
+      for (var k = 0; k <= n; k++) {
+        var u = k / n, x = barEnd + (w * 1.05 - barEnd) * u, fan = u * u * (3 - 2 * u);
+        var drift = Math.sin(t * (0.10 + 0.05 * p[0]) + ph + u * 2.2) * h * 0.045 * fan
+                  + Math.sin(t * 0.07 + p[2] * TAU + u * 3.1) * h * 0.02 * fan;
+        mid.push([x, yc + off * fan * h * 0.30 + drift]);
+        ths.push(bh * 0.5 + h * (0.05 + 0.012 * Math.sin(t * 0.13 + ph + u * 4)) * fan);
+      }
+      [[2.4, dark ? 0.09 : 0.07], [1.0, dark ? 0.95 : 0.9]].forEach(function (pass) {
+        var grow = pass[0], a = pass[1];
+        c.beginPath(); c.moveTo(mid[0][0], mid[0][1] - ths[0] / 2);
+        for (var k = 1; k <= n; k++) c.lineTo(mid[k][0], mid[k][1] - ths[k] * grow / 2);
+        for (k = n; k >= 0; k--) c.lineTo(mid[k][0], mid[k][1] + ths[k] * grow / 2);
+        c.closePath();
+        var g = c.createLinearGradient(barEnd, 0, w, 0);
+        g.addColorStop(0, rgba(col, a * 0.55)); g.addColorStop(0.35, rgba(col, a)); g.addColorStop(1, rgba(col, a * 0.85));
+        c.fillStyle = g; c.fill();
+      });
+    });
+    var nb = this.col(3), ab = dark ? 1.0 : 0.85, L = barEnd + w * 0.06;
+    var g = c.createLinearGradient(0, 0, L, 0);
+    g.addColorStop(0, rgba(nb, 0)); g.addColorStop(0.3, rgba(nb, ab)); g.addColorStop(barEnd / L, rgba(nb, ab)); g.addColorStop(1, rgba(nb, 0));
+    c.fillStyle = g; c.fillRect(-1, yc - bh / 2, L, bh);
+  };
+
   /* A live wallpaper bound to a canvas: small internal size, scaled up by CSS. */
   function Live(canvas, opts) {
     this.canvas = canvas; this.ctx = canvas.getContext("2d");
-    this.id = (opts && opts.id) || "lilac"; this.dark = !!(opts && opts.dark);
+    this.id = (opts && opts.id) || "yathin"; this.dark = !!(opts && opts.dark);
     this.speed = 1; this.animate = true; this.t0 = performance.now(); this.last = 0; this.running = false;
     this.scene = new Scene(this.id, this.dark); this.size();
     var self = this; window.addEventListener("resize", function () { self.size(); self.draw(self.time()); });

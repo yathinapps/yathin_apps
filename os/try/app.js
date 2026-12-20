@@ -27,12 +27,12 @@
     set: function (k, v) { try { localStorage.setItem("yos-try-" + k, JSON.stringify(v)); } catch (e) {} }
   };
   var S = {
-    dark: store.get("dark", false), wall: store.get("wall", "lilac"), accent: store.get("accent", "#6750a4"),
+    dark: store.get("dark", false), wall: store.get("wall2", "yathin"), accent: store.get("accent", "#6750a4"),
     animate: store.get("animate", true), kids: false, volume: 60, brightness: 100,
     wifi: { on: true, connected: null, connecting: null, known: {} },
     shield: { firewall: true, updates: true, safe: true, block: true, copy: true, remote: true }
   };
-  if (!YWall.DESIGNS[S.wall]) S.wall = "lilac";
+  if (!YWall.DESIGNS[S.wall]) S.wall = "yathin";
   var small = function () { return window.innerWidth < 760 || window.innerHeight < 520; };
   document.body.classList.toggle("small", small() || matchMedia("(pointer: coarse)").matches);
 
@@ -77,7 +77,7 @@
     } },
     Downloads: { type: "dir", kids: (function () { var k = {}; k["yathinos-" + VERSION + "-amd64.iso"] = { type: "iso" }; return k; })() },
     Pictures: { type: "dir", kids: {
-      "Wallpapers": { type: "dir", kids: { "Lilac.png": { type: "wall", id: "lilac" }, "Ocean.png": { type: "wall", id: "ocean" }, "Aurora.png": { type: "wall", id: "aurora" }, "Ribbons.png": { type: "wall", id: "ribbons" } } },
+      "Wallpapers": { type: "dir", kids: { "Yathin.png": { type: "wall", id: "yathin" }, "Lilac.png": { type: "wall", id: "lilac" }, "Ocean.png": { type: "wall", id: "ocean" }, "Aurora.png": { type: "wall", id: "aurora" }, "Ribbons.png": { type: "wall", id: "ribbons" } } },
       "Screenshot.png": { type: "img" }
     } },
     Music: { type: "dir", kids: { "Looops theme.ogg": { type: "music" } } },
@@ -319,7 +319,7 @@
     if (wall) wall.set(null, d);
     refreshSettings();
   }
-  function setWall(id) { S.wall = id; store.set("wall", id); if (wall) wall.set(id); if (lockWall) lockWall.set(id); refreshSettings(); }
+  function setWall(id) { S.wall = id; store.set("wall2", id); if (wall) wall.set(id); if (lockWall) lockWall.set(id); refreshSettings(); }
   function setAccent(c) { S.accent = c; store.set("accent", c); document.documentElement.style.setProperty("--accent", c); refreshSettings(); }
   function setKids(on) {
     S.kids = on; $("#tbKids").classList.toggle("hidden", !on);
@@ -539,7 +539,7 @@
       });
       c.appendChild(walls);
       var list = h("div", { class: "list" });
-      list.appendChild(row("Animated wallpaper", "Moves gently in the background", sw(S.animate, function () { S.animate = !S.animate; store.set("animate", S.animate); wall.animate = S.animate; draw(); }, "Animated wallpaper")));
+      list.appendChild(row("Animated background", "Moves gently; off shows the still picture", sw(S.animate, function () { S.animate = !S.animate; store.set("animate", S.animate); wall.animate = S.animate; draw(); }, "Animated background")));
       var acc = h("div", { class: "accents" });
       ["#6750a4", "#0061a4", "#006a60", "#386a20", "#7d5260", "#984061", "#9c4146", "#8b5000", "#5b5f71"].forEach(function (col) {
         acc.appendChild(h("button", { class: S.accent === col ? "on" : "", style: "background:" + col, "aria-label": "Accent " + col, onclick: function () { setAccent(col); } }));

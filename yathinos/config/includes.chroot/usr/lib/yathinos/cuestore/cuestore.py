@@ -61,6 +61,15 @@ list.cs-list { border-radius: 16px; }
 """
 
 
+def fetch_feed(url):
+    """The Community feed: a local file (tests) or the web, cached for 3 hours."""
+    if url.startswith("file://"):
+        import json
+        with open(url[7:], encoding="utf-8") as f:
+            return json.load(f)
+    return flathub._cached("community:" + url, lambda: flathub._get(url), 3 * 3600)
+
+
 def kids_on(force=False):
     if force or os.environ.get("YATHINOS_KIDS") == "1":
         return True
@@ -190,8 +199,7 @@ class CueStore(Adw.Application):
                 self.open_submit()
             else:
                 self.stack.set_visible_child_name(a.page)
-        bg(lambda: submit.community(lambda u: flathub._cached("community:" + u, lambda: flathub._get(u), 3 * 3600)),
-           self.got_community)
+        bg(lambda: submit.community(fetch_feed), self.got_community)
 
     def build_window(self):
         self.win = Adw.ApplicationWindow(application=self, title="Cue Store")
@@ -311,7 +319,9 @@ class CueStore(Adw.Application):
         img = Gtk.Image()
         self.icons.apply(img, app, 56)
         top.append(img)
-        top.append(label(f["title"], "cs-btitle", wrap=True))
+        tl = label(f["title"], "cs-btitle", wrap=True)
+        tl.set_wrap_mode(0)  # whole words only
+        top.append(tl)
         v.append(top)
         v.append(label(f["text"], wrap=True))
         b.set_child(v)

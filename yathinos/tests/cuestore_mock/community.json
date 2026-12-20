@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "apps": [
+    {"id": "star-notes", "name": "Star Notes", "short": "Quick notes with stars and colours", "full": "A sample Community app used in screenshots.",
+     "category": "Productivity", "age": "Everyone", "source": "flathub", "target": "io.github.example.StarNotes",
+     "dev": "Example Dev", "website": "https://example.com", "kid_safe": true, "approved": "2026-12-19"},
+    {"id": "maze-web", "name": "Maze Runner Web", "short": "A browser maze game", "full": "A sample web app.",
+     "category": "Games", "age": "Teen", "source": "web", "target": "https://example.com/maze/",
+     "dev": "Example Games", "website": "https://example.com", "approved": "2026-12-19"}
+  ]
+}

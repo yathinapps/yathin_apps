@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yathin AI API · Free AI for your apps and robots</title>
+<link rel="canonical" href="https://yathinlooops.pages.dev/yathinai/api/">
+<meta name="description" content="The free Yathin AI API: OpenAI-compatible chat completions and a simple /v1/ask endpoint for homemade robots, Raspberry Pi and ESP32. Free keys, no credit card. Part of Yathin Looops.">
+<meta property="og:title" content="Yathin AI API · Free"><meta property="og:description" content="Put Yathin AI in your own apps and homemade robots. Free keys."><meta property="og:image" content="https://yathinlooops.pages.dev/promo/yathin-ai-free-app.jpg">
+<link rel="icon" href="../yathinai_icon.png?v=3">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Geist,system-ui,sans-serif;color:#1d1d1f;background:radial-gradient(1200px 600px at 10% -10%,#f9d6ef 0,transparent 60%),radial-gradient(900px 500px at 100% 0,#dcd3ff 0,transparent 60%),#f6f3fb;min-height:100vh}
+a{color:#7c3aed}
+header{display:flex;align-items:center;gap:12px;max-width:1000px;margin:0 auto;padding:18px 20px}
+header img{width:40px;height:40px;border-radius:12px}
+header .t{font-weight:700;font-size:20px;background:linear-gradient(90deg,#ec4899,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent}
+header nav{margin-left:auto;display:flex;gap:14px;font-size:14px;flex-wrap:wrap}
+header nav a{text-decoration:none;color:#444}
+main{max-width:1000px;margin:0 auto;padding:0 20px 40px}
+.hero{padding:30px 0 10px}
+.hero h1{font-size:clamp(30px,5vw,48px);margin:0 0 10px;letter-spacing:-.02em}
+.hero h1 span{background:linear-gradient(90deg,#ec4899,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:18px;color:#555;max-width:640px;margin:0}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.pill{background:#fff;border:1px solid #eadff5;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.card{background:rgba(255,255,255,.78);backdrop-filter:blur(10px);border:1px solid #eee3f7;border-radius:20px;padding:22px;margin:18px 0;box-shadow:0 8px 30px rgba(124,58,237,.06)}
+.card h2{margin:0 0 10px;font-size:22px}
+.btn{border:0;border-radius:999px;padding:10px 18px;font:600 14px Geist,sans-serif;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff}
+.btn.s{background:#fff;color:#7c3aed;border:1px solid #d9c8f5}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:active{transform:scale(1.04)}
+input[type=text]{padding:10px 14px;border-radius:999px;border:1px solid #ddd;font:14px Geist,sans-serif;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:9px 8px;border-bottom:1px solid #f0e8f8;text-align:left}
+code,pre{font-family:"Geist Mono",ui-monospace,monospace}
+pre{background:#1b1530;color:#f3e8ff;border-radius:14px;padding:16px;overflow:auto;font-size:13px;line-height:1.5;margin:10px 0 0}
+.newkey{background:#fff7d6;border:1px solid #f3d36b;border-radius:14px;padding:14px;margin-top:12px;display:none}
+.newkey code{word-break:break-all;font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tabs button{border:1px solid #e3d6f5;background:#fff;border-radius:999px;padding:6px 14px;font:600 13px Geist,sans-serif;cursor:pointer}
+.tabs button.on{background:#7c3aed;color:#fff;border-color:#7c3aed}
+.muted{color:#666;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.mini{background:#fff;border:1px solid #efe6f8;border-radius:16px;padding:16px}
+.mini h3{margin:0 0 6px;font-size:16px}
+.warn{background:#ffeef6;border:1px solid #f6c3dc;border-radius:14px;padding:12px 14px}
+p code,.mini code,.muted code{overflow-wrap:anywhere}
+a.btn{display:inline-block;text-decoration:none}
+.tw{overflow-x:auto;margin-top:14px}
+#kl td:nth-child(2) code{white-space:nowrap}
+@media (max-width:600px){
+ header{flex-wrap:wrap;padding:14px 16px}
+ header nav{margin-left:0;width:100%;gap:6px 12px}
+ main{padding:0 12px 30px}
+ .card{padding:16px}
+ .keys th:nth-child(3),.keys td:nth-child(3){display:none}
+ td,th{padding:8px 5px}
+ #kname{flex:1 1 100%}
+}
+footer{text-align:center;color:#777;font-size:13px;padding:30px 20px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<header>
+  <img src="../yathinai_icon.png?v=3" alt="Yathin AI logo">
+  <div class="t">Yathin AI API</div>
+  <nav><a href="#keys">Keys</a><a href="#docs">Docs</a><a href="#limits">Limits</a><a href="#robot">Build a robot</a><a href="../voice/">Voice</a><a href="../">Yathin AI</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <h1>Put <span>Yathin AI</span> in your apps and robots</h1>
+    <p>A free API for your own apps, games and homemade robots. It's OpenAI-compatible, and there's a simple talk-to-it endpoint for Raspberry Pi and ESP32. No credit card.</p>
+    <div class="pills"><span class="pill">✅ Free</span><span class="pill">🔑 Up to 3 keys</span><span class="pill">🤖 Robot-ready /v1/ask</span><span class="pill">🧩 OpenAI-compatible</span><span class="pill">🌍 Works from any website</span></div>
+  </section>
+
+  <section class="card" id="keys">
+    <h2>Your API keys</h2>
+    <div id="out">
+      <p class="muted">Sign in with Google to make a free key. It's the same account you use in Yathin AI.</p>
+      <div id="gbtn"></div>
+    </div>
+    <div id="age" style="display:none">
+      <p><b>One quick question:</b> how old are you?</p>
+      <div class="row"><button class="btn" id="age13">I'm 13 or older</button><button class="btn s" id="ageKid">I'm under 13</button></div>
+    </div>
+    <div id="kidmsg" class="warn" style="display:none">👋 <b>Ask a parent.</b> API keys are for grown-up accounts. A parent can make a key on their own Google account and help you build your robot.</div>
+    <div id="in" style="display:none">
+      <div class="row" style="justify-content:space-between"><div class="muted">Signed in as <b id="who"></b></div><button class="btn s" id="out1">Sign out</button></div>
+      <div class="row" style="margin-top:14px"><input type="text" id="kname" maxlength="40" placeholder="Key name, like My robot" aria-label="Key name"><button class="btn" id="mk">Create key</button></div>
+      <div class="newkey" id="nk"><b>Your new key</b> (copy it now: it is shown only once)<br><code id="nkv"></code><div class="row" style="margin-top:8px"><button class="btn" id="cp">Copy</button><span class="muted" id="cpm"></span></div></div>
+      <div class="tw"><table class="keys"><thead><tr><th>Name</th><th>Key</th><th>Created</th><th></th></tr></thead><tbody id="kl"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody></table></div>
+      <p class="muted" id="kerr"></p>
+    </div>
+  </section>
+
+  <section class="card" id="limits">
+    <h2>Limits</h2>
+    <table>
+      <tr><th></th><th>Free</th><th>AI+ accounts (18+)</th></tr>
+      <tr><td>Requests per day, per key</td><td>200</td><td>2,000</td></tr>
+      <tr><td>Requests per minute, per key</td><td>20</td><td>20</td></tr>
+      <tr><td>Keys per account</td><td>3</td><td>3</td></tr>
+      <tr><td>Price</td><td>$0</td><td>included with AI+</td></tr>
+    </table>
+    <p class="muted">Days reset at midnight UTC. When you go over, you get HTTP <code>429</code> with a JSON error that says which limit and when it resets (also in the <code>Retry-After</code> header). Every reply has <code>X-RateLimit-Remaining-Day</code> and <code>X-RateLimit-Remaining-Minute</code> headers. Yathin AI runs on free AI capacity that everyone shares, so on a very busy day you may get a <code>503</code> “busy, try again in a minute”. Keep your key secret: anyone with it can use your requests. Kids accounts can't make keys.</p>
+  </section>
+
+  <section class="card" id="docs">
+    <h2>Docs</h2>
+    <div class="grid">
+      <div class="mini"><h3>POST /v1/ask</h3><p class="muted">For robots and voice. Send <code>{"text": "...", "session": "my-robot"}</code>, get <code>{"reply": "..."}</code>: a short answer that sounds good out loud. It remembers the last 10 turns of each <code>session</code>. Movement requests also return <code>actions</code> like <code>[move:forward 1s]</code>.</p></div>
+      <div class="mini"><h3>POST /v1/chat/completions</h3><p class="muted">OpenAI-compatible. Model <code>yathin-ai</code>, <code>messages</code>, optional <code>stream: true</code> (server-sent events), <code>max_tokens</code>, <code>temperature</code>. Works with the OpenAI SDKs: just change the base URL.</p></div>
+      <div class="mini"><h3>Base URL and key</h3><p class="muted"><code>https://yathin-ai.yathinlooops.workers.dev/v1</code><br>Header: <code>Authorization: Bearer yai_…</code><br>Add <code>"kid": true</code> to any request for kid-safe answers.</p></div>
+    </div>
+    <div class="tabs" role="tablist" id="tabs"><button class="on" data-t="curl">curl</button><button data-t="js">JavaScript</button><button data-t="py">Python</button><button data-t="ino">Arduino / ESP32</button></div>
+    <pre id="code"></pre>
+    <p class="muted"><b>/v1/ask reply:</b> <code>{"reply": "Okay, rolling forward!", "actions": [{"action":"move","dir":"forward","seconds":1}], "raw": "Okay, rolling forward! [move:forward 1s]", "session": "my-robot", "turns": 3}</code>. Errors look like <code>{"error": {"message": "...", "type": "rate_limit_exceeded"}}</code>.</p>
+  </section>
+
+  <section class="card" id="robot">
+    <h2>🤖 Build a robot</h2>
+    <p>Turn a Raspberry Pi (or any computer) into a talking robot that wakes up when you say <b>“Hey Yathin”</b>. Wake word and speech recognition run offline with Vosk, Yathin AI answers through <code>/v1/ask</code>, and it drives motors and an LED from action tags. There's also an ESP32 example and motor firmware.</p>
+    <div class="grid">
+      <div class="mini"><h3>Robot kit (zip)</h3><p class="muted">yathin_robot.py, firmware, ESP32 example and wiring README.</p><a class="btn" href="../robot/yathin-robot-kit.zip" download>Download the kit</a></div>
+      <div class="mini"><h3>Yathin Robot Studio</h3><p class="muted">Code your robot with blocks or Python, test it in the simulator, then send it over USB or Wi-Fi.</p><a class="btn" href="../robot/studio/">Open Studio</a></div>
+      <div class="mini"><h3>Single files</h3><p class="muted"><a href="../robot/yathin_robot.py" download>yathin_robot.py</a> · <a href="../robot/robot_firmware.ino" download>robot_firmware.ino</a> · <a href="../robot/esp32_yathin.ino" download>esp32_yathin.ino</a> · <a href="../robot/README.md">README</a></p></div>
+    </div>
+    <pre>pip install vosk pyttsx3 requests sounddevice
+export YATHIN_API_KEY=yai_your_key_here
+python yathin_robot.py            # say "Hey Yathin, what's a black hole?"
+python yathin_robot.py --text "hello"   # quick test without a microphone</pre>
+  </section>
+</main>
+<footer>Yathin AI · Part of Yathin Looops · Created by Yathin Pedamallu · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy</a></footer>
+<script src="../yai-signin.js?v=1"></script>
+<script>
+const $=s=>document.querySelector(s);
+const BASE="https://yathin-ai.yathinlooops.workers.dev/v1";
+const SN={
+curl:`# Robot-style answer with memory
+curl ${BASE}/ask \\
+  -H "Authorization: Bearer $YATHIN_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"text":"Hey robot, what is the tallest mountain?","session":"my-robot"}'
+
+# OpenAI-compatible chat
+curl ${BASE}/chat/completions \\
+  -H "Authorization: Bearer $YATHIN_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"yathin-ai","messages":[{"role":"user","content":"Write a haiku about robots"}]}'`,
+js:`// Works in the browser or Node 18+ (any website can call it)
+const KEY = "yai_your_key_here"; // keep it out of public code: use a tiny server for public sites
+
+const r = await fetch("${BASE}/chat/completions", {
+  method: "POST",
+  headers: { "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+  body: JSON.stringify({ model: "yathin-ai", messages: [{ role: "user", content: "Tell me a fun fact" }] })
+});
+const j = await r.json();
+console.log(r.ok ? j.choices[0].message.content : j.error.message);
+
+// Or with the OpenAI SDK:  new OpenAI({ apiKey: KEY, baseURL: "${BASE}", dangerouslyAllowBrowser: true })`,
+py:`import os, requests
+
+KEY = os.environ["YATHIN_API_KEY"]
+r = requests.post("${BASE}/ask",
+    headers={"Authorization": f"Bearer {KEY}"},
+    json={"text": "Drive forward and turn on your light", "session": "pi-bot"}, timeout=60)
+data = r.json()
+print(data["reply"])      # Okay! Rolling forward with my light on.
+print(data["actions"])    # [{'action': 'move', 'dir': 'forward', 'seconds': 1}, {'action': 'led', 'on': True}]
+
+# OpenAI SDK:  from openai import OpenAI
+# client = OpenAI(api_key=KEY, base_url="${BASE}")
+# client.chat.completions.create(model="yathin-ai", messages=[{"role": "user", "content": "hi"}])`,
+ino:`// ESP32: type a question in the Serial Monitor (115200), Yathin AI answers.
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <ArduinoJson.h>   // Library Manager: ArduinoJson by Benoit Blanchon
+
+const char* WIFI_NAME = "your-wifi";
+const char* WIFI_PASS = "your-password";
+const char* KEY = "yai_your_key_here";
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin(WIFI_NAME, WIFI_PASS);
+  while (WiFi.status() != WL_CONNECTED) delay(300);
+  Serial.println("Ask me something:");
+}
+
+void loop() {
+  if (!Serial.available()) return;
+  String q = Serial.readStringUntil('\\n'); q.trim(); if (!q.length()) return;
+  WiFiClientSecure tls; tls.setInsecure();      // fine for a hobby robot
+  HTTPClient http; http.begin(tls, "${BASE}/ask");
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Authorization", String("Bearer ") + KEY);
+  JsonDocument req; req["text"] = q; req["session"] = "esp32";
+  String body; serializeJson(req, body);
+  int code = http.POST(body);
+  JsonDocument res; deserializeJson(res, http.getString());
+  if (code == 200) Serial.println(res["reply"].as<String>());
+  else Serial.println(String("Error ") + code + ": " + res["error"]["message"].as<String>());
+  http.end();
+}
+// Full example with motor actions: esp32_yathin.ino in the robot kit`};
+function show(t){document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#code").textContent=SN[t]}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.t));show("curl");
+
+const ago=t=>new Date(t).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"});
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function drawKeys(keys){const tb=$("#kl");if(!keys.length){tb.innerHTML='<tr><td colspan="4" class="muted">No keys yet. Make one above.</td></tr>';return}
+ tb.innerHTML=keys.map(k=>`<tr><td>${esc(k.name)}</td><td><code>${esc(k.preview)}</code></td><td>${ago(k.created)}</td><td><button class="btn s" data-id="${esc(k.id)}">Revoke</button></td></tr>`).join("");
+ tb.querySelectorAll("button").forEach(b=>b.onclick=async()=>{if(!confirm("Revoke this key? Apps and robots using it will stop working."))return;b.disabled=true;const j=await YAI.post({mode:"keys",op:"revoke",id:b.dataset.id,auth:YAI.sess()});if(j.ok)drawKeys(j.keys);else{$("#kerr").textContent=j.message||"Couldn't revoke. Try again.";b.disabled=false}});
+ $("#mk").disabled=keys.length>=3;$("#kname").placeholder=keys.length>=3?"You have 3 keys (the most)":"Key name, like My robot"}
+async function load(){const j=await YAI.post({mode:"keys",op:"list",auth:YAI.sess()}).catch(()=>({}));
+ if(j.error==="kid"){kidView();return}if(j.error==="login_required"){YAI.signOut();return}if(j.ok)drawKeys(j.keys);else $("#kerr").textContent="Couldn't load your keys. Refresh to try again."}
+function kidView(){$("#in").style.display="none";$("#age").style.display="none";$("#out").style.display="none";$("#kidmsg").style.display=""}
+async function render(){const u=YAI.user();$("#kidmsg").style.display="none";$("#age").style.display="none";
+ if(!u){$("#out").style.display="";$("#in").style.display="none";YAI.button($("#gbtn"));return}
+ $("#out").style.display="none";$("#who").textContent=u;
+ if(YAI.kid()){kidView();return}
+ if(localStorage.getItem("yai-kid")===null){const k=await YAI.syncAge();if(k===1){kidView();return}if(k===null||k===undefined){$("#age").style.display="";$("#in").style.display="none";return}}
+ $("#in").style.display="";load()}
+$("#age13").onclick=()=>YAI.answerAge(false);$("#ageKid").onclick=()=>YAI.answerAge(true);
+$("#out1").onclick=()=>YAI.signOut();
+$("#mk").onclick=async()=>{const b=$("#mk");b.disabled=true;$("#kerr").textContent="";
+ const j=await YAI.post({mode:"keys",op:"create",name:$("#kname").value.trim()||"My key",auth:YAI.sess()}).catch(()=>({}));
+ if(j.ok){$("#nkv").textContent=j.key;$("#nk").style.display="block";$("#cpm").textContent="";$("#kname").value="";drawKeys(j.keys)}
+ else if(j.error==="kid")kidView();else{$("#kerr").textContent=j.message||"Couldn't make a key. Try again.";b.disabled=false}};
+$("#cp").onclick=async()=>{try{await navigator.clipboard.writeText($("#nkv").textContent);$("#cpm").textContent="Copied ✓"}catch(e){$("#cpm").textContent="Select the key and copy it"}};
+YAI.onChange(render);render();
+</script>
+</body>
+</html>

@@ -5,10 +5,10 @@
 <script>if(location.hostname==="yathinapps.github.io"){location.replace("https://yathinlooops.pages.dev"+location.pathname.replace(/^\/yathin_apps/,"")+location.search+location.hash)}</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>TextLift · Pull the text out of any video</title>
-<meta name="description" content="Free app: import a video, TextLift finds the text (even animated), removes the background, and lets you drop in a new image or video. Download as image or video." />
+<title>TextLift · Pull the text out of any video · Free MP3/MP4 converter</title>
+<meta name="description" content="Free app: import a video, TextLift finds the text (even animated), removes the background, and lets you drop in a new image or video. Download as image or video. TextLift also converts MP3 and MP4 for free, and your files never leave your device." />
 <meta property="og:title" content="TextLift · Free app" />
-<meta property="og:description" content="Pull the text out of any video and put it on a new background." />
+<meta property="og:description" content="Pull the text out of any video and put it on a new background. Plus a free MP3 / MP4 converter: files never leave your device." />
 <meta property="og:image" content="https://yathinlooops.pages.dev/textlift/textlift_icon.png" />
 <link rel="icon" type="image/png" href="textlift_icon.png" />
 <link rel="apple-touch-icon" href="icon-180.png" />
@@ -86,6 +86,8 @@ select{padding:10px 12px;border-radius:12px;border:1px solid var(--line);backgro
 .it .ed{border:0;background:transparent;color:var(--b);font:600 13px Geist,sans-serif;cursor:pointer;padding:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .lock{font-size:13px;font-weight:600;color:var(--b)}
+.tabs{margin:0 0 18px}.tabs .seg{background:var(--card);border:1px solid var(--line)}.tabs .seg button.on{background:var(--grad);color:#fff}
+@media (max-width:420px){.nav{gap:6px}.nav .pill{padding:8px 10px;font-size:13px}.tabs .seg button{padding:8px 12px}}
 .lim{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--bg);font-size:13px;font-weight:600;margin-top:10px}
 </style>
 </head>
@@ -114,8 +116,46 @@ select{padding:10px 12px;border-radius:12px;border:1px solid var(--line);backgro
 <main>
   <div class="hero">
     <img src="textlift_icon.png" alt="TextLift icon" />
-    <div><h1>TextLift</h1><p>Pull the text out of any video, even animated, and drop it on a new background.</p></div>
+    <div><h1>TextLift</h1><p>Pull the text out of any video, even animated, and drop it on a new background. Now also converts MP3 and MP4, free, right on your device.</p></div>
   </div>
+  <div class="tabs"><div class="seg" id="tlTabs" role="tablist"><button data-v="lift" class="on" role="tab">Lift text</button><button data-v="conv" role="tab">Convert MP3 · MP4</button></div></div>
+  <div id="viewConv" class="hide">
+  <section class="card" id="convCard">
+    <h2>Convert MP3 · MP4</h2>
+    <p class="sub">Turn a video into an MP3, or an audio file into an MP4. Free, and your file never leaves your device: the converter runs right in your browser.</p>
+    <div class="drop" id="cvDrop" tabindex="0"><b>Drop an audio or video file here or click to choose</b><span class="note">MP3, MP4, M4A, WAV, MOV or WebM · your own files only</span></div>
+    <input type="file" id="cvFile" accept=".mp3,.mp4,.m4a,.wav,.mov,.webm,audio/*,video/*" class="hide" />
+    <div class="msg" id="cvInfo"></div>
+    <div id="cvOpts" class="hide">
+      <label class="f">Convert to</label>
+      <div class="seg" id="cvFmt"><button data-v="mp3" class="on">MP3 · audio only</button><button data-v="mp4">MP4 · video</button></div>
+      <div id="cvMp3Opts"><label class="f">Quality</label>
+        <div class="seg" id="cvRate"><button data-v="copy" class="hide" id="cvRateCopy">Same as file · fastest</button><button data-v="128">128 kbps</button><button data-v="192" class="on">192 kbps</button><button data-v="320">320 kbps</button></div></div>
+      <div id="cvMp4Opts" class="hide">
+        <p class="note" id="cvMp4Note"></p>
+        <div id="cvPicRow" class="hide"><label class="f">Picture for the video</label>
+          <div class="row"><img id="cvPic" alt="Picture for the video" style="width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line)" src="textlift_icon.png" /><button class="btn l" id="cvPicBtn">Pick a picture</button><button class="btn l hide" id="cvPicReset">Use TextLift icon</button></div>
+          <input type="file" id="cvPicFile" accept="image/*" class="hide" /></div>
+      </div>
+      <label class="f">Trim <span class="note">(optional)</span></label>
+      <div class="two"><div><label class="note" for="cvStart">Start</label><input type="text" id="cvStart" value="0:00" inputmode="decimal" /></div><div><label class="note" for="cvEnd">End</label><input type="text" id="cvEnd" value="" inputmode="decimal" /></div></div>
+      <p class="note" id="cvTrimNote">Type a time like 1:05 or 65. Leave as is to keep the whole file.</p>
+      <div class="row" style="margin-top:12px"><button class="btn g" id="cvGo">Convert</button><button class="btn l hide" id="cvStop">Cancel</button></div>
+      <div class="bar hide" id="cvBar"><i></i></div>
+      <div class="msg" id="cvMsg"></div>
+      <div class="row hide" id="cvDone" style="margin-top:6px"><a class="btn g" id="cvDl" style="text-decoration:none" download>Download</a><span class="note" id="cvSize"></span></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>How converting works</h2>
+    <div class="how">
+      <div><b>Stays on your device</b>The converter (FFmpeg) loads into your browser the first time you use it, about 30 MB. Nothing is uploaded.</div>
+      <div><b>Video to MP3</b>Keeps just the sound, at 128, 192 or 320 kbps.</div>
+      <div><b>Audio to MP4</b>Makes a video of your sound with a still picture, ready to share anywhere that wants video.</div>
+    </div>
+  </section>
+  </div>
+  <div id="viewLift">
   <div class="card plusCard" id="plusCard"><b>Have Yathin AI+?</b> <button class="pill" id="plusLogin" style="margin-left:6px">Log in</button>
     <p class="note" style="margin:6px 0 0">Log in with the Google account that has AI+. AI+ unlocks videos up to 15 minutes, 1080p downloads, speed from 0.1× to 7×, every text animation and AI-made backgrounds. TextLift has no age limit: anyone can use it free.</p>
   </div>
@@ -258,6 +298,7 @@ select{padding:10px 12px;border-radius:12px;border:1px solid var(--line);backgro
       <div><b>Your new look</b>Drop in a color, an image, a pasted picture or another video, then download.</div>
     </div>
   </section>
+  </div>
 </main>
 <footer>TextLift · Part of Yathin Looops · Created by Yathin Pedamallu</footer>
 <video id="v" playsinline preload="auto" class="hide" crossorigin="anonymous"></video>
@@ -740,5 +781,115 @@ $("dlVid").onclick=async()=>{
 </script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-textlift/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("tl_seen")){localStorage.setItem("tl_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
 <script>(function(){const b=document.getElementById("themeBtn"),R=document.documentElement;const cur=()=>R.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");const lab=()=>{R.classList.toggle("isdark",cur()==="dark");b.title=cur()==="dark"?"Switch to light":"Switch to dark"};lab();b.onclick=()=>{const n=cur()==="dark"?"light":"dark";R.dataset.theme=n;try{localStorage.setItem("tl-theme",n)}catch(e){}lab()}})();</script>
+<script>/* TextLift Convert: MP3/MP4 in the browser with ffmpeg.wasm (single-thread, no COOP/COEP needed). User's own files only. */
+(function(){
+const $=id=>document.getElementById(id);
+const FF_VER="0.12.15",CORE_VER="0.12.10";
+const FF_BASE="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@"+FF_VER+"/dist/umd/";
+const CORE_BASE="https://cdn.jsdelivr.net/npm/@ffmpeg/core@"+CORE_VER+"/dist/umd/";
+const tabs=$("tlTabs"),vL=$("viewLift"),vC=$("viewConv");
+function show(v){tabs.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));vL.classList.toggle("hide",v!=="lift");vC.classList.toggle("hide",v!=="conv");}
+tabs.onclick=e=>{const b=e.target.closest("button");if(!b)return;show(b.dataset.v);try{history.replaceState(null,"",b.dataset.v==="conv"?"#convert":location.pathname+location.search)}catch(_){}};
+if(/^#conv/.test(location.hash))show("conv");
+window.addEventListener("hashchange",()=>{if(/^#conv/.test(location.hash))show("conv")});
+let file=null,info=null,ff=null,urls=null,busy=false,cancelled=false,outURL=null,pic=null,fmt="mp3",rate="192",dur=0;
+const msg=(t,err)=>{const m=$("cvMsg");m.textContent=t;m.className="msg"+(err?" err":"")};
+const bar=p=>{$("cvBar").classList.remove("hide");$("cvBar").firstElementChild.style.width=Math.max(0,Math.min(100,p))+"%"};
+const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB";
+const fmtT=s=>{s=Math.max(0,s);const m=Math.floor(s/60),r=s-m*60;return m+":"+(r<10?"0":"")+r.toFixed(r%1?1:0)};
+const parseT=v=>{v=String(v||"").trim();if(!v)return null;const p=v.split(":").map(Number);if(p.some(isNaN))return NaN;return p.reduce((a,x)=>a*60+x,0)};
+function seg(id,cb){$(id).onclick=e=>{const b=e.target.closest("button");if(!b||b.classList.contains("hide"))return;$(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));cb(b.dataset.v)}}
+seg("cvFmt",v=>{fmt=v;sync()});seg("cvRate",v=>{rate=v});
+async function blobURL(url,type,onp){const r=await fetch(url);if(!r.ok)throw new Error("Could not download the converter ("+r.status+")");const total=+r.headers.get("content-length")||0;let buf;
+  if(r.body&&total&&onp){const rd=r.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got/total)}buf=new Blob(parts,{type})}else buf=new Blob([await r.arrayBuffer()],{type});
+  return URL.createObjectURL(buf)}
+/* Tiny client for ffmpeg.wasm's worker (classic worker, so it can importScripts the core from a blob URL) */
+function FFClient(workerURL){const w=new Worker(workerURL),pend={},ls=[];let n=0;
+  w.onmessage=({data:{id,type,data}})=>{if(type==="LOG"){ls.forEach(f=>f(data));return}if(type==="PROGRESS")return;const p=pend[id];if(!p)return;delete pend[id];type==="ERROR"?p.no(new Error(data)):p.ok(data)};
+  w.onerror=e=>{Object.values(pend).forEach(p=>p.no(new Error(e.message||"converter crashed")));};
+  const send=(type,data,tr)=>new Promise((ok,no)=>{const id=++n;pend[id]={ok,no};w.postMessage({id,type,data},tr||[])});
+  return{onLog:f=>ls.push(f),load:d=>send("LOAD",d),exec:a=>send("EXEC",{args:a,timeout:-1}),writeFile:(path,data)=>send("WRITE_FILE",{path,data},[data.buffer]),readFile:path=>send("READ_FILE",{path,encoding:"binary"}),deleteFile:path=>send("DELETE_FILE",{path}),terminate:()=>{w.terminate();Object.values(pend).forEach(p=>p.no(new Error("cancelled")))}}}
+let logs=[],logHook=null;
+async function getFF(){if(ff)return ff;
+  msg("Loading the converter (about 30 MB, first time only)…");bar(0);
+  if(!urls){const w=await blobURL(FF_BASE+"814.ffmpeg.js","text/javascript");const c=await blobURL(CORE_BASE+"ffmpeg-core.js","text/javascript");
+    const wa=await blobURL(CORE_BASE+"ffmpeg-core.wasm","application/wasm",p=>{bar(p*100);msg("Loading the converter… "+Math.round(p*100)+"%")});urls={w,c,wa}}
+  const f=FFClient(urls.w);f.onLog(({message})=>{logs.push(message);if(logs.length>400)logs.shift();logHook&&logHook(message)});
+  await f.load({coreURL:urls.c,wasmURL:urls.wa});ff=f;return f}
+async function probe(f){logs=[];try{await f.exec(["-hide_banner","-i","in"])}catch(_){}
+  const L=logs.join("\n"),v=/Stream #\S+.*?Video: (\w+)/.exec(L),a=/Stream #\S+.*?Audio: (\w+)/.exec(L),d=/Duration: (\d+):(\d+):([\d.]+)/.exec(L),sz=/Video: .*?, (\d{2,5})x(\d{2,5})/.exec(L);
+  const isPic=v&&/mjpeg|png|bmp/.test(v[1])&&/attached pic/.test(L);
+  return{v:v&&!isPic?v[1]:null,a:a?a[1]:null,dur:d?(+d[1])*3600+(+d[2])*60+(+d[3]):0,w:sz?+sz[1]:0,h:sz?+sz[2]:0}}
+function quickInfo(f){return new Promise(ok=>{const isA=/^audio\//.test(f.type)||/\.(mp3|m4a|wav)$/i.test(f.name);const el=document.createElement(isA?"audio":"video");el.preload="metadata";el.muted=true;const u=URL.createObjectURL(f);let done=false;
+  const fin=r=>{if(done)return;done=true;URL.revokeObjectURL(u);ok(r)};el.onloadedmetadata=()=>fin({dur:isFinite(el.duration)?el.duration:0,video:!isA&&el.videoWidth>0});el.onerror=()=>fin({dur:0,video:!isA&&!/\.(mp3|m4a|wav)$/i.test(f.name)});setTimeout(()=>fin({dur:0,video:!isA}),8000);el.src=u})}
+function sync(){const hasV=info&&info.video;$("cvMp3Opts").classList.toggle("hide",fmt!=="mp3");$("cvMp4Opts").classList.toggle("hide",fmt!=="mp4");
+  $("cvPicRow").classList.toggle("hide",!(fmt==="mp4"&&!hasV));
+  $("cvMp4Note").textContent=fmt!=="mp4"?"":hasV?"H.264 video with AAC sound. If your video already is, TextLift copies it without re-encoding, so it's fast and keeps full quality.":"Your sound plays over a still picture: the TextLift icon, or one you pick.";
+  const isMp3=file&&(/\.mp3$/i.test(file.name)||file.type==="audio/mpeg");$("cvRateCopy").classList.toggle("hide",!isMp3);
+  if(!isMp3&&rate==="copy"){rate="192";$("cvRate").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v==="192"))}}
+async function pickFile(f){if(!f||busy)return;
+  if(!/^(audio|video)\//.test(f.type)&&!/\.(mp3|mp4|m4a|wav|mov|webm)$/i.test(f.name)){$("cvInfo").className="msg err";$("cvInfo").textContent="Pick an MP3, MP4, M4A, WAV, MOV or WebM file.";return}
+  file=f;resetOut();msg("");$("cvBar").classList.add("hide");
+  info=await quickInfo(f);dur=info.dur||0;
+  const big=f.size>500*1048576;$("cvInfo").className="msg"+(big?" err":"");
+  $("cvInfo").textContent=f.name+" · "+fmtSize(f.size)+(dur?" · "+fmtT(dur):"")+(big?" · This file is over 500 MB. Converting in the browser may be very slow or run out of memory; a shorter trim helps.":"");
+  $("cvStart").value="0:00";$("cvEnd").value=dur?fmtT(dur):"";
+  if(info.video===false&&fmt==="mp3"){}/* keep chosen format */
+  $("cvOpts").classList.remove("hide");sync()}
+$("cvDrop").onclick=()=>$("cvFile").click();$("cvDrop").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("cvFile").click()}};
+$("cvFile").onchange=e=>{pickFile(e.target.files[0]);e.target.value=""};
+["dragenter","dragover"].forEach(t=>$("cvDrop").addEventListener(t,e=>{e.preventDefault();$("cvDrop").classList.add("on")}));
+["dragleave","drop"].forEach(t=>$("cvDrop").addEventListener(t,e=>{e.preventDefault();$("cvDrop").classList.remove("on")}));
+$("cvDrop").addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)pickFile(f)});
+$("cvPicBtn").onclick=()=>$("cvPicFile").click();
+$("cvPicFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;pic=f;const u=URL.createObjectURL(f);$("cvPic").src=u;$("cvPicReset").classList.remove("hide")};
+$("cvPicReset").onclick=()=>{pic=null;$("cvPic").src="textlift_icon.png";$("cvPicReset").classList.add("hide")};
+function resetOut(){$("cvDone").classList.add("hide");if(outURL){URL.revokeObjectURL(outURL);outURL=null}}
+async function picPNG(){/* still image as PNG with even size, max 1280 */
+  const src=pic?URL.createObjectURL(pic):"textlift_icon.png";const img=new Image();img.src=src;await img.decode().catch(()=>{throw new Error("That picture could not be read. Try a JPG or PNG.")});
+  let W,H;if(pic){const s=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));W=Math.max(2,Math.round(img.naturalWidth*s/2)*2);H=Math.max(2,Math.round(img.naturalHeight*s/2)*2)}else{W=H=720}
+  const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  if(pic)x.drawImage(img,0,0,W,H);else{const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#7c3aed");g.addColorStop(.5,"#ec4899");g.addColorStop(1,"#fb923c");x.fillStyle=g;x.fillRect(0,0,W,H);const s=W*.6;x.drawImage(img,(W-s)/2,(H-s)/2,s,s)}
+  if(pic)URL.revokeObjectURL(src);const b=await new Promise(ok=>c.toBlob(ok,"image/png"));return new Uint8Array(await b.arrayBuffer())}
+function outName(ext,trimmed){let b=file.name.replace(/\.[^.]+$/,"")||"textlift";b=b.replace(/[\\/:*?"<>|]+/g,"_").slice(0,80);const same=new RegExp("\\."+ext+"$","i").test(file.name);return b+(trimmed?"-trimmed":same?"-converted":"")+"."+ext}
+function setBusy(b){busy=b;$("cvGo").disabled=b;$("cvStop").classList.toggle("hide",!b);$("cvDrop").style.pointerEvents=b?"none":""}
+$("cvStop").onclick=()=>{if(!busy)return;cancelled=true;try{ff&&ff.terminate()}catch(_){}ff=null;setBusy(false);$("cvBar").classList.add("hide");msg("Cancelled.")};
+$("cvGo").onclick=async()=>{if(!file||busy)return;resetOut();cancelled=false;setBusy(true);
+  try{
+    let s=parseT($("cvStart").value),e=parseT($("cvEnd").value);if(s===null)s=0;
+    if(isNaN(s)||(e!==null&&isNaN(e)))throw new Error("Trim times should look like 1:05 or 65.");
+    const f=await getFF();if(cancelled)return;
+    msg("Reading your file…");bar(0);
+    await f.writeFile("in",new Uint8Array(await file.arrayBuffer()));if(cancelled)return;
+    const p=await probe(f);if(cancelled)return;
+    if(p.dur)dur=p.dur;if(!p.a&&!p.v)throw new Error("No audio or video found in this file.");
+    if(e===null||(dur&&e>dur))e=dur||null;
+    if(s<0||(e!==null&&e<=s))throw new Error("End must be after start.");
+    const trimmed=s>0.05||(e!==null&&dur&&e<dur-0.05);
+    const len=(e!==null?e:dur)-s;
+    const ss=s>0?["-ss",String(s)]:[],tt=trimmed&&e!==null?["-t",String(len)]:[];
+    let args,ext,note="";
+    if(fmt==="mp3"){if(!p.a)throw new Error("This file has no sound, so there is nothing to put in an MP3.");ext="mp3";
+      const copy=rate==="copy"&&p.a==="mp3";args=[...ss,"-i","in",...tt,"-map","0:a:0","-vn","-map_metadata","0"].concat(copy?["-c:a","copy"]:["-c:a","libmp3lame","-b:a",rate+"k"],["-id3v2_version","3","out.mp3"]);note=copy?"copied the sound as is":"MP3 "+rate+" kbps"}
+    else{ext="mp4";
+      if(p.v){const cv=p.v==="h264",ca=!p.a||p.a==="aac";
+        args=[...ss,"-i","in",...tt,"-map","0:v:0"].concat(p.a?["-map","0:a:0"]:[]).concat(cv?["-c:v","copy"]:["-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p","-vf","scale=trunc(iw/2)*2:trunc(ih/2)*2"]).concat(p.a?(ca?["-c:a","copy"]:["-c:a","aac","-b:a","192k"]):[]).concat(["-movflags","+faststart","out.mp4"]);
+        note=cv&&ca?"copied without re-encoding":"H.264 / AAC"}
+      else{await f.writeFile("pic.png",await picPNG());
+        args=["-loop","1","-framerate","1","-i","pic.png",...ss,"-i","in","-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","veryfast","-tune","stillimage","-pix_fmt","yuv420p","-r","1"].concat(p.a==="aac"?["-c:a","copy"]:["-c:a","aac","-b:a","192k"],["-t",String(len>0?len:dur),"-shortest","-movflags","+faststart","out.mp4"]);
+        note="still picture + AAC sound"}}
+    msg("Converting… 0%");bar(0);
+    logHook=m=>{const t=/time=(\d+):(\d+):([\d.]+)/.exec(m);if(t&&len>0){const x=(+t[1])*3600+(+t[2])*60+(+t[3]);const pc=Math.min(99,x/len*100);bar(pc);msg("Converting… "+Math.round(pc)+"%")}};
+    const rc=await f.exec(args);logHook=null;if(cancelled)return;
+    if(rc!==0)throw new Error("The converter could not finish ("+((logs.filter(l=>/error|invalid|not/i.test(l)).pop())||"code "+rc)+").");
+    const data=await f.readFile("out."+ext);
+    try{await f.deleteFile("in");await f.deleteFile("out."+ext);if(!p.v&&fmt==="mp4")await f.deleteFile("pic.png")}catch(_){}
+    if(!data||!data.length)throw new Error("The result came out empty.");
+    const blob=new Blob([data],{type:ext==="mp3"?"audio/mpeg":"video/mp4"});outURL=URL.createObjectURL(blob);
+    const dl=$("cvDl");dl.href=outURL;dl.download=outName(ext,trimmed);dl.textContent="Download "+ext.toUpperCase();
+    $("cvSize").textContent=dl.download+" · "+fmtSize(blob.size)+" · "+note;$("cvDone").classList.remove("hide");bar(100);msg("Done.");
+  }catch(err){logHook=null;if(!cancelled){msg(err&&err.message?err.message:String(err),true);$("cvBar").classList.add("hide");try{ff&&ff.deleteFile("in")}catch(_){}}}
+  finally{if(!cancelled)setBusy(false)}};
+})();</script>
 </body>
 </html>

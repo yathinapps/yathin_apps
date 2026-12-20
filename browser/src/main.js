@@ -1369,6 +1369,31 @@ async function runSmoke(w) {
     wpc.guestAgainDefault = await ntp('!document.body.classList.contains("has-wp")');
     wpc.ok = !!(wpc.guestNote && wpc.profileGuest && wpc.pickerLockedForGuest && wpc.guestCanSet === false && wpc.swatches === 300 && wpc.colorApplied && wpc.photosListed === 900 && wpc.photoApplied && wpc.kidFilter && wpc.guestAgainDefault);
   } catch (err) { report.checks.wallpaper = Object.assign(report.checks.wallpaper || {}, { ok: false, error: String(err && err.message || err) }); }
+
+  // 1.0.5: Sign in with Google runs in the system browser through a 127.0.0.1 loopback listener.
+  try {
+    const si = {};
+    report.checks.signin = si;
+    account.smokeAccount(null);
+    let opened = null, opens = 0;
+    const p = account.signIn(w.win, { open: u => { opened = u; opens++; } });
+    si.waitWindow = await waitFor(() => { const pd = account.pendingSignIn(); return pd && pd.win && !pd.win.isDestroyed() && pd.win.isVisible(); }, 10000);
+    const pd = account.pendingSignIn();
+    si.openedUrl = /^https:\/\/yathinlooops\.pages\.dev\/yathinai\/prism-signin\?port=\d+&state=[a-f0-9]{48}$/.test(opened || '');
+    await sleep(600);
+    si.waitText = await pd.win.webContents.executeJavaScript('document.body.innerText').then(t => t.includes('Finish signing in in your browser') && t.includes('Cancel') && t.includes('Open the page again'));
+    try { fs.writeFileSync(path.join(SMOKE, '20-signin-wait.png'), (await pd.win.webContents.capturePage()).toPNG()); } catch (e) {}
+    const bad = await fetch(`http://127.0.0.1:${pd.port}/cb?state=${'0'.repeat(48)}&cred=a.b.c`).then(r => r.status).catch(e => String(e));
+    si.badStateRejected = bad === 403;
+    await pd.win.webContents.executeJavaScript("document.querySelectorAll('button')[0].click()");
+    await sleep(500);
+    si.reopened = opens === 2 && account.pendingSignIn() !== null;
+    await pd.win.webContents.executeJavaScript("document.querySelectorAll('button')[1].click()");
+    const r = await Promise.race([p, sleep(5000).then(() => null)]);
+    si.cancelled = !!(r && r.cancelled && !r.signedIn);
+    si.closed = !account.pendingSignIn() && pd.win.isDestroyed();
+    si.ok = !!(si.waitWindow && si.openedUrl && si.waitText && si.badStateRejected && si.reopened && si.cancelled && si.closed);
+  } catch (err) { report.checks.signin = Object.assign(report.checks.signin || {}, { ok: false, error: String(err && err.message || err) }); }
   w.closeOverlay();
 
   // Dark theme new tab

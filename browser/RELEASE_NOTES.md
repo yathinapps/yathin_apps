@@ -1,4 +1,9 @@
-**Prism by Cue · Cue Prism 1.0.4**: a fast, private web browser by Yathin Looops. Created by Yathin Pedamallu.
+**Prism by Cue · Cue Prism 1.0.5**: a fast, private web browser by Yathin Looops. Created by Yathin Pedamallu.
+
+What's new in 1.0.5
+- Sign in with Google works again on Windows. Google blocks sign-in inside app windows ("Couldn't sign you in. This browser or app may not be secure"), so Prism now opens the sign-in page in your own web browser. Sign in there, and Prism picks it up right away; the browser tab says "You're signed in to Prism. You can close this tab." While Prism waits, a small window offers Open the page again and Cancel, and the wait ends by itself after 5 minutes.
+- Your Google sign-in goes only to Prism on your own computer (127.0.0.1), and your Yathin AI session stays in Prism, never in a web page.
+- 1.0.1 to 1.0.4 users get this update automatically.
 
 What's new in 1.0.4
 - Scam Guard no longer warns on Microsoft's own web addresses ending in .cloud.microsoft (Word, Excel, PowerPoint and OneNote on the web), so Docs Online, Sheets Online, Slides Online and Notes on Yathin OS open straight away. Typo-domains like icl0ud.com are still caught.

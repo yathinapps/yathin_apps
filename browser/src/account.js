@@ -1,23 +1,25 @@
 // Yathin AI account for Cue Prism: "Sign in with Google", the same account system as
 // https://yathinlooops.pages.dev/yathinai/ (Google ID token -> 30-day Yathin AI session, worker mode "auth").
-// Sign-in runs in a small popup window on the yathinlooops.pages.dev origin (the origin the Google client id
-// allows), so Google's own button works. The popup only hands the Google credential back; the session
-// exchange happens here in the main process and the session token never reaches a web page.
-// Without an account Prism runs in guest mode.
-const { BrowserWindow, safeStorage } = require('electron');
+// Google refuses sign-in inside embedded Electron windows ("This browser or app may not be secure"), so sign-in
+// happens in the user's real default browser (RFC 8252 loopback pattern): Prism starts a one-shot server on
+// 127.0.0.1 (src/signin-loopback.js), opens yathinai/prism-signin on yathinlooops.pages.dev (the origin the
+// Google client id allows) with the port and a random state, and that page hands the Google credential back
+// to the loopback server only. The session exchange happens here in the main process and the session token
+// never reaches a web page. Without an account Prism runs in guest mode.
+const { BrowserWindow, shell, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const loopback = require('./signin-loopback');
 
 const BRAIN = 'https://yathin-ai.yathinlooops.workers.dev';
 const GCID = '148201480683-9894qd6i7mjoqmrujbvq50k0pekqtafs.apps.googleusercontent.com';
-const HOST_PAGE = 'https://yathinlooops.pages.dev/yathinai/privacy';
-const PARTITION = 'persist:yathin-ai-signin';
+const SIGNIN_PAGE = 'https://yathinlooops.pages.dev/yathinai/prism-signin';
 
 let file = null;
 let acct = null;           // { email, name, pic, token, exp, kid }
 let onChange = () => {};
 let ua = null;
-let popup = null;
+let pending = null;        // { win, done, cancel, url } while waiting for the browser
 
 function init(dir, opts = {}) {
   file = path.join(dir, 'account.json');
@@ -80,68 +82,68 @@ async function finish(credential) {
   return info();
 }
 
-// The sign-in page: drawn into a real page of yathinlooops.pages.dev so Google accepts the origin.
-const PAGE_JS = `(() => {
-  if (window.__prismSigninPage) return; window.__prismSigninPage = 1;
-  document.title = 'Sign in to Prism';
-  document.head.innerHTML = '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in to Prism</title>';
-  const css = document.createElement('style');
-  css.textContent = 'html,body{margin:0;height:100%;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:#fdfbff;color:#1c1b22}@media(prefers-color-scheme:dark){html,body{background:#131318;color:#e6e1f0}.card{background:#1f1f27!important}}body{display:grid;place-items:center}.card{background:#fff;border-radius:28px;padding:34px 30px;width:min(380px,88vw);text-align:center;box-shadow:0 6px 30px rgba(60,40,140,.14)}.bar{height:5px;width:120px;margin:0 auto 18px;border-radius:3px;background:linear-gradient(90deg,#ff3b30,#ff9500,#ffd60a,#34c759,#0ab4ff,#5856d6,#af52de)}h1{font-size:22px;margin:0 0 6px}p{margin:0 0 22px;color:#6b6780;font-size:14px}#gbtn{display:flex;justify-content:center;min-height:44px}#msg{margin-top:16px;font-size:13px;color:#b3261e;min-height:18px}small{display:block;margin-top:18px;color:#8b869c;font-size:12px}';
-  document.head.appendChild(css);
-  document.body.innerHTML = '<div class="card"><div class="bar"></div><h1>Sign in to Prism</h1><p>Use your Google account for Yathin AI. Your wallpaper and settings are saved to it.</p><div id="gbtn">Loading Google…</div><div id="msg"></div><small>Same account as Yathin AI on yathinlooops.pages.dev</small></div>';
-  const s = document.createElement('script');
-  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-  s.onerror = () => { document.getElementById('msg').textContent = "Couldn't reach Google. Check your connection."; };
-  s.onload = () => {
-    const el = document.getElementById('gbtn'); el.textContent = '';
-    google.accounts.id.initialize({ client_id: ${JSON.stringify(GCID)}, ux_mode: 'popup', use_fedcm_for_button: false,
-      callback: r => { if (r && r.credential) { window.__prismCred = r.credential; document.getElementById('msg').style.color = '#188038'; document.getElementById('msg').textContent = 'Signing you in…'; } } });
-    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', width: 280 });
-  };
-  document.head.appendChild(s);
-})()`;
+// The small "Finish signing in in your browser" window shown while Prism waits. A local data: page with no
+// preload; its two buttons only change the URL hash, which the main process watches.
+const WAIT_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Sign in to Prism</title><style>
+html,body{margin:0;height:100%;font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;background:#fdfbff;color:#1c1b22;user-select:none}
+@media(prefers-color-scheme:dark){html,body{background:#131318;color:#e6e1f0}button.l{color:#a8c7fa!important}}
+body{display:grid;place-items:center;text-align:center}main{padding:22px 26px}
+.bar{height:5px;width:110px;margin:0 auto 16px;border-radius:3px;background:linear-gradient(90deg,#ff3b30,#ff9500,#ffd60a,#34c759,#0ab4ff,#5856d6,#af52de)}
+h1{font-size:18px;margin:0 0 6px}p{margin:0 0 18px;color:#6b6780;font-size:13px}
+.spin{width:22px;height:22px;margin:0 auto 14px;border:3px solid #d9d4ee;border-top-color:#5856d6;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+button{font:inherit;border:0;border-radius:999px;padding:8px 18px;cursor:pointer;margin:0 4px}
+button.c{background:#e8e3f7;color:#1c1b22}button.l{background:none;color:#0b57d0}
+</style></head><body><main><div class="bar"></div><div class="spin"></div><h1>Finish signing in in your browser</h1>
+<p>We opened a Google sign-in page in your web browser. Come back here when it says you're signed in.</p>
+<button class="l" onclick="location.hash='reopen-'+Date.now()">Open the page again</button>
+<button class="c" onclick="location.hash='cancel-'+Date.now()">Cancel</button></main></body></html>`;
 
-// Opens the sign-in popup. Resolves with info() once signed in, or { signedIn:false, cancelled:true }.
-function signIn(parent) {
-  if (popup && !popup.isDestroyed()) { popup.focus(); return popup.__done; }
-  const win = new BrowserWindow({
-    width: 460, height: 620, parent: parent || undefined, title: 'Sign in to Prism', autoHideMenuBar: true, show: false,
-    webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false }
-  });
-  popup = win;
-  win.setMenuBarVisibility(false);
-  if (ua) win.webContents.session.setUserAgent(ua);
-  // Google's account chooser opens as a child popup of the page.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\/accounts\.google\.com\//.test(url)) return { action: 'allow', overrideBrowserWindowOptions: { parent: win, width: 500, height: 640, autoHideMenuBar: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } } };
-    return { action: 'deny' };
-  });
-  const inject = () => { if (!win.isDestroyed() && /^https:\/\/yathinlooops\.pages\.dev\//.test(win.webContents.getURL())) win.webContents.executeJavaScript(PAGE_JS).catch(() => {}); };
-  win.webContents.on('dom-ready', inject);
-  win.once('ready-to-show', () => win.show());
-  win.loadURL(HOST_PAGE).catch(() => {});
-  win.__done = new Promise(resolve => {
-    let busy = false;
-    const timer = setInterval(async () => {
-      if (win.isDestroyed() || busy) return;
-      let cred = null;
-      try { cred = await win.webContents.executeJavaScript('window.__prismCred || null'); } catch (e) {}
-      if (!cred) return;
-      busy = true;
-      try {
-        const r = await finish(cred);
-        clearInterval(timer);
-        if (!win.isDestroyed()) win.close();
-        resolve(r);
-      } catch (e) {
-        busy = false;
-        win.webContents.executeJavaScript(`window.__prismCred = null; document.getElementById('msg').style.color = '#b3261e'; document.getElementById('msg').textContent = ${JSON.stringify(e.message)};`).catch(() => {});
-      }
-    }, 500);
-    win.on('closed', () => { clearInterval(timer); popup = null; resolve(Object.assign(info(), { cancelled: !signedIn() })); });
-  });
-  return win.__done;
+function focusWin(w) {
+  if (!w || w.isDestroyed()) return;
+  if (w.isMinimized()) w.restore();
+  w.show(); w.focus();
 }
+
+// Signs in through the system browser. Resolves with info() once signed in, or { signedIn:false, cancelled:true }.
+let starting = null;
+function signIn(parent, opts = {}) {
+  if (pending) { focusWin(pending.win); return pending.done; }
+  if (!starting) starting = startSignIn(parent, opts).finally(() => { starting = null; });
+  return starting.then(() => pending ? pending.done : Object.assign(info(), { cancelled: !signedIn() }));
+}
+async function startSignIn(parent, opts) {
+  const open = u => { try { return (opts.open || (x => shell.openExternal(x)))(u); } catch (e) { return null; } };  // smoke tests pass a stub
+  const lb = await loopback.start({ onCredential: finish });
+  const url = SIGNIN_PAGE + '?port=' + lb.port + '&state=' + lb.state;
+  const win = new BrowserWindow({
+    width: 420, height: 300, parent: parent || undefined, title: 'Sign in to Prism', autoHideMenuBar: true,
+    resizable: false, minimizable: false, maximizable: false, show: false,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, javascript: true }
+  });
+  win.setMenuBarVisibility(false);
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('did-navigate-in-page', (e, u) => {
+    const h = String(u).split('#')[1] || '';
+    if (h.startsWith('reopen')) Promise.resolve(open(url)).catch(() => {});
+    else if (h.startsWith('cancel')) lb.cancel();
+  });
+  win.once('ready-to-show', () => win.show());
+  win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(WAIT_HTML)).catch(() => {});
+  win.on('closed', () => lb.cancel());
+  const done = lb.result.then(r => {
+    pending = null;
+    if (!win.isDestroyed()) win.destroy();
+    focusWin(parent);
+    if (r.ok) return r.value;
+    return Object.assign(info(), { cancelled: !signedIn(), reason: r.reason });
+  });
+  pending = { win, done, url, cancel: lb.cancel, port: lb.port };
+  Promise.resolve(open(url)).catch(() => {});
+}
+
+// Smoke tests only: the waiting window and loopback port while a sign-in is pending.
+function pendingSignIn() { return pending ? { win: pending.win, port: pending.port, url: pending.url } : null; }
 
 function signOut() {
   acct = null;
@@ -153,4 +155,4 @@ function signOut() {
 // Headless smoke tests only: pretend a signed-in grown-up account (never saved to disk).
 function smokeAccount(a) { acct = a ? Object.assign({ token: 'smoke', exp: Date.now() + 36e5 }, a) : null; onChange(info()); }
 
-module.exports = { init, info, signedIn, token, kidSafe, signIn, signOut, smokeAccount, post, BRAIN };
+module.exports = { init, info, signedIn, token, kidSafe, signIn, signOut, smokeAccount, pendingSignIn, post, BRAIN };

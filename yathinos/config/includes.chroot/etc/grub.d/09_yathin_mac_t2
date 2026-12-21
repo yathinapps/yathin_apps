@@ -5,8 +5,10 @@
 #   "Yathin OS (Mac with T2 chip)" the t2linux kernel (*-t2-*) with t2linux's kernel options, default when
 #                                   GRUB's SMBIOS check says the machine is made by "Apple Inc."
 # Debian's 10_linux entries still follow (its first one would boot the newest version, i.e. the Mac kernel,
-# which is why this script sets the default itself). Only active when GRUB_DEFAULT is 0 (the default);
-# a GRUB_DEFAULT the user changed is left alone. Does nothing when there's no T2 kernel.
+# which is why this script sets the default itself). Only active when GRUB_DEFAULT is 0 or saved (Yathin
+# OS 0.2.4 uses saved, for Settings > Startup): a one-time choice (grub-reboot, "Restart into Windows") and a
+# saved choice of another entry (grub-set-default, "Start Windows") win; with no saved choice, or "Yathin OS"
+# saved, a Mac still gets the T2 kernel. Any other GRUB_DEFAULT is left alone. Does nothing without a T2 kernel.
 set -e
 prefix=/usr
 exec_prefix=/usr
@@ -17,9 +19,12 @@ T2OPTS="intel_iommu=on iommu=pt pm_async=off pcie_ports=compat"
 vsort() { sort -V; }
 T2K=$(ls -1 /boot/vmlinuz-*-t2-* 2>/dev/null | vsort | tail -1 || true)
 DEBK=$(ls -1 /boot/vmlinuz-*-amd64 2>/dev/null | vsort | tail -1 || true)
+# Settings > Drivers may pin a kernel that has headers for DKMS drivers (/etc/yathinos/default-kernel)
+PIN=$(cat /etc/yathinos/default-kernel 2>/dev/null | tr -d '[:space:]' || true)
+[ -n "$PIN" ] && [ -e "/boot/vmlinuz-$PIN" ] && DEBK=/boot/vmlinuz-$PIN
 [ -n "$T2K" ] || exit 0
 
-case "${GRUB_DEFAULT:-0}" in 0) AUTO=1 ;; *) AUTO=0 ;; esac
+case "${GRUB_DEFAULT:-0}" in 0|saved) AUTO=1 ;; *) AUTO=0 ;; esac
 
 if [ "x${GRUB_DEVICE_UUID}" = "x" ] || [ "x${GRUB_DISABLE_LINUX_UUID}" = "xtrue" ] \
     || ! test -e "/dev/disk/by-uuid/${GRUB_DEVICE_UUID}"; then
@@ -39,6 +44,7 @@ entry() {   # title id kernel extra-options
   initrd=""
   for i in "/boot/initrd.img-$ver"; do [ -e "$i" ] && initrd=$(make_system_path_relative_to_its_root "$i"); done
   echo "menuentry '$title' --class debian --class gnu-linux --class os --id $id {"
+  save_default_entry | sed -e "s/^/	/"
   echo "	load_video"
   echo "	insmod gzio"
   prepare_grub_to_access_device "${GRUB_DEVICE_BOOT}" | sed -e "s/^/	/"
@@ -51,12 +57,17 @@ entry() {   # title id kernel extra-options
 gettext_printf "Found Mac (T2) kernel: %s\n" "$T2K" >&2
 if [ "$AUTO" = 1 ]; then
   cat <<'EOF'
-# Yathin OS: Apple Macs boot the t2linux kernel, every other PC the Debian kernel
-set default=yathin-default
-if [ "${grub_platform}" = "efi" ]; then
-  insmod smbios
-  if smbios --type 1 --get-string 4 --set yathin_vendor; then
-    if [ "${yathin_vendor}" = "Apple Inc." ]; then set default=yathin-mac-t2; fi
+# Yathin OS: Apple Macs boot the t2linux kernel, every other PC the Debian kernel, unless a one-time choice
+# (grub-reboot) or a saved choice of another entry (Settings > Startup) says otherwise
+if [ "${boot_once}" != "true" ]; then
+  if [ -z "${saved_entry}" -o "${saved_entry}" = "yathin-default" -o "${saved_entry}" = "0" ]; then
+    set default=yathin-default
+    if [ "${grub_platform}" = "efi" ]; then
+      insmod smbios
+      if smbios --type 1 --get-string 4 --set yathin_vendor; then
+        if [ "${yathin_vendor}" = "Apple Inc." ]; then set default=yathin-mac-t2; fi
+      fi
+    fi
   fi
 fi
 EOF

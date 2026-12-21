@@ -2,26 +2,42 @@
 # Yathin OS version of calamares-settings-debian's bootloader-config:
 # installs grub-efi-amd64 / grub-pc from the copy cached on the ISO first, so
 # installing works without internet; falls back to apt over the network.
+# 0.2.4: dual boot with Windows. The existing EFI system partition is only mounted (Calamares never formats it
+# for "Install alongside"/"Replace a partition"), shim + GRUB go into EFI/debian next to EFI/Microsoft, and
+# os-prober adds "Windows Boot Manager" to the menu (GRUB_DISABLE_OS_PROBER=false in
+# /etc/default/grub.d/yathinos.cfg). Secure Boot: grub-efi-amd64-signed + shim-signed are in the image, so
+# Debian's grub-install puts the signed shimx64.efi/grubx64.efi on the ESP.
 CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
 if [ "$(mount | grep $CHROOT" " | cut -c -16)" = "/dev/mapper/luks" ]; then
     echo "UMASK=0077" > $CHROOT/etc/initramfs-tools/conf.d/initramfs-permissions
-    chroot $CHROOT apt-get -y install cryptsetup-initramfs cryptsetup keyutils
+    chroot $CHROOT apt-get -y install cryptsetup-initramfs cryptsetup keyutils \
+      || { chroot $CHROOT apt-get update; chroot $CHROOT apt-get -y install cryptsetup-initramfs cryptsetup keyutils; }
 fi
 if [ -d /sys/firmware/efi/efivars ]; then PKG=grub-efi-amd64; else PKG=grub-pc; fi
 echo " * Installing $PKG ..."
 DEB=$(ls $CHROOT/usr/share/yathinos/debs/${PKG}_*.deb 2>/dev/null | head -1)
 if [ -n "$DEB" ]; then
     DEBIAN_FRONTEND=noninteractive chroot $CHROOT dpkg -i "/usr/share/yathinos/debs/$(basename "$DEB")" \
-      || DEBIAN_FRONTEND=noninteractive chroot $CHROOT apt-get -y install $PKG
+      || { chroot $CHROOT apt-get update; DEBIAN_FRONTEND=noninteractive chroot $CHROOT apt-get -y install $PKG; }
 else
+    chroot $CHROOT apt-get update
     DEBIAN_FRONTEND=noninteractive chroot $CHROOT apt-get -y install $PKG
 fi
 rm -rf $CHROOT/usr/share/yathinos/debs
 sed -i "s/#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/g" $CHROOT/etc/default/grub 2>/dev/null
+# the live USB's installer wrapper (BitLocker check) has no use on the installed system
+if [ -e $CHROOT/usr/bin/install-debian.calamares ]; then
+    rm -f $CHROOT/usr/bin/install-debian
+    chroot $CHROOT dpkg-divert --package yathinos-installer --rename --remove /usr/bin/install-debian >/dev/null 2>&1 || true
+fi
 # Yathin OS 0.2.3: the ISO's filesystem.squashfs has no /boot/initrd.img-* (saves ~150 MB); make them here,
 # before update-grub, so GRUB's entries get their initrd lines (Calamares' initramfs step later re-makes them)
 for k in $(ls $CHROOT/lib/modules 2>/dev/null); do
   [ -e "$CHROOT/boot/initrd.img-$k" ] || chroot $CHROOT update-initramfs -c -k "$k"
 done
+# os-prober (Windows) needs the partitions it probes: /dev, /run (udev) and /sys come from Calamares' mounts
 chroot $CHROOT /usr/sbin/update-grub
+if grep -qi "windows" $CHROOT/boot/grub/grub.cfg 2>/dev/null; then
+    echo " * Windows found by os-prober: it is in the boot menu"
+fi
 exit 0

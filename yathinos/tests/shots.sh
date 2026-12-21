@@ -46,6 +46,7 @@ snap 12_yathin_dev 7 "$PY" "$LIB/yathin_dev.py"
 snap 13_yathin_blocks 12 "$PY" "$LIB/yathin_blocks.py" --demo
 snap 13b_yathin_blocks_python 9 "$PY" "$LIB/yathin_blocks.py" --python
 snap 14_settings_kids 6 "$PY" "$LIB/yathin_settings.py" --page kids
+snap 15_settings_startup 6 "$PY" "$LIB/yathin_settings.py" --page startup
 snap 05w_tour_internet 6 "$PY" "$LIB/yathin_welcome.py" --tour 0
 snap 05a_tour_ai 6 "$PY" "$LIB/yathin_welcome.py" --tour 1
 snap 05b_tour_shield 6 "$PY" "$LIB/yathin_welcome.py" --tour 2

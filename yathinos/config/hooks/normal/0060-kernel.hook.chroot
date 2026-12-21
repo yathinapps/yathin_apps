@@ -1,49 +1,79 @@
 #!/bin/sh
-# Yathin OS 0.2.3: a modern kernel for every PC (Intel Core Ultra: Meteor Lake, Lunar Lake, Arrow Lake;
-# Intel BE200/BE201/AX211 Wi-Fi; SOF audio; NPU) instead of Debian 12's 6.1:
-#   - linux-image-amd64 from bookworm-backports (6.12 LTS, signed by Debian, so Secure Boot still works)
-#   - the matching firmware from bookworm-backports (firmware-nonfree 20250410)
+# Yathin OS 0.2.4: a kernel new enough for 2024-2026 laptops on every PC, instead of Debian 12's 6.1:
+#   - linux-image-amd64 from Debian 13's trixie-backports (7.x, signed by Debian, so Secure Boot works).
+#     0.2.3's 6.12 (bookworm-backports) is too old for Lunar Lake: its iwlwifi wants BE201 firmware
+#     iwlwifi-sc-a0-wh-b0-90..93, which Intel never published (linux-firmware only has -101 and -c1xx), and
+#     its btintel rejects the BE201's Bluetooth ("Unsupported Intel hw variant (31)", added in 6.15).
+#     The kernel packages have no userspace dependencies beyond kmod and initramfs-tools, so they install
+#     on Debian 12 as they are.
+#   - the matching firmware from trixie-backports (firmware-nonfree, data only): Intel Wi-Fi 6E/7 + Bluetooth,
+#     Intel graphics GuC/HuC/GSC/DMC (i915/ + xe/), NPU (intel/vpu), ISH (incl. OEM ISH), AMD graphics + NPU,
+#     MediaTek mt7921/22/25, Realtek rtw89, Qualcomm ath11k/ath12k
 #   - Mesa from bookworm-backports (Mesa 22.3 in Debian 12 has no Meteor/Lunar Lake 3D: software rendering)
-#   - firmware-sof-signed from Debian 13 (data only, no dependencies): 2.2.4 in Debian 12 predates
-#     Meteor/Lunar/Arrow Lake audio DSP firmware
+#   - firmware-sof-signed from Debian unstable (data only, no dependencies): audio DSP firmware + topologies for
+#     Meteor/Lunar/Arrow/Panther Lake
+#   - alsa-ucm-conf 1.2.12 (the newest that only uses UCM syntax 6, which Debian 12's alsa-lib 1.2.8 reads):
+#     SoundWire/SOF audio profiles for Core Ultra laptops; Debian 12 has 1.2.8
 # Debian 12's 6.1 kernel is removed (the ISO's 1.9 GB cap has no room for a third kernel).
-# bookworm-backports stays in the installed system's apt sources so the kernel, firmware and Mesa get
-# their security updates through Settings > Update. Debian 13 is only used here and removed again.
-# Runs before 0100 (which builds the out-of-tree apple-bce for the newest kernel in /lib/modules).
+# trixie-backports stays in the installed system's apt sources, pinned so only the kernel and firmware come
+# from it, so they get their security updates through Settings > Update. Debian unstable is only used here.
+# Runs before 0100 (laptop input modules for the newest kernel in /lib/modules) and 0120 (the Mac T2 kernel).
 set -e
 export DEBIAN_FRONTEND=noninteractive
 BP=/etc/apt/sources.list.d/bookworm-backports.list
 echo "deb http://deb.debian.org/debian bookworm-backports main contrib non-free-firmware" > "$BP"
-TX=/etc/apt/sources.list.d/yathin-build-trixie.list
-TXP=/etc/apt/preferences.d/yathin-build-trixie
-echo "deb http://deb.debian.org/debian trixie non-free-firmware" > "$TX"
-printf 'Package: *\nPin: release n=trixie\nPin-Priority: -10\n' > "$TXP"
+TB=/etc/apt/sources.list.d/yathin-trixie-backports.list
+TBP=/etc/apt/preferences.d/yathin-trixie-backports
+echo "deb http://deb.debian.org/debian trixie-backports main non-free-firmware" > "$TB"
+cat > "$TBP" <<'EOF'
+# Yathin OS: only the kernel and firmware come from Debian 13's backports (everything else stays Debian 12)
+Package: *
+Pin: release n=trixie-backports
+Pin-Priority: -10
+
+Package: linux-image-amd64 linux-image-*-amd64 linux-modules-amd64 linux-modules-*-amd64 linux-binary-*-amd64 linux-base-amd64 linux-base-*-amd64 firmware-*
+Pin: release n=trixie-backports
+Pin-Priority: 500
+EOF
+# never the Raspberry Pi boot firmware (0.2.3 shipped 115 MB of it in /boot/firmware by accident)
+cat > /etc/apt/preferences.d/yathin-no-raspi <<'EOF'
+Package: raspi-firmware
+Pin: release *
+Pin-Priority: -1
+EOF
+SID=/etc/apt/sources.list.d/yathin-build-sid.list
+SIDP=/etc/apt/preferences.d/yathin-build-sid
+echo "deb http://deb.debian.org/debian sid non-free-firmware" > "$SID"
+printf 'Package: *\nPin: release n=sid\nPin-Priority: -10\n' > "$SIDP"
 apt-get update -q
 
 OLD=$(dpkg-query -W -f='${Package}\n' 'linux-image-6.1*' 2>/dev/null | grep -E '^linux-image-6\.1\.' || true)
 
 # firmware we don't ship (Drivers re-adds nvidia's; no laptop uses the others): off before the upgrade,
-# so the backports firmware never has to replace their files
+# so the new firmware never has to replace their files
 for p in firmware-nvidia-gsp firmware-nvidia-tesla-gsp firmware-nvidia-tesla-470-gsp firmware-nvidia-tesla-535-gsp \
-         firmware-qcom-soc firmware-libertas firmware-netronome firmware-qlogic firmware-cavium firmware-myricom \
-         firmware-netxen firmware-bnx2x firmware-ivtv firmware-siano raspi-firmware; do
+         firmware-nvidia-graphics firmware-qcom-soc firmware-qcom-dsp firmware-libertas firmware-netronome \
+         firmware-qlogic firmware-cavium firmware-myricom firmware-netxen firmware-bnx2x firmware-bnx2 firmware-ivtv \
+         firmware-siano firmware-mellanox raspi-firmware; do
   dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" && apt-get purge -y -q "$p" >/dev/null && echo "kernel hook: removed $p"
 done
+# raspi-firmware's kernel hook copied a kernel + initrd into /boot/firmware; dpkg doesn't remove those
+rm -rf /boot/firmware
 
-# every other installed firmware-* package that backports has, plus the new split packages
+# every other installed firmware-* package that trixie-backports has, plus the new split packages
 FW="firmware-iwlwifi firmware-misc-nonfree firmware-intel-graphics firmware-intel-misc firmware-intel-sound
     firmware-mediatek firmware-realtek firmware-atheros firmware-brcm80211 firmware-amd-graphics"
+SKIP=" firmware-nvidia-graphics firmware-qcom-soc firmware-qcom-dsp firmware-sof-signed "
 for p in $(dpkg-query -W -f='${Package}\n' 'firmware-*' 2>/dev/null); do
-  case " $(echo $FW) " in *" $p "*) continue ;; esac
-  apt-cache policy "$p" 2>/dev/null | grep -q 'bpo12' && FW="$FW $p"
+  case " $(echo $FW) $SKIP " in *" $p "*) continue ;; esac
+  apt-cache policy "$p" 2>/dev/null | grep -q 'bpo13' && FW="$FW $p"
 done
-# firmware packages with a license prompt (backports' firmware-linux-nonfree pulls in firmware-ivtv): accept
-# them up front, a noninteractive debconf can't ask and their preinst fails otherwise
+# firmware packages with a license prompt: accept them up front, a noninteractive debconf can't ask
 for p in firmware-ivtv firmware-ipw2x00; do
   echo "$p $p/license/accepted boolean true" | debconf-set-selections
 done
-apt-get install -y -q --no-install-recommends -t bookworm-backports linux-image-amd64 $FW
-# Mesa: same packages as installed now, from backports (whatever of these is installed)
+apt-get install -y -q --no-install-recommends -t trixie-backports linux-image-amd64 $FW
+# Mesa: same packages as installed now, from bookworm-backports (whatever of these is installed)
 MESA=""
 for p in libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 mesa-vulkan-drivers mesa-va-drivers \
          mesa-vdpau-drivers libosmesa6 libxatracker2 libdrm2 libdrm-amdgpu1 libdrm-intel1 libdrm-radeon1 \
@@ -53,18 +83,56 @@ done
 [ -n "$MESA" ] && apt-get install -y -q --no-install-recommends -t bookworm-backports $MESA
 # hardware video decode on Intel (Debian 12's iHD driver; the newer one needs Debian 13's glibc)
 apt-get install -y -q --no-install-recommends intel-media-va-driver
-# SOF audio firmware for Core Ultra from Debian 13 (firmware files only)
-apt-get install -y -q --no-install-recommends -t trixie firmware-sof-signed
+# SOF audio firmware + topologies for Core Ultra from Debian unstable (firmware files only)
+apt-get install -y -q --no-install-recommends -t sid firmware-sof-signed
 
-NEW=$(dpkg-query -W -f='${Depends}\n' linux-image-amd64 | sed -n 's/^\(linux-image-[^ ,]*\).*/\1/p')
-echo "kernel hook: default kernel package $NEW ($(dpkg-query -W -f='${Version}' linux-image-amd64))"
-[ -n "$NEW" ] && [ -d "/lib/modules/${NEW#linux-image-}" ] || { echo "ERROR: backports kernel not installed"; exit 1; }
-if [ -n "$OLD" ]; then
-  apt-get purge -y -q $OLD && echo "kernel hook: removed $OLD (6.1)"
+# alsa-ucm-conf 1.2.12 from alsa-project (BSD-3-Clause), packaged here so dpkg owns the files and Debian 12's
+# 1.2.8 never replaces them (1.2.13+ need UCM syntax 7 = alsa-lib 1.2.12+)
+UCMV=1.2.12
+UCMSHA=ad8dd8d79bda54f9d28b095ce9dfa009de9970daf7b57dda86216a4e4977fe4e   # GitHub's v1.2.12 tarball, checked 2026-12
+UCMT=/tmp/alsa-ucm-conf-$UCMV.tar.gz
+if curl -fsSL --retry 3 "https://github.com/alsa-project/alsa-ucm-conf/archive/refs/tags/v$UCMV.tar.gz" -o "$UCMT"; then
+  GOT=$(sha256sum "$UCMT" | cut -d' ' -f1)
+  [ "$GOT" = "$UCMSHA" ] || echo "NOTE: alsa-ucm-conf $UCMV tarball sha256 $GOT (expected $UCMSHA; GitHub re-packed it?) - checking its contents instead"
+  U=/tmp/ucm-pkg; rm -rf $U /tmp/ucm-src; mkdir -p $U/DEBIAN $U/usr/share/alsa /tmp/ucm-src
+  tar xzf "$UCMT" -C /tmp/ucm-src
+  SRCD=$(ls -d /tmp/ucm-src/alsa-ucm-conf-*)
+  if [ -d "$SRCD/ucm2" ] && ! grep -rqE '^[[:space:]]*Syntax[[:space:]]+([7-9]|[1-9][0-9])' "$SRCD/ucm2"; then
+    cp -a "$SRCD/ucm2" $U/usr/share/alsa/
+    mkdir -p $U/usr/share/doc/alsa-ucm-conf; cp "$SRCD/LICENSE" $U/usr/share/doc/alsa-ucm-conf/copyright 2>/dev/null || true
+    cat > $U/DEBIAN/control <<EOF
+Package: alsa-ucm-conf
+Version: $UCMV-0yathin1
+Architecture: all
+Maintainer: Yathin OS <https://yathinlooops.pages.dev/>
+Depends: libasound2 (>= 1.2.8)
+Section: libs
+Priority: optional
+Homepage: https://github.com/alsa-project/alsa-ucm-conf
+Description: ALSA Use Case Manager configuration files (Yathin OS build of $UCMV)
+ Audio profiles for laptops with SOF/SoundWire audio (Intel Core Ultra, AMD Ryzen AI).
+EOF
+    dpkg-deb --root-owner-group -Zxz -b $U /tmp/alsa-ucm-conf_$UCMV.deb >/dev/null && dpkg -i /tmp/alsa-ucm-conf_$UCMV.deb \
+      && echo "kernel hook: alsa-ucm-conf $UCMV installed"
+  else
+    echo "WARN: alsa-ucm-conf $UCMV uses UCM syntax 7+ or has no ucm2/, keeping Debian's"
+  fi
+  rm -rf $U /tmp/ucm-src "$UCMT" /tmp/alsa-ucm-conf_$UCMV.deb
+else
+  echo "WARN: alsa-ucm-conf $UCMV download failed, keeping Debian's $(dpkg-query -W -f='${Version}' alsa-ucm-conf)"
 fi
-apt-get autoremove -y -q --purge >/dev/null 2>&1 || true
 
-rm -f "$TX" "$TXP"
+NEW=$(dpkg-query -W -f='${Depends}\n' linux-image-amd64 | tr ',' '\n' | sed -n 's/^ *\(linux-image-[0-9][^ ]*\).*/\1/p' | head -1)
+echo "kernel hook: default kernel package $NEW ($(dpkg-query -W -f='${Version}' linux-image-amd64))"
+[ -n "$NEW" ] && [ -d "/lib/modules/${NEW#linux-image-}" ] || { echo "ERROR: trixie-backports kernel not installed"; exit 1; }
+# leftovers of 0.2.3's bookworm-backports 6.12 (if live-build's package list pulled it) and Debian 12's 6.1
+for p in $OLD $(dpkg-query -W -f='${Package}\n' 'linux-image-6.12*' 2>/dev/null | grep -E '^linux-image-6\.12\.' || true); do
+  apt-get purge -y -q "$p" && echo "kernel hook: removed $p"
+done
+apt-get autoremove -y -q --purge >/dev/null 2>&1 || true
+rm -rf /boot/firmware
+
+rm -f "$SID" "$SIDP"
 apt-get update -q >/dev/null 2>&1 || true
 echo "kernel hook: kernels now: $(ls /lib/modules | tr '\n' ' ')"
-echo "kernel hook: firmware-sof-signed $(dpkg-query -W -f='${Version}' firmware-sof-signed), Mesa $(dpkg-query -W -f='${Version}' libgl1-mesa-dri 2>/dev/null)"
+echo "kernel hook: firmware-iwlwifi $(dpkg-query -W -f='${Version}' firmware-iwlwifi), firmware-sof-signed $(dpkg-query -W -f='${Version}' firmware-sof-signed), alsa-ucm-conf $(dpkg-query -W -f='${Version}' alsa-ucm-conf), Mesa $(dpkg-query -W -f='${Version}' libgl1-mesa-dri 2>/dev/null)"

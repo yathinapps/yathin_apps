@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.3-amd64.iso
+  ISO: yathinos-0.2.4-amd64.iso
 
 jobs:
   t2-driver:
@@ -84,7 +84,9 @@ jobs:
           for h in yathinos/config/hooks/normal/*.hook.binary; do   # shell or Python, by shebang
             if head -1 "$h" | grep -q python; then python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$h"; else sh -n "$h"; fi
           done
-          python3 -m py_compile $L/laptop-input-setup
+          python3 -m py_compile $L/laptop-input-setup $L/startup-root $L/drivers-root
+          for g in yathinos/config/includes.chroot/etc/grub.d/*; do sh -n "$g"; done
+          sh -n yathinos/config/includes.chroot/etc/initramfs-tools/hooks/zz-yathin-live-slim
           desktop-file-validate yathinos/config/includes.chroot/etc/xdg/autostart/yathin-t2-notice.desktop
           python3 yathinos/config/includes.chroot/usr/lib/yathinos/scam_guard.py --check "test" >/dev/null
       - name: Headless screenshots
@@ -168,6 +170,110 @@ jobs:
               && echo "OK package $p" || { echo "::error::package $p not installed in the image"; exit 1; }
           done
           grep -iE 'alsa/cards/.*t2|apple.?t2|AppleT2' /tmp/sq-all.txt | head -5 || echo "::warning::no T2 audio profile files matched by name"
+      - name: New-laptop check (kernel drivers + firmware in the squashfs, ISO under 1.9 GB)
+        run: |
+          set +e +o pipefail      # every check below reports, then the step fails once at the end ($bad)
+          SQ=$WORK/lb/binary/live/filesystem.squashfs
+          L=/tmp/sq-all.txt
+          SIZE=$(stat -c %s $WORK/out/$ISO); echo "ISO size: $SIZE bytes"
+          [ "$SIZE" -lt 1900000000 ] || { echo "::error::ISO is $SIZE bytes (limit 1900000000)"; exit 1; }
+          K=$(grep -oE '/lib/modules/[^/]+\+deb13-amd64/' $L | head -1 | cut -d/ -f4)
+          echo "default kernel: $K"; echo "$K" > $WORK/out/kernel.txt
+          [ -n "$K" ] || { echo "::error::no trixie-backports (+deb13) kernel in the squashfs"; exit 1; }
+          bad=0
+          need() {   # description, regex over the squashfs file list
+            if grep -qE "$2" $L; then echo "OK   $1: $(grep -E "$2" $L | head -1 | sed 's#^squashfs-root##')"; else echo "::error::missing $1 ($2)"; bad=1; fi
+          }
+          FW='/usr/lib/firmware'
+          need "Intel BE201 Wi-Fi 7 firmware (Lunar Lake)" "$FW/(intel/iwlwifi/)?iwlwifi-sc-a0-wh-b0-c?[0-9]+\.ucode$"
+          need "Intel BE200 Wi-Fi 7 firmware"               "$FW/(intel/iwlwifi/)?iwlwifi-gl-c0-fm-c0-c?[0-9]+\.ucode$"
+          need "Intel Wi-Fi 6E/7 (bz) firmware"             "$FW/(intel/iwlwifi/)?iwlwifi-bz-b0-(fm|gf|hr|wh)-[a-z0-9]+-c?[0-9]+\.ucode$"
+          need "Intel AX210/AX211 (so/ma) firmware"         "$FW/(intel/iwlwifi/)?iwlwifi-(so|ma)-[a-z0-9]+-gf-a0-[0-9]+\.ucode$"
+          need "Intel Bluetooth (Scorpius/Whale Peak) ibt"  "$FW/intel/ibt-0190-0291-(iml|pci)\.sfi$"
+          need "Intel Bluetooth ibt files"                  "$FW/intel/ibt-0291-0291\.sfi$"
+          need "Lunar Lake graphics GuC (xe)"               "$FW/xe/lnl_guc_70\.bin$"
+          need "Lunar Lake graphics HuC (xe)"               "$FW/xe/lnl_huc\.bin$"
+          need "Lunar Lake graphics GSC (xe)"               "$FW/xe/lnl_gsc_1\.bin$"
+          need "Lunar Lake display DMC"                     "$FW/i915/xe2lpd_dmc\.bin$"
+          need "Meteor/Arrow Lake graphics GuC (i915)"      "$FW/i915/mtl_guc_70\.bin$"
+          need "Intel NPU firmware (Lunar Lake)"            "$FW/intel/vpu/vpu_40xx_v[0-9.]+\.bin$"
+          need "Intel NPU firmware (Meteor Lake)"           "$FW/intel/vpu/vpu_37xx_v[0-9.]+\.bin$"
+          need "Intel ISH firmware (Lunar Lake)"            "$FW/intel/ish/ish_lnlm\.bin$"
+          need "SOF audio firmware (Lunar Lake)"            "$FW/intel/sof-ipc4/lnl/.*sof-lnl\.ri$"
+          need "SOF audio firmware (Meteor Lake)"           "$FW/intel/sof-ipc4/mtl/.*sof-mtl\.ri$"
+          need "SOF topologies (Lunar Lake)"                "$FW/intel/sof-ipc4-tplg/sof-lnl-.*\.tplg$"
+          need "UCM SoundWire profiles"                     "/usr/share/alsa/ucm2/sof-soundwire/sof-soundwire\.conf$"
+          need "AMD graphics (RDNA 3.5, Strix Point)"       "$FW/amdgpu/gc_11_5_[0-9]_(me|mes|pfp)[^/]*\.bin$"
+          need "AMD NPU firmware"                           "$FW/amdnpu/"
+          need "MediaTek MT7925 Wi-Fi 7"                    "$FW/mediatek/(mt7925/)?WIFI_RAM_CODE_MT7925_1_1\.bin$"
+          need "MediaTek MT7922 Wi-Fi 6E"                   "$FW/mediatek/WIFI_RAM_CODE_MT7922_1\.bin$"
+          need "MediaTek MT7925 Bluetooth"                  "$FW/mediatek/(mt7925/)?BT_RAM_CODE_MT7925_1_1_hdr\.bin$"
+          need "Realtek RTL8852BE Wi-Fi 6"                  "$FW/rtw89/rtw8852b_fw[^/]*\.bin$"
+          need "Realtek RTL8922AE Wi-Fi 7"                  "$FW/rtw89/rtw8922a_fw[^/]*\.bin$"
+          need "Realtek Bluetooth"                          "$FW/rtl_bt/rtl8852bu_fw\.bin$"
+          need "Qualcomm WCN6855 Wi-Fi 6E (ath11k)"         "$FW/ath11k/WCN6855/hw2\.[01]/amss\.bin$"
+          need "Qualcomm WCN7850 Wi-Fi 7 (ath12k)"          "$FW/ath12k/WCN7850/hw2\.0/amss\.bin$"
+          M="/lib/modules/$K/kernel"
+          need "xe graphics driver"                         "$M/drivers/gpu/drm/xe/xe\.ko"
+          need "iwlwifi"                                    "$M/drivers/net/wireless/intel/iwlwifi/iwlwifi\.ko"
+          need "Intel Bluetooth (btintel)"                  "$M/drivers/bluetooth/btintel\.ko"
+          need "Intel NPU driver (intel_vpu)"               "$M/drivers/accel/ivpu/intel_vpu\.ko"
+          need "Intel ISH"                                  "$M/drivers/hid/intel-ish-hid/intel-ish-ipc\.ko"
+          need "SOF Lunar Lake"                             "$M/sound/soc/sof/intel/snd-sof-pci-intel-lnl\.ko"
+          need "MediaTek mt7925e"                           "$M/drivers/net/wireless/mediatek/mt76/mt7925/mt7925e\.ko"
+          need "Realtek rtw89 8922ae"                       "$M/drivers/net/wireless/realtek/rtw89/rtw89_8922ae\.ko"
+          need "Qualcomm ath12k"                            "$M/drivers/net/wireless/ath/ath12k/(wifi7/)?ath12k(_wifi7)?\.ko"
+          grep -qE "$M/drivers/accel/amdxdna/amdxdna\.ko" $L && echo "OK   AMD NPU driver (amdxdna)" || echo "::warning::amdxdna not in $K"
+          grep -qE "$M/drivers/net/wireless/intel/iwlwifi/mld/iwlmld\.ko" $L && echo "OK   iwlmld (Wi-Fi 7 op mode)" || echo "::warning::iwlmld not in $K"
+          # the kernel must accept the BE201 firmware we ship: newest shipped version <= the kernel's maximum
+          mkdir -p /tmp/kx && cd /tmp/kx
+          IW=$(grep -oE "(usr/)?lib/modules/$K/kernel/drivers/net/wireless/intel/iwlwifi/iwlwifi\.ko(\.xz|\.zst)?$" $L | head -1)
+          XE=$(grep -oE "(usr/)?lib/modules/$K/kernel/drivers/gpu/drm/xe/xe\.ko(\.xz|\.zst)?$" $L | head -1)
+          BT=$(grep -oE "(usr/)?lib/modules/$K/kernel/drivers/bluetooth/btintel\.ko(\.xz|\.zst)?$" $L | head -1)
+          sudo unsquashfs -q -f -d /tmp/kx/r "$SQ" "$IW" "$XE" "$BT" >/dev/null 2>&1 || true
+          for f in "$IW" "$XE" "$BT"; do case "$f" in *.xz) sudo xz -dkf "/tmp/kx/r/$f" ;; *.zst) sudo zstd -qdf "/tmp/kx/r/$f" ;; esac; done
+          IWK=/tmp/kx/r/${IW%.xz}; IWK=${IWK%.zst}; XEK=/tmp/kx/r/${XE%.xz}; XEK=${XEK%.zst}; BTK=/tmp/kx/r/${BT%.xz}; BTK=${BTK%.zst}
+          # MODULE_FIRMWARE names only some sc MAC/RF pairs (the driver builds "sc-a0-wh-b0" from the chip at run
+          # time), but every sc pair shares the kernel's maximum: compare with the sc family's
+          MAXSC=$(modinfo -F firmware "$IWK" | grep -oE '^iwlwifi-sc-a0-[a-z0-9-]+-c?[0-9]+\.ucode' | sort -V | tr '\n' ' ')
+          SHIP=$(grep -oE 'iwlwifi-sc-a0-wh-b0-c?[0-9]+\.ucode$' $L | sort -u | tr '\n' ' ')
+          echo "kernel $K names: $MAXSC"; echo "the ISO has: $SHIP"
+          python3 - "$MAXSC" "$SHIP" <<'PY' || bad=1
+          import re, sys
+          want = {}
+          for n in sys.argv[1].split():
+              m = re.match(r"iwlwifi-sc-a0-[a-z0-9-]+?-(c?)(\d+)\.ucode$", n)
+              if m:
+                  want.setdefault(m.group(1), set()).add(int(m.group(2)))
+          ok = False
+          for n in sys.argv[2].split():
+              m = re.match(r"iwlwifi-sc-a0-wh-b0-(c?)(\d+)\.ucode$", n)
+              if m and m.group(1) in want and int(m.group(2)) <= max(want[m.group(1)]):
+                  ok = True
+                  print("OK   BE201 firmware %s is loadable by this kernel (sc max %s)" % (n, max(want[m.group(1)])))
+          if not ok:
+              print("::error::no shipped iwlwifi-sc-a0-wh-b0 firmware is at or below the kernel's sc maximum %s" % want)
+              sys.exit(1)
+          PY
+          # Lunar Lake graphics: xe binds 8086:64a0/6420/64b0 by default (no xe.force_probe needed)
+          if modinfo -F alias "$XEK" | grep -qiE 'v00008086d000064A0'; then echo "OK   xe binds Lunar Lake (8086:64A0) without force_probe"; else echo "::error::xe in $K has no Lunar Lake PCI id"; bad=1; fi
+          modinfo -F firmware "$XEK" | grep -E '^xe/lnl_' | tr '\n' ' '; echo
+          strings "$BTK" | grep -q 'Scorpious' && echo "OK   btintel knows Scorpious Peak (BE201 Bluetooth, hw variant 0x1f)" || echo "::warning::btintel string check inconclusive"
+          # Secure Boot: shim + signed GRUB on the ISO and in the image, the default kernel signed by Debian
+          B=$WORK/lb/binary
+          ls -la $B/EFI/boot/ || true
+          for f in usr/lib/shim/shimx64.efi.signed usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed; do
+            grep -q "/$f\$" $L && echo "OK   /$f" || { echo "::error::/$f missing (installed systems need it for Secure Boot)"; bad=1; }
+          done
+          sudo apt-get install -y -q sbsigntool >/dev/null 2>&1 || true
+          if command -v sbverify >/dev/null; then
+            sbverify --list $B/live/vmlinuz-$K 2>&1 | grep -iE 'subject|issuer' | head -4
+            sbverify --list $B/live/vmlinuz-$K 2>&1 | grep -qi 'Debian Secure Boot' && echo "OK   the default kernel is signed by Debian" \
+              || { echo "::error::live/vmlinuz-$K has no Debian Secure Boot signature"; bad=1; }
+            sbverify --list $B/EFI/boot/bootx64.efi 2>&1 | grep -iE 'issuer' | head -2
+          fi
+          echo "live initrds:"; ls -la $B/live/initrd.img-*
+          [ "$bad" = 0 ] || exit 1
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -220,9 +326,15 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.3 (amd64)"
+            echo "## Yathin OS 0.2.4 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
+            echo
+            echo "New in 0.2.4: Linux kernel $(cat $WORK/out/kernel.txt 2>/dev/null || echo 7.x) from Debian 13 backports (Debian-signed, boots with Secure Boot on)"
+            echo "and current firmware for 2024-2026 laptops (Intel Core Ultra Wi-Fi 7/Bluetooth/graphics/NPU/audio, AMD Ryzen AI,"
+            echo "MediaTek, Realtek, Qualcomm Wi-Fi), a Safe graphics boot entry, dual boot with Windows (Windows in the boot menu,"
+            echo "BitLocker warning in the installer) and Settings > Startup. Some new laptops ship with"
+            echo "\"Allow Microsoft 3rd Party UEFI CA\" off in their firmware setup: turn it on to boot with Secure Boot."
             echo
             if [ "$SPLIT" = 1 ]; then
               echo "The ISO is split into parts (GitHub's 2 GB limit). Download all parts, then join them:"
@@ -236,12 +348,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.3" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.4" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.3" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.4" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

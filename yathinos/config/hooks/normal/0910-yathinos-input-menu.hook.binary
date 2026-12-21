@@ -2,12 +2,14 @@
 """Yathin OS live boot menu (runs in binary/ after 0900 renamed the main entry to "Try or Install Yathin OS").
 
 GRUB (UEFI) and isolinux (BIOS) end up with:
-  Try or Install Yathin OS          the Debian kernel (bookworm-backports), default on every PC
-  Yathin OS (safe graphics)         live-build's fail-safe entry, kept
+  Try or Install Yathin OS          the Debian kernel (trixie-backports since 0.2.4), default on every PC
+  Yathin OS (safe graphics)         the same with nomodeset (0.2.4): for a black screen or a freeze before the
+                                    desktop (the firmware framebuffer is used instead of the graphics driver)
   Yathin OS (safe input mode)       resets the PS/2 controller, for laptops whose keyboard/touchpad stay dead
   Yathin OS (Mac with T2 chip)      the t2linux kernel + t2linux's kernel options; GRUB picks it by default on
                                     Apple hardware (bootloaders/grub-pc/config.cfg, menuentry --id yathin-mac-t2)
-live-build's per-kernel "Yathin OS, kernel X" entries are dropped (the two above cover both kernels), and
+live-build's per-kernel "Yathin OS, kernel X" entries are dropped (the two above cover both kernels), so is
+its fail-safe entry (noapic nolapic nosmp ...: hangs modern laptops instead of helping them), and
 /live/vmlinuz + /live/initrd.img (isolinux, CI) are pointed at the Debian kernel: live-build links them
 to the newest version, which would be the Mac kernel.
 """
@@ -17,6 +19,8 @@ import re
 import sys
 
 SAFE = "i8042.reset=1 i8042.nomux=1 i8042.noloop=1 i8042.nopnp=1"
+GFX = "nomodeset"
+FAILSAFE = "Yathin OS (fail-safe)"      # 0900's name for live-build's fail-safe entry
 # https://wiki.t2linux.org/guides/postinstall/ (2026): intel_iommu=on iommu=pt pm_async=off.
 # pcie_ports=compat (the older t2linux advice) is kept too: harmless on T2 Macs and some 2018 models need it.
 T2 = "intel_iommu=on iommu=pt pm_async=off pcie_ports=compat"
@@ -62,12 +66,13 @@ def grub(path, t2ver):
             while j < len(lines) and lines[j] != ind + "}":
                 j += 1
             blk = lines[i:j + 1]
-            if re.match(r"^Yathin OS, kernel ", title):          # live-build's per-kernel entries
+            if re.match(r"^Yathin OS, kernel ", title) or title == FAILSAFE:   # live-build's extra entries
                 i = j + 1
                 continue
             out.extend(blk)
             if title == "Try or Install Yathin OS" and main_blk is None:
                 main_blk = blk
+                out.extend(variant(blk, "Yathin OS (safe graphics)", GFX, drop=("splash",)))
                 out.extend(variant(blk, "Yathin OS (safe input mode)", SAFE))
                 if t2ver:
                     out.extend(variant(blk, "Yathin OS (Mac with T2 chip)", T2, t2ver, "yathin-mac-t2"))
@@ -81,7 +86,7 @@ def grub(path, t2ver):
     print("boot menu: entries written to %s (Mac kernel: %s)" % (path, t2ver or "none"))
 
 
-def variant(blk, title, opts, kver=None, mid=None):
+def variant(blk, title, opts, kver=None, mid=None, drop=()):
     res = []
     for k, l in enumerate(blk):
         if k == 0:
@@ -93,6 +98,8 @@ def variant(blk, title, opts, kver=None, mid=None):
         elif re.match(r"^\s*linux\s", l):
             if kver:
                 l = re.sub(r"/live/vmlinuz\S*", "/live/vmlinuz-" + kver, l)
+            for w in drop:
+                l = re.sub(r" %s(?= |$)" % re.escape(w), "", l)
             l = l + " " + opts
         elif re.match(r"^\s*initrd\s", l) and kver:
             l = re.sub(r"/live/initrd\S*", "/live/initrd.img-" + kver, l)
@@ -109,9 +116,12 @@ def isolinux(path, t2ver):
     blocks = re.split(r"\n(?=label )", text)
     out = []
     for b in blocks:
+        if b.startswith("label ") and FAILSAFE in b:
+            continue
         out.append(b)
         if b.startswith("label ") and "Try or Install Yathin OS" in b:
-            for tag, title, opts, kver in (("safeinput", "Yathin OS (safe input mode)", SAFE, None),
+            for tag, title, opts, kver in (("safegfx", "Yathin OS (safe graphics)", GFX, None),
+                                           ("safeinput", "Yathin OS (safe input mode)", SAFE, None),
                                            ("mact2", "Yathin OS (Mac with T2 chip)", T2, t2ver)):
                 if tag == "mact2" and not t2ver:
                     continue
@@ -128,6 +138,8 @@ def isolinux(path, t2ver):
                     elif re.match(r"^\s*initrd\s", l) and kver:
                         l = re.sub(r"/live/initrd\S*", "/live/initrd.img-" + kver, l)
                     elif re.match(r"^\s*append\s", l):
+                        if tag == "safegfx":
+                            l = re.sub(r" splash(?= |$)", "", l)
                         if kver:
                             l = re.sub(r"initrd=/live/initrd\S*", "initrd=/live/initrd.img-" + kver, l)
                         l = l + " " + opts

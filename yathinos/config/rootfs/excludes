@@ -2,3 +2,11 @@
 # makes its own (Calamares runs update-initramfs -c -k all), so these copies only cost space.
 boot/initrd.img*
 boot/System.map-*
+# Yathin OS 0.2.4: build-time-only files (live initrds: xz + slim hook), the Raspberry Pi boot files 0.2.3 had
+# by accident (115 MB), and apt's package lists and caches (350 MB; every install path runs apt-get update)
+etc/yathinos/live-initrd
+etc/initramfs-tools/conf.d/zz-yathin-live.conf
+etc/initramfs-tools/hooks/zz-yathin-live-slim
+boot/firmware
+var/lib/apt/lists/*
+var/cache/apt/*.bin

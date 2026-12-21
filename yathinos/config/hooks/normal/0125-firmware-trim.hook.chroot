@@ -1,0 +1,14 @@
+#!/bin/sh
+# Yathin OS 0.2.4: drop firmware no installed kernel or laptop uses (old iwlwifi API versions; router, phone
+# and server chips), see /usr/lib/yathinos/fwtrim.py. Runs after 0060 (default kernel + firmware) and 0120 (the
+# Mac T2 kernel), so both kernels' iwlwifi firmware lists count.
+set -e
+du -sm /usr/lib/firmware | awk '{print "firmware before trim: " $1 " MB"}'
+python3 /usr/lib/yathinos/fwtrim.py
+du -sm /usr/lib/firmware | awk '{print "firmware after trim: " $1 " MB"}'
+# the files 0.2.4 is for (CI checks them again in the squashfs)
+for f in intel/iwlwifi/iwlwifi-sc-a0-wh-b0-*.ucode intel/ibt-0190-0291-iml.sfi intel/ibt-0190-0291-pci.sfi \
+         xe/lnl_guc_70.bin xe/lnl_huc.bin xe/lnl_gsc_1.bin i915/xe2lpd_dmc.bin intel/vpu/vpu_40xx_v1.bin \
+         intel/ish/ish_lnlm.bin; do
+  ls /usr/lib/firmware/$f >/dev/null 2>&1 && echo "firmware: OK $f" || echo "WARN: firmware $f missing"
+done

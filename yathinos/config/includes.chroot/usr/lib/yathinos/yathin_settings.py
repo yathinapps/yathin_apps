@@ -61,6 +61,7 @@ PAGES = [  # name, title, icon
     ("kids", "Kids Mode", "yathin-kids-symbolic"),
     ("hardware", "Hardware", "input-keyboard-symbolic"),
     ("power", "Battery & Power", "battery-good-symbolic"),
+    ("startup", "Startup", "system-reboot-symbolic"),
     ("updates", "Updates", "software-update-available-symbolic"),
     ("feedback", "Feedback & Help", "mail-send-symbolic"),
     ("about", "About", "help-about-symbolic"),
@@ -239,7 +240,7 @@ class SettingsWindow(Adw.ApplicationWindow):
                     "magic": self.magic_page,
                     "face": self.face_page, "ai": self.ai_page, "kids": self.kids_page,
                     "feedback": self.feedback_page, "hardware": self.hardware_page,
-                    "power": self.power_page, "updates": self.updates_page,
+                    "power": self.power_page, "startup": self.startup_page, "updates": self.updates_page,
                     "about": self.about_page}
         self.rows = {}
         for name, title, icon in PAGES:
@@ -1099,6 +1100,10 @@ class SettingsWindow(Adw.ApplicationWindow):
     def power_page(self):
         from power_page import PowerPage
         return PowerPage(self.toast)
+
+    def startup_page(self):
+        from startup_page import StartupPage
+        return StartupPage(self.toast)
 
     def updates_page(self):
         from updates_page import UpdatesPage

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Yathin OS 0.2.3 QEMU checks (CI, GitHub's ubuntu runner with KVM; nothing here ships in the image).
+# Yathin OS 0.2.4 QEMU checks (CI, GitHub's ubuntu runner with KVM; nothing here ships in the image).
 #
 #   qemu_qa.sh install SQUASHFS WORKDIR SHOTDIR
 #       Scripted install the way Calamares does it: unpack filesystem.squashfs to a GPT disk (EFI system
@@ -8,9 +8,14 @@
 #       update-initramfs -k all -c -t (Calamares "initramfs"). Checks /boot and grub.cfg, then boots the disk
 #       with UEFI (OVMF) and waits for the GDM sign-in screen. Boots it a second time as an Apple Mac
 #       (SMBIOS "Apple Inc.") to see GRUB pick the T2 kernel. Exit 1 when the installed system can't boot.
+#       0.2.4 dual boot: a stand-in Windows Boot Manager on the shared EFI partition (os-prober itself skips
+#       loop devices, so a stand-in os-prober reports it the way the real one does): grub.cfg must list it
+#       (GRUB_DISABLE_OS_PROBER=false), Settings > Startup's root helper must make it / Yathin OS the saved
+#       default (grub-set-default), grub-reboot must set a one-time choice, the safe graphics entry must be
+#       there, and the disk still boots Yathin OS by default (and the T2 kernel on a Mac) with Windows listed.
 #
 #   qemu_qa.sh live ISO WORKDIR SHOTDIR
-#       Live session checks: the kernel (6.12 backports), 12-hour clock, two screenshots a few seconds apart
+#       Live session checks: the kernel (trixie-backports, +deb13), 12-hour clock, two screenshots a few seconds apart
 #       (animated background), desktop icons, a 30-minute 1080p H.264 MP4 and an MP3 decoded with gst-launch,
 #       yathin-get's offline dialog with networking off; the T2 kernel's live entry; the UEFI boot menu on a
 #       PC and on a Mac (screenshots). A test script reaches the live system on a second read-only disk
@@ -53,10 +58,10 @@ wait_for() {
   t0=$(date +%s)
   while [ $(( $(date +%s) - t0 )) -lt "$max" ]; do
     kill -0 "$QPID" 2>/dev/null || { echo "qemu exited"; return 1; }
-    cnt=$(grep -ac '^YQ shot' "$log" || true)
+    cnt=$(grep -ac 'YQ shot' "$log" || true)
     while [ "$seen" -lt "$cnt" ]; do
       seen=$((seen + 1))
-      line=$(grep -a '^YQ shot' "$log" | sed -n "${seen}p" | tr -d '\r')
+      line=$(grep -ao 'YQ shot.*' "$log" | sed -n "${seen}p" | tr -d '\r')
       name=$(echo "$line" | awk '{print $3}')
       case "$line" in
         "YQ shotpair "*) mon "mouse_move 4 4"; shot "${name}_a"; sleep 5; shot "${name}_b" ;;
@@ -91,6 +96,14 @@ if [ "$MODE" = install ]; then
   for m in dev dev/pts sys run; do sudo mount --bind /$m $R/$m; done
   sudo mount -t proc proc $R/proc
   sudo cp --remove-destination /etc/resolv.conf $R/etc/resolv.conf 2>/dev/null || true
+  # a Windows 11 laptop's ESP: EFI/Microsoft/Boot/bootmgfw.efi (a stand-in file) next to where GRUB goes.
+  # os-prober skips loop devices (udev path /virtual/), so a stand-in prints what os-prober prints for it
+  sudo mkdir -p $R/boot/efi/EFI/Microsoft/Boot
+  echo "stand-in Windows Boot Manager (Yathin OS QA)" | sudo tee $R/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi >/dev/null
+  sudo mv $R/usr/bin/os-prober $R/usr/bin/os-prober.yqa-real
+  printf '#!/bin/sh\necho "%s@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi"\n' "${LOOP}p1" \
+    | sudo tee $R/usr/bin/os-prober >/dev/null
+  sudo chmod 755 $R/usr/bin/os-prober
   # the changed installer step, run like Calamares' shellprocess runs it (on the live system, finding the
   # target through its /proc mount), on "UEFI firmware" (efivars present in a private mount namespace)
   echo "== bootloader-config"
@@ -112,6 +125,43 @@ if [ "$MODE" = install ]; then
   grep -q 'yathin-mac-t2' "$S/installed-grub.cfg" && res "OK installed grub.cfg has the Mac (T2) entry + Apple auto-pick" \
     || res "WARN installed grub.cfg has no Mac (T2) entry"
   grep -q 'smbios' "$S/installed-grub.cfg" && res "OK installed grub.cfg has the smbios check"
+  # ---- 0.2.4: dual boot with Windows, safe graphics, Secure Boot files, Settings > Startup ----
+  if grep -q "menuentry 'Windows Boot Manager" "$S/installed-grub.cfg" && grep -q 'chainloader /EFI/Microsoft/Boot/bootmgfw.efi' "$S/installed-grub.cfg"; then
+    res "OK installed grub.cfg lists Windows Boot Manager (os-prober on)"
+  else
+    res "FAIL installed grub.cfg has no Windows Boot Manager entry (GRUB_DISABLE_OS_PROBER / os-prober)"; FAIL=1
+  fi
+  [ -s $R/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi ] && res "OK the Windows files on the shared EFI partition are untouched" \
+    || { res "FAIL EFI/Microsoft/Boot/bootmgfw.efi is gone from the EFI partition"; FAIL=1; }
+  grep -q "menuentry 'Yathin OS (safe graphics)'" "$S/installed-grub.cfg" && grep -A12 "Yathin OS (safe graphics)" "$S/installed-grub.cfg" | grep -q nomodeset \
+    && res "OK installed grub.cfg has Yathin OS (safe graphics) with nomodeset" || { res "FAIL no safe graphics entry in the installed grub.cfg"; FAIL=1; }
+  grep -q '^GRUB_DEFAULT=saved' $R/etc/default/grub.d/yathinos.cfg && grep -q 'set default="${saved_entry}"' "$S/installed-grub.cfg" \
+    && res "OK installed GRUB uses GRUB_DEFAULT=saved" || res "WARN installed GRUB is not on GRUB_DEFAULT=saved"
+  if sudo cmp -s $R/boot/efi/EFI/BOOT/BOOTX64.EFI $R/usr/lib/shim/shimx64.efi.signed && [ -s $R/boot/efi/EFI/BOOT/grubx64.efi ]; then
+    res "OK Secure Boot: the ESP boots Debian's signed shim, then signed GRUB (grubx64.efi)"
+  else
+    res "WARN the ESP's BOOTX64.EFI is not Debian's signed shim (Secure Boot would need to be off)"
+  fi
+  WID=$(grep -o "menuentry 'Windows Boot Manager[^{]*" "$S/installed-grub.cfg" | grep -o "osprober-efi-[A-Za-z0-9-]*" | head -1)
+  if [ -n "$WID" ]; then
+    sudo chroot $R /usr/lib/yathinos/startup-root set windows 10 > "$S/startup-root.log" 2>&1
+    E1=$(sudo chroot $R grub-editenv list 2>/dev/null | tr '\n' ' ')
+    case "$E1" in *"saved_entry=$WID"*) res "OK Settings > Startup: Windows as default -> saved_entry=$WID" ;;
+                  *) res "FAIL Settings > Startup could not make Windows the default ($E1)"; FAIL=1 ;; esac
+    grep -q '^GRUB_TIMEOUT=10' $R/etc/default/grub.d/zz-yathin-startup.cfg && grep -q 'set timeout=10' $R/boot/grub/grub.cfg \
+      && res "OK Settings > Startup: menu timeout 10 s in grub.cfg" || res "FAIL Settings > Startup timeout not applied"
+    sudo chroot $R grub-reboot "$WID"
+    E2=$(sudo chroot $R grub-editenv list 2>/dev/null | tr '\n' ' ')
+    case "$E2" in *"next_entry=$WID"*) res "OK Restart into Windows: grub-reboot set next_entry=$WID" ;;
+                  *) res "FAIL grub-reboot did not set next_entry ($E2)"; FAIL=1 ;; esac
+    sudo chroot $R grub-editenv /boot/grub/grubenv unset next_entry
+    sudo chroot $R /usr/lib/yathinos/startup-root set yathin 5 >> "$S/startup-root.log" 2>&1
+    E3=$(sudo chroot $R grub-editenv list 2>/dev/null | tr '\n' ' ')
+    case "$E3" in *"saved_entry=yathin-default"*) res "OK Settings > Startup: back to Yathin OS (saved_entry=yathin-default)" ;;
+                  *) res "FAIL Settings > Startup could not make Yathin OS the default ($E3)"; FAIL=1 ;; esac
+    sudo cp $R/boot/grub/grub.cfg "$S/installed-grub-after-startup.cfg"; sudo chmod a+r "$S/installed-grub-after-startup.cfg"
+  fi
+  sudo mv $R/usr/bin/os-prober.yqa-real $R/usr/bin/os-prober
   # a person to sign in as (Calamares' users module), and a probe that reports to the serial port
   sudo chroot $R useradd -m -s /bin/bash -c "QA Tester" tester
   echo 'tester:qa-test-1' | sudo chroot $R chpasswd
@@ -148,10 +198,11 @@ P
     qstart "$name" -machine q35 -drive if=pflash,format=raw,readonly=on,file="$CODE" \
       -drive if=pflash,format=raw,file="$W/vars-$name.fd" -drive file="$D",format=raw,if=virtio "$@"
     sleep 6; shot "${name}_00_grub"
-    if wait_for "$S/$name-serial.log" '^YINST ready' 900; then :; fi
-    shot "${name}_99_end"
+    if wait_for "$S/$name-serial.log" 'YINST ready' 900; then :; fi
+    mon "mouse_move 20 20"; mon "sendkey shift"; sleep 3; shot "${name}_99_end"
     qstop
-    tr -d '\r' < "$S/$name-serial.log" | grep -a '^YINST' | tee "$S/$name-markers.txt"
+    # markers can follow console escape codes on the same line: grep -o keeps them from "YINST"/"YQ" on
+    tr -d '\r' < "$S/$name-serial.log" | grep -ao 'YINST .*' | tee "$S/$name-markers.txt"
   }
   boot_disk installed-pc
   if grep -q 'YINST greeter up' "$S/installed-pc-markers.txt"; then
@@ -252,16 +303,16 @@ live_boot() {   # name kver extra-append timeout
   local name=$1 kv=$2 extra=$3 max=$4
   qstart "$name" -cdrom "$ISO" -kernel "$W/vmlinuz-$kv" -initrd "$W/initrd-$kv" -append "$BASE $extra $RUN" \
     -drive file="$W/yqa.iso",format=raw,if=virtio,readonly=on -netdev user,id=n0 -device virtio-net-pci,netdev=n0
-  wait_for "$S/$name-serial.log" '^YQ done' "$max" || true
+  wait_for "$S/$name-serial.log" 'YQ done' "$max" || true
   shot "${name}_zz_end"
   qstop
-  tr -d '\r' < "$S/$name-serial.log" | grep -a '^YQ' | tee "$S/$name-markers.txt"
+  tr -d '\r' < "$S/$name-serial.log" | grep -ao 'YQ .*' | tee "$S/$name-markers.txt"
 }
 m() { grep -a "^YQ $2" "$S/$1-markers.txt" | head -1 | cut -c1-400; }
 
 live_boot live-pc "${DK#vmlinuz-}" "" 3600
 K=$(m live-pc start | awk '{print $6}')
-case "$K" in 6.12.*-amd64) res "OK live session kernel $K" ;; *) res "FAIL live session kernel '$K' (want 6.12.*-amd64)" ;; esac
+case "$K" in *+deb13-amd64) res "OK live session kernel $K" ;; *) res "FAIL live session kernel '$K' (want the trixie-backports *+deb13-amd64)" ;; esac
 grep -q "clock-format '12h'" "$S/live-pc-markers.txt" && res "OK clock-format 12h ($(m live-pc time-now))" || res "FAIL $(m live-pc clock-format)"
 res "INFO $(m live-pc automatic-timezone) | $(m live-pc ntp) | $(m live-pc zram)"
 grep -q "ding@rastersoft.com" "$S/live-pc-markers.txt" && res "OK desktop icons extension enabled: $(m live-pc ding-state) $(m live-pc ding-procs)" || res "FAIL desktop icons extension not enabled"

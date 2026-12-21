@@ -1,0 +1,97 @@
+#!/usr/bin/python3
+"""Startup root helper (run through pkexec by Yathin Settings > Startup, polkit action org.yathinos.startup).
+usage:
+  startup-root set yathin|windows|last SECONDS   default system + boot menu timeout (0..60), then update-grub
+  startup-root reboot-windows                    start Windows once (grub-reboot), then restart
+Only these two commands; arguments are checked against fixed lists. Yathin OS · Part of Yathin Looops
+"""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/yathinos")
+import startup_core as sc  # noqa: E402
+
+ENV = dict(os.environ, LC_ALL="C")
+
+
+def run(argv):
+    print("+ " + " ".join(argv), flush=True)
+    return subprocess.call(argv, env=ENV)
+
+
+def entries():
+    return sc.parse_grub_cfg(sc.read_text(sc.GRUB_CFG))
+
+
+def cmd_set(mode, timeout):
+    if mode not in sc.MODES:
+        print("E: mode must be one of: %s" % " ".join(sc.MODES))
+        return 2
+    try:
+        t = int(timeout)
+        text = sc.render_cfg(mode, t)
+    except ValueError as e:
+        print("E: %s" % e)
+        return 2
+    if mode == "windows" and not sc.windows_entries(entries()):
+        # os-prober may find it now (e.g. Windows was installed after Yathin OS): try once before saying no
+        run(["update-grub"])
+        if not sc.windows_entries(entries()):
+            print("E: Windows isn't in the boot menu (os-prober found no Windows Boot Manager)")
+            return 3
+    os.makedirs(os.path.dirname(sc.STARTUP_CFG), exist_ok=True)
+    tmp = sc.STARTUP_CFG + ".new"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, sc.STARTUP_CFG)
+    rc = run(["update-grub"])
+    if rc != 0:
+        print("E: update-grub exited with %d" % rc)
+        return rc
+    target = sc.saved_target(mode, entries()) if mode != "last" else None
+    if target is not None:
+        rc = run(["grub-set-default", target])
+        if rc != 0:
+            return rc
+    print("DONE")
+    return 0
+
+
+def cmd_reboot_windows():
+    wins = sc.windows_entries(entries())
+    if not wins:
+        print("E: Windows isn't in the boot menu")
+        return 3
+    probe = [subprocess.run(["grub-probe", "--target=" + t, "/boot/grub"], capture_output=True, text=True).stdout
+             for t in ("fs", "abstraction")]
+    ok, why = sc.once_ok(*probe)
+    if not ok:
+        print("E: %s Pick Windows in the boot menu instead." % why)
+        return 5
+    rc = run(["grub-reboot", wins[0]["id"]])
+    if rc != 0:
+        return rc
+    print("DONE")
+    sys.stdout.flush()
+    return run(["systemctl", "reboot"])
+
+
+def main(argv):
+    if os.geteuid() != 0:
+        print("E: run through pkexec")
+        return 1
+    if sc.is_live():
+        print("E: this is the live USB; install Yathin OS first")
+        return 4
+    if len(argv) == 4 and argv[1] == "set":
+        return cmd_set(argv[2], argv[3])
+    if len(argv) == 2 and argv[1] == "reboot-windows":
+        return cmd_reboot_windows()
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

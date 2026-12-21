@@ -5,6 +5,7 @@
   drivers-root sources                makes sure Debian's contrib + non-free-firmware are enabled
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -14,6 +15,22 @@ import drivers_detect  # noqa: E402
 
 ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C")
 BASE = ["contrib", "non-free-firmware"]
+PIN_FILE = "/etc/yathinos/default-kernel"
+
+
+def dkms_kernel(run=subprocess.run, uname=os.uname):
+    """For a Debian 13 (+deb13) kernel: the newest bookworm-backports kernel version, e.g. 6.12.95+deb12-amd64,
+    from linux-headers-amd64's dependency there; None when the running kernel is Debian 12's own."""
+    if "+deb13" not in uname().release and not any("+deb13" in k for k in os.listdir("/lib/modules")
+                                                     if os.path.isdir("/lib/modules")):
+        return None
+    try:
+        out = run(["apt-cache", "show", "linux-headers-amd64/bookworm-backports"], capture_output=True,
+                  text=True, env=ENV, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    vs = re.findall(r"^Depends:.*?linux-headers-(\d[^ ,]*-amd64)", out, re.M)
+    return sorted(vs, key=lambda v: [int(x) if x.isdigit() else x for x in re.split(r"[.+-]", v)])[-1] if vs else None
 
 
 def apt(*args):
@@ -45,10 +62,24 @@ def main(argv):
         ch = apt_components.ensure(need)
         if ch:
             print("Enabled %s in %s" % (" ".join(need), " ".join(ch)))
-        if "broadcom-sta-dkms" in pkgs or "nvidia-driver" in pkgs:
-            pkgs = pkgs + ["linux-headers-amd64"]       # DKMS drivers build against the kernel headers
         apt("update")
+        pin = None
+        if "broadcom-sta-dkms" in pkgs or "nvidia-driver" in pkgs:
+            # DKMS drivers build against the kernel headers. Yathin OS 0.2.4's default kernel comes from Debian 13
+            # (trixie-backports), whose headers need Debian 13's compiler and C library, so these drivers get
+            # Debian 12's newest kernel (6.12 LTS, bookworm-backports) with its headers, and it becomes the default
+            pin = dkms_kernel()
+            if pin:
+                pkgs = pkgs + ["linux-image-" + pin, "linux-headers-" + pin]
+            else:
+                pkgs = pkgs + ["linux-headers-amd64"]
         rc = apt("install", "-y", *pkgs)
+        if rc == 0 and pin:
+            os.makedirs("/etc/yathinos", exist_ok=True)
+            with open(PIN_FILE, "w") as f:
+                f.write(pin + "\n")
+            print("Default kernel is now %s (it has the headers this driver needs)" % pin)
+            subprocess.call(["update-grub"], env=ENV)
         print("DONE" if rc == 0 else "FAILED:apt-get install exited with %d" % rc)
         return rc
     print("E: unknown command %s" % cmd)

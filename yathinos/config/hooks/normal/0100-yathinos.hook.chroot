@@ -5,10 +5,10 @@ echo "== Yathin OS hook =="
 
 # ---- identity: os-release / issue / lsb ----
 cat > /usr/lib/os-release <<'OSR'
-PRETTY_NAME="Yathin OS 0.2.3"
+PRETTY_NAME="Yathin OS 0.2.4"
 NAME="Yathin OS"
-VERSION_ID="0.2.3"
-VERSION="0.2.3 (bookworm)"
+VERSION_ID="0.2.4"
+VERSION="0.2.4 (bookworm)"
 VERSION_CODENAME=bookworm
 ID=yathinos
 ID_LIKE=debian
@@ -18,13 +18,13 @@ BUG_REPORT_URL="https://github.com/yathinapps/yathin_apps/issues"
 LOGO=yathin-os
 OSR
 ln -sf ../usr/lib/os-release /etc/os-release
-echo 'Yathin OS 0.2.3 \n \l' > /etc/issue
-echo 'Yathin OS 0.2.3' > /etc/issue.net
+echo 'Yathin OS 0.2.4 \n \l' > /etc/issue
+echo 'Yathin OS 0.2.4' > /etc/issue.net
 cat > /etc/lsb-release <<'LSB'
 DISTRIB_ID=YathinOS
-DISTRIB_RELEASE=0.2.3
+DISTRIB_RELEASE=0.2.4
 DISTRIB_CODENAME=bookworm
-DISTRIB_DESCRIPTION="Yathin OS 0.2.3"
+DISTRIB_DESCRIPTION="Yathin OS 0.2.4"
 LSB
 
 # ---- adw-gtk3 theme (rounded libadwaita look for GTK3 apps), not packaged in bookworm ----
@@ -144,10 +144,10 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i -e 's/^componentName:.*/componentName:   yathinos/' \
          -e 's/productName: .*/productName:         Yathin OS/' \
          -e 's/shortProductName: .*/shortProductName:    Yathin OS/' \
-         -e 's/  version: .*/  version:             0.2.3/' \
-         -e 's/shortVersion: .*/shortVersion:        0.2.3/' \
-         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.3/' \
-         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.3/' \
+         -e 's/  version: .*/  version:             0.2.4/' \
+         -e 's/shortVersion: .*/shortVersion:        0.2.4/' \
+         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.4/' \
+         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.4/' \
          -e 's/bootloaderEntryName: .*/bootloaderEntryName: Yathin OS/' \
          -e 's#productUrl: .*#productUrl:          https://yathinlooops.pages.dev/#' \
          -e 's#supportUrl: .*#supportUrl:          https://yathinlooops.pages.dev/#' \
@@ -159,6 +159,18 @@ for f in /usr/share/applications/install-debian.desktop; do
   [ -f "$f" ] && sed -i -e 's/^Name=.*/Name=Install Yathin OS/' -e 's/^Comment=.*/Comment=Install Yathin OS on this laptop/' -e 's/^Icon=.*/Icon=yathin-os/' "$f"
 done
 install -m 755 /usr/lib/yathinos/bootloader-config /usr/sbin/bootloader-config
+# installer pre-check (0.2.4): every "Install Yathin OS" button runs install-debian; check for BitLocker first
+if [ -f /usr/bin/install-debian ] && ! dpkg-divert --list /usr/bin/install-debian | grep -q install-debian.calamares; then
+  dpkg-divert --package yathinos-installer --rename --divert /usr/bin/install-debian.calamares --add /usr/bin/install-debian
+  cat > /usr/bin/install-debian <<'EOF'
+#!/bin/sh
+# Yathin OS: look for Windows drives encrypted with BitLocker first (install_check.py explains what to do in
+# Windows; Cancel stops here), then start the installer as before
+/usr/bin/python3 /usr/lib/yathinos/install_check.py || exit 0
+exec /usr/bin/install-debian.calamares "$@"
+EOF
+  chmod 755 /usr/bin/install-debian
+fi
 mkdir -p /usr/share/yathinos/debs
 chown _apt /usr/share/yathinos/debs 2>/dev/null || true      # apt-get download runs as _apt
 ( cd /usr/share/yathinos/debs && apt-get download grub-pc grub-efi-amd64 ) || echo "WARN: could not cache grub debs"
@@ -208,10 +220,11 @@ echo "kernel: $KVER"
 chmod 755 /usr/lib/yathinos/build-apple-t2 /usr/lib/yathinos/mac-t2-install
 # Apple T2: build apple-bce (+ Touch Bar) from t2linux's free source for the ISO's kernel, then drop the headers
 dpkg-query -W -f='${Package}\n' | sort > /tmp/pkgs-before-t2
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "linux-headers-$KVER" gcc make libc6-dev
 # (best effort since 0.2.3: Macs boot the t2linux kernel from "Yathin OS (Mac with T2 chip)", which has
-# the T2 drivers built in; apple-bce here only helps a Mac that boots the default entry)
-if /usr/lib/yathinos/build-apple-t2 "$KVER" /usr/src && [ -f "/lib/modules/$KVER/updates/apple-bce.ko" ]; then
+# the T2 drivers built in; apple-bce here only helps a Mac that boots the default entry. Since 0.2.4 the
+# default kernel is from trixie-backports, whose headers need Debian 13's glibc, so this is usually skipped.)
+if DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "linux-headers-$KVER" gcc make libc6-dev \
+   && /usr/lib/yathinos/build-apple-t2 "$KVER" /usr/src && [ -f "/lib/modules/$KVER/updates/apple-bce.ko" ]; then
   echo "apple-bce: built for $KVER"
 else
   echo "WARN: apple-bce could not be built for $KVER (the Mac boot entry has its own T2 kernel)"

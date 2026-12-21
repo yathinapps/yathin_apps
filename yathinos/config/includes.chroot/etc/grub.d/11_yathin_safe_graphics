@@ -1,0 +1,42 @@
+#!/bin/sh
+# Yathin OS 0.2.4 (installed system): "Yathin OS (safe graphics)" after Debian's own entries: the default
+# Debian kernel with nomodeset, for a laptop whose screen stays black or freezes before the sign-in screen
+# with its graphics driver. The desktop then runs on the firmware's framebuffer (slower, no brightness keys),
+# which is enough to get online and install updates or drivers.
+set -e
+prefix=/usr
+exec_prefix=/usr
+datarootdir=/usr/share
+. /usr/share/grub/grub-mkconfig_lib
+
+DEBK=$(ls -1 /boot/vmlinuz-*-amd64 2>/dev/null | sort -V | tail -1 || true)
+PIN=$(cat /etc/yathinos/default-kernel 2>/dev/null | tr -d '[:space:]' || true)
+[ -n "$PIN" ] && [ -e "/boot/vmlinuz-$PIN" ] && DEBK=/boot/vmlinuz-$PIN
+[ -n "$DEBK" ] || exit 0
+
+if [ "x${GRUB_DEVICE_UUID}" = "x" ] || [ "x${GRUB_DISABLE_LINUX_UUID}" = "xtrue" ] \
+    || ! test -e "/dev/disk/by-uuid/${GRUB_DEVICE_UUID}"; then
+  LINUX_ROOT_DEVICE=${GRUB_DEVICE}
+else
+  LINUX_ROOT_DEVICE=UUID=${GRUB_DEVICE_UUID}
+fi
+case x"$GRUB_FS" in
+  xbtrfs) rootsubvol="$(make_system_path_relative_to_its_root /)"; rootsubvol="${rootsubvol#/}"
+          [ -n "$rootsubvol" ] && GRUB_CMDLINE_LINUX="rootflags=subvol=${rootsubvol} ${GRUB_CMDLINE_LINUX}" ;;
+esac
+
+ver=${DEBK#/boot/vmlinuz-}
+rel=$(make_system_path_relative_to_its_root "$DEBK")
+initrd=""
+[ -e "/boot/initrd.img-$ver" ] && initrd=$(make_system_path_relative_to_its_root "/boot/initrd.img-$ver")
+gettext_printf "Adding safe graphics entry: %s\n" "$DEBK" >&2
+echo "menuentry 'Yathin OS (safe graphics)' --class debian --class gnu-linux --class os --id yathin-safe-graphics {"
+save_default_entry | sed -e "s/^/	/"
+echo "	load_video"
+echo "	insmod gzio"
+prepare_grub_to_access_device "${GRUB_DEVICE_BOOT}" | sed -e "s/^/	/"
+echo "	echo	'Loading Linux $ver (safe graphics) ...'"
+echo "	linux	$rel root=${LINUX_ROOT_DEVICE} ro ${GRUB_CMDLINE_LINUX} quiet nomodeset"
+[ -n "$initrd" ] && echo "	initrd	$initrd"
+echo "}"
+exit 0

@@ -75,3 +75,7 @@ grub-pc-bin
 grub-efi-amd64-bin
 efibootmgr
 os-prober
+# dual boot with Windows (0.2.4): Calamares shrinks NTFS with ntfsresize; shim + signed GRUB for Secure Boot
+ntfs-3g
+shim-signed
+grub-efi-amd64-signed

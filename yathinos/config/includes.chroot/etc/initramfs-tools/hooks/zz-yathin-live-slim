@@ -1,0 +1,31 @@
+#!/bin/sh
+# Yathin OS 0.2.4, build only (not in filesystem.squashfs; acts only with /etc/yathinos/live-initrd): the live
+# USB's initrd only has to find the USB stick and start the system from it, so it doesn't need the drivers
+# for network boot, server storage (Fibre Channel, SAS RAID, InfiniBand, iSCSI targets) or network/cluster
+# file systems that Debian's MODULES=most adds (about 80 MB unpacked per kernel). Graphics drivers stay (boot
+# splash). The full system loads anything else from the squashfs as usual. mkinitramfs runs depmod after this.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+[ -e /etc/yathinos/live-initrd ] || exit 0
+[ -n "$DESTDIR" ] && [ -n "$version" ] || exit 0
+for base in "$DESTDIR/usr/lib/modules/$version/kernel" "$DESTDIR/lib/modules/$version/kernel"; do
+  [ -d "$base" ] && [ ! -L "$base" ] || continue
+  for d in drivers/net/ethernet drivers/net/fddi drivers/net/wwan drivers/net/ieee802154 drivers/infiniband \
+           drivers/target drivers/nvme/target drivers/block/drbd drivers/block/aoe drivers/block/rnbd \
+           drivers/scsi/lpfc drivers/scsi/qla2xxx drivers/scsi/qla4xxx drivers/scsi/bfa drivers/scsi/be2iscsi \
+           drivers/scsi/bnx2fc drivers/scsi/bnx2i drivers/scsi/csiostor drivers/scsi/cxgbi drivers/scsi/fcoe \
+           drivers/scsi/fnic drivers/scsi/qedf drivers/scsi/qedi drivers/scsi/megaraid drivers/scsi/mpt3sas \
+           drivers/scsi/mpi3mr drivers/scsi/aacraid drivers/scsi/aic7xxx drivers/scsi/aic94xx drivers/scsi/arcmsr \
+           drivers/scsi/esas2r drivers/scsi/isci drivers/scsi/pm8001 drivers/scsi/smartpqi drivers/scsi/snic \
+           drivers/scsi/mvsas drivers/scsi/libfc drivers/scsi/elx drivers/scsi/hisi_sas \
+           net/ceph net/sunrpc net/ieee802154 net/mac802154 fs/nfs fs/nfs_common fs/lockd fs/ceph fs/xfs \
+           fs/jfs fs/reiserfs fs/jffs2 fs/gfs2 fs/ocfs2 fs/smb fs/9p arch/x86/kvm drivers/vfio; do
+    rm -rf "$base/$d"
+  done
+done
+for f in cxgb3 cxgb4 bnx2 bnx2x tigon 3com tehuti qed netronome mellanox qlogic liquidio myricom ql2*.bin \
+         rtl_nic e100 acenic adaptec; do
+  rm -rf "$DESTDIR"/usr/lib/firmware/$f "$DESTDIR"/lib/firmware/$f 2>/dev/null
+done
+exit 0

@@ -1,0 +1,3 @@
+# Yathin OS build flag: the initrds made while building the ISO are the live USB's (see
+# /etc/initramfs-tools/hooks/zz-yathin-live-slim). Not in filesystem.squashfs (config/rootfs/excludes), so an
+# installed system makes normal, complete initrds.

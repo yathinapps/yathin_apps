@@ -1,4 +1,4 @@
-# Yathin OS 0.2.3
+# Yathin OS 0.2.4
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -16,6 +16,34 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About. |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
 | **Apps** | Prism (the browser; Firefox ESR if Prism is missing), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+
+## New in 0.2.4
+- **Drivers for brand-new laptops**: Linux **7.x** from Debian 13's trixie-backports (signed by Debian) instead of
+  6.12, with current firmware (linux-firmware 20261019): Intel Core Ultra (Meteor, Lunar, Arrow Lake) Wi-Fi 6E/7
+  (BE200/BE201/AX211), Intel Bluetooth, Intel graphics (i915 and xe: GuC, HuC, GSC, DMC), the Intel NPU and ISH
+  (sensors, incl. Lenovo/Dell/HP ISH firmware), SOF audio firmware and topologies (Debian unstable) with newer
+  audio profiles (alsa-ucm-conf 1.2.12), AMD Ryzen AI graphics and NPU, MediaTek MT7921/MT7922/MT7925,
+  Realtek RTL8852/RTL8922 and Qualcomm WCN6855/WCN7850 Wi-Fi and Bluetooth. Kernel 6.12 couldn't use the
+  Lunar Lake BE201 at all (its Wi-Fi firmware for 6.12 was never published, and its Bluetooth needs 6.15+).
+- **Secure Boot**: the live USB and installed systems start through Debian's signed shim and GRUB and the
+  Debian-signed kernel, so you don't have to turn Secure Boot off. Some new laptops ship with
+  **"Allow Microsoft 3rd Party UEFI CA"** off: turn it on in the firmware setup (Security → Secure Boot). The
+  Mac (T2) kernel isn't signed, so on a T2 Mac set Startup Security to "No Security" as before.
+- **Safe graphics**: a **Yathin OS (safe graphics)** entry (nomodeset) on the live USB and on installed
+  systems, for a black screen or a freeze before the desktop. The old fail-safe entry (noapic, nosmp …), which
+  hangs new laptops, is gone.
+- **Install next to Windows**: the installer keeps the Windows EFI partition (GRUB goes in its own folder next
+  to Windows') and Windows Boot Manager is in the boot menu (os-prober). If Windows is encrypted with
+  **BitLocker**, the installer first explains what to do in Windows: save the recovery key, shrink C:, suspend
+  BitLocker.
+- **Settings → Startup**: start Yathin OS, Windows, or the one you used last; how long the boot menu shows;
+  and **Restart into Windows** once. Asks for your password.
+- **Drivers**: NVIDIA and Broadcom STA drivers (DKMS) also install Debian 12's 6.12 LTS kernel with its headers
+  and make it the default, since Debian 13's kernel headers don't build on Debian 12.
+- **More room**: the ISO no longer carries the Raspberry Pi boot files (115 MB, by accident in 0.2.3), apt's
+  package lists (350 MB; installs run apt-get update first), firmware for router, phone and server chips, or
+  old Intel Wi-Fi firmware versions no kernel loads; the live USB's initrds are smaller (xz, without network-boot
+  and server-storage drivers).
 
 ## New in 0.2.3
 - **Newer kernel for new laptops**: Linux 6.12 LTS from Debian's bookworm-backports (still signed for Secure
@@ -93,11 +121,11 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 Get it from the GitHub Release **`yathinos-v0.1`**:
 <https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1>
 
-* If there's one file, `yathinos-0.2.3-amd64.iso`, that's the whole system.
+* If there's one file, `yathinos-0.2.4-amd64.iso`, that's the whole system.
 * If the ISO went over GitHub's 2 GB limit, the release has parts (`….iso.part00`, `….iso.part01`, …). Download every part, then join them:
-  * Linux / macOS: `cat yathinos-0.2.3-amd64.iso.part* > yathinos-0.2.3-amd64.iso`
-  * Windows (Command Prompt): `copy /b yathinos-0.2.3-amd64.iso.part00 + yathinos-0.2.3-amd64.iso.part01 yathinos-0.2.3-amd64.iso`
-* To check the download: `sha256sum -c yathinos-0.2.3-amd64.iso.sha256`
+  * Linux / macOS: `cat yathinos-0.2.4-amd64.iso.part* > yathinos-0.2.4-amd64.iso`
+  * Windows (Command Prompt): `copy /b yathinos-0.2.4-amd64.iso.part00 + yathinos-0.2.4-amd64.iso.part01 yathinos-0.2.4-amd64.iso`
+* To check the download: `sha256sum -c yathinos-0.2.4-amd64.iso.sha256`
 
 ## Put it on a USB stick (8 GB or bigger)
 
@@ -105,24 +133,35 @@ This **erases the USB stick**.
 
 * **balenaEtcher** (Windows, macOS, Linux): Flash from file → pick the ISO → pick the USB → Flash.
 * **Rufus** (Windows): pick the USB, SELECT the ISO, keep the default "ISO image mode" (or "DD mode" if it asks), then START.
-* **dd** (Linux/macOS): `sudo dd if=yathinos-0.2.3-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`. Replace `/dev/sdX` with your USB stick, and double-check that it's the USB and not your disk.
+* **dd** (Linux/macOS): `sudo dd if=yathinos-0.2.4-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`. Replace `/dev/sdX` with your USB stick, and double-check that it's the USB and not your disk.
 
 Then restart the laptop and open the boot menu. The key is usually F12, F9, F2, Esc or Del, depending on the brand. Choose the USB stick, then **Try or Install Yathin OS**.
 The live user is **yathin** and the password is **live** (you'll need it for "Get Google Chrome" in the live session).
 To install, open **Install Yathin OS** from the dock or the app grid.
 
-> Secure Boot: if the USB won't start, turn Secure Boot off in the laptop's firmware settings.
-> Wi-Fi: Yathin OS ships only open-source parts, so it doesn't include closed-source Wi-Fi firmware. Some laptops (many Intel, Broadcom and Realtek cards) need that firmware for Wi-Fi. Use Ethernet or USB tethering once and run `sudo apt install firmware-iwlwifi` (or `firmware-realtek` / `firmware-misc-nonfree`) after adding `non-free-firmware` to `/etc/apt/sources.list`.
+> Secure Boot: leave it on. If the USB still won't start, turn on "Allow Microsoft 3rd Party UEFI CA" in the laptop's firmware settings (Security → Secure Boot); turn Secure Boot off only as a last resort. Black screen or a freeze before the desktop: pick **Yathin OS (safe graphics)** in the boot menu.
+> Wi-Fi: firmware for Intel, MediaTek, Realtek, Qualcomm (Atheros) and Broadcom Wi-Fi and Bluetooth is included (Debian's non-free-firmware). Apple's Mac Wi-Fi firmware isn't: on a T2 Mac use **Settings → Hardware → Get Mac Wi-Fi firmware**.
+
+### Installing next to Windows
+1. In Windows, if BitLocker (or Device encryption) is on: save the recovery key, then **Suspend protection**
+   (Control Panel → BitLocker Drive Encryption). The installer warns you if it finds a BitLocker drive.
+2. Make room: Disk Management → right-click C: → **Shrink Volume** (40 GB or more). Or let the installer's
+   **Install alongside** shrink an unencrypted Windows partition.
+3. Boot the USB, open **Install Yathin OS** and pick **Install alongside**, or **Manual partitioning**: an ext4
+   partition with mount point `/` in the free space, and the existing EFI partition as `/boot/efi` **without**
+   formatting it. **Erase disk** removes Windows.
+4. The boot menu then lists Yathin OS and **Windows Boot Manager**. **Settings → Startup** picks which one
+   starts by default, how long the menu shows, and has **Restart into Windows** for one start.
 
 ## Try it in VirtualBox
 
 1. New → Name "Yathin OS", Type **Linux**, Version **Debian (64-bit)**.
 2. Memory **4096 MB** or more, 2+ CPUs, a disk of **25 GB** or more.
 3. Settings → Display → Graphics Controller **VMSVGA**, Video memory **128 MB**.
-4. Settings → Storage → the empty optical drive → choose `yathinos-0.2.3-amd64.iso`.
+4. Settings → Storage → the empty optical drive → choose `yathinos-0.2.4-amd64.iso`.
 5. Start it. To install, run **Install Yathin OS**, then remove the ISO when it's done.
 
-(QEMU: `qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom yathinos-0.2.3-amd64.iso`)
+(QEMU: `qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom yathinos-0.2.4-amd64.iso`)
 
 ## Google Chrome
 

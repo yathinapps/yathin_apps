@@ -36,6 +36,9 @@ HOOK_EDITED="etc/xdg/mimeapps.list etc/xdg/gnome-mimeapps.list etc/dconf/db/loca
 # Paths a Debian package also ships (the apt workflow's clash check): they come with the ISO and stay unowned.
 # etc/dconf/profile/user is in debian-edu-config.
 DEBIAN_OWNED="etc/dconf/profile/user"
+# Only for building the ISO (the live USB's slim xz initrds; also kept out of filesystem.squashfs by
+# config/rootfs/excludes): an installed system must never get them, its initrds stay complete.
+BUILD_ONLY="etc/yathinos/live-initrd etc/initramfs-tools/conf.d/zz-yathin-live.conf etc/initramfs-tools/hooks/zz-yathin-live-slim"
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 R="$TMP/core"; mkdir -p "$R/DEBIAN"
@@ -47,7 +50,7 @@ else
   ( cd "$INC" && find . -type f -o -type l | sed 's#^\./##' | tr '\n' '\0' ) > "$TMP/list"
 fi
 tar -C "$INC" --null -T "$TMP/list" -cf - | tar -C "$R" -xf -
-for f in $HOOK_EDITED $DEBIAN_OWNED; do rm -f "$R/$f"; done
+for f in $HOOK_EDITED $DEBIAN_OWNED $BUILD_ONLY; do rm -f "$R/$f"; done
 rm -rf "$R/usr/share/yathinos/debs" "$R/usr/share/yathinos/debs-extra" "$R/usr/share/yathinos/debs-core"
 
 # modes: dirs 755, scripts (shebang or git +x) 755, everything else 644

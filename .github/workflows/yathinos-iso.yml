@@ -213,7 +213,8 @@ jobs:
           need "Realtek Bluetooth"                          "$FW/rtl_bt/rtl8852bu_fw\.bin$"
           need "Qualcomm WCN6855 Wi-Fi 6E (ath11k)"         "$FW/ath11k/WCN6855/hw2\.[01]/amss\.bin$"
           need "Qualcomm WCN7850 Wi-Fi 7 (ath12k)"          "$FW/ath12k/WCN7850/hw2\.0/amss\.bin$"
-          M="/lib/modules/$K/kernel"
+          KR=$(printf %s "$K" | sed 's/[.+]/\\&/g')   # K has a "+" (7.3.4+deb13-amd64): escape it for grep -E
+          M="/lib/modules/$KR/kernel"
           need "xe graphics driver"                         "$M/drivers/gpu/drm/xe/xe\.ko"
           need "iwlwifi"                                    "$M/drivers/net/wireless/intel/iwlwifi/iwlwifi\.ko"
           need "Intel Bluetooth (btintel)"                  "$M/drivers/bluetooth/btintel\.ko"
@@ -227,9 +228,9 @@ jobs:
           grep -qE "$M/drivers/net/wireless/intel/iwlwifi/mld/iwlmld\.ko" $L && echo "OK   iwlmld (Wi-Fi 7 op mode)" || echo "::warning::iwlmld not in $K"
           # the kernel must accept the BE201 firmware we ship: newest shipped version <= the kernel's maximum
           mkdir -p /tmp/kx && cd /tmp/kx
-          IW=$(grep -oE "(usr/)?lib/modules/$K/kernel/drivers/net/wireless/intel/iwlwifi/iwlwifi\.ko(\.xz|\.zst)?$" $L | head -1)
-          XE=$(grep -oE "(usr/)?lib/modules/$K/kernel/drivers/gpu/drm/xe/xe\.ko(\.xz|\.zst)?$" $L | head -1)
-          BT=$(grep -oE "(usr/)?lib/modules/$K/kernel/drivers/bluetooth/btintel\.ko(\.xz|\.zst)?$" $L | head -1)
+          IW=$(grep -oE "(usr/)?lib/modules/$KR/kernel/drivers/net/wireless/intel/iwlwifi/iwlwifi\.ko(\.xz|\.zst)?$" $L | head -1)
+          XE=$(grep -oE "(usr/)?lib/modules/$KR/kernel/drivers/gpu/drm/xe/xe\.ko(\.xz|\.zst)?$" $L | head -1)
+          BT=$(grep -oE "(usr/)?lib/modules/$KR/kernel/drivers/bluetooth/btintel\.ko(\.xz|\.zst)?$" $L | head -1)
           sudo unsquashfs -q -f -d /tmp/kx/r "$SQ" "$IW" "$XE" "$BT" >/dev/null 2>&1 || true
           for f in "$IW" "$XE" "$BT"; do case "$f" in *.xz) sudo xz -dkf "/tmp/kx/r/$f" ;; *.zst) sudo zstd -qdf "/tmp/kx/r/$f" ;; esac; done
           IWK=/tmp/kx/r/${IW%.xz}; IWK=${IWK%.zst}; XEK=/tmp/kx/r/${XE%.xz}; XEK=${XEK%.zst}; BTK=/tmp/kx/r/${BT%.xz}; BTK=${BTK%.zst}

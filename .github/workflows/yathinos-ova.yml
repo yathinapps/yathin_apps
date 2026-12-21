@@ -80,7 +80,7 @@ jobs:
             qemu-utils qemu-system-x86 ovmf python3-pil libxml2-utils >/dev/null
           qemu-img --version | head -1
 
-      - name: Build the .ova (ISO → streamOptimized VMDK + empty 25 GB disk + OVF + manifest)
+      - name: Build the .ova (ISO → VirtualBox-layout streamOptimized VMDK + empty 25 GB disk + OVF + manifest)
         run: |
           python3 .github/yathinos-ova/make_ova.py "$WORK/$ISO" "$VERSION" "$WORK/out" | tee $WORK/make.json
           OVA="yathinos-$VERSION-virtualbox.ova"
@@ -93,6 +93,9 @@ jobs:
           xmllint --noout yathinos-$VERSION-virtualbox.ovf
           python3 $GITHUB_WORKSPACE/.github/yathinos-ova/check_ova.py "$OVA"
           qemu-img compare -f raw -F vmdk "$WORK/$ISO" "yathinos-$VERSION-virtualbox-disk1.vmdk"
+          # qemu must agree on both capacities (OVF ovf:capacity = ISO size and 25 GiB)
+          [ "$(qemu-img info --output=json yathinos-$VERSION-virtualbox-disk1.vmdk | python3 -c 'import json,sys;print(json.load(sys.stdin)["virtual-size"])')" = "$(stat -c %s "$WORK/$ISO")" ]
+          [ "$(qemu-img info --output=json yathinos-$VERSION-virtualbox-disk2.vmdk | python3 -c 'import json,sys;print(json.load(sys.stdin)["virtual-size"])')" = "26843545600" ]
           SIZE=$(stat -c %s "$OVA"); echo "OVA size: $SIZE bytes"
           [ "$SIZE" -lt 2000000000 ] || { echo "::error::$OVA is over GitHub's 2 GB asset limit"; exit 1; }
 

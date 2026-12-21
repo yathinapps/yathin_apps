@@ -72,6 +72,43 @@ done
 for p in firmware-ivtv firmware-ipw2x00; do
   echo "$p $p/license/accepted boolean true" | debconf-set-selections
 done
+# Debian 13's linux-base (>= 4.17, pre-depended on by the 7.x kernel) runs kernel hooks with
+# linux-run-hooks, which passes /etc/kernel/<hook>.d AND /usr/share/kernel/<hook>.d to run-parts in one call.
+# Debian 12's run-parts (debianutils 5.7) only takes one directory ("missing operand"), so the kernel's
+# postinst failed. Divert it and merge both directories into one temporary directory for run-parts
+# (same order and /etc-overrides-/usr/share rule as debianutils >= 5.21). /usr/share/kernel/postinst.d has
+# 00-legacy-boot, which copies the kernel into /boot, so it has to run. Stays in the installed system for
+# kernel updates; hands over to Debian's own once debianutils is 5.21+.
+if ! dpkg-divert --list /usr/bin/linux-run-hooks | grep -q yathin; then
+  dpkg-divert --package yathinos-core --add --rename --divert /usr/bin/linux-run-hooks.debian /usr/bin/linux-run-hooks
+fi
+cat > /usr/bin/linux-run-hooks <<'WRAP'
+#!/bin/sh
+# Yathin OS: linux-run-hooks for Debian 12's run-parts (one directory per call). Debian's is linux-run-hooks.debian.
+if dpkg --compare-versions "$(dpkg-query -W -f='${Version}' debianutils 2>/dev/null)" ge 5.21 2>/dev/null \
+   && [ -x /usr/bin/linux-run-hooks.debian ]; then
+  exec /usr/bin/linux-run-hooks.debian "$@"
+fi
+case "$1:$2" in
+  image:preinst|image:postinst|image:prerm|image:postrm) type=$2; n=2 ;;
+  headers:preinst|headers:postinst|headers:prerm|headers:postrm) type=header_$2; n=1 ;;
+  *) [ -x /usr/bin/linux-run-hooks.debian ] && exec /usr/bin/linux-run-hooks.debian "$@"; exit 2 ;;
+esac
+shift 2
+a1=$1; a2=$2
+if [ "$n" = 2 ]; then [ "$3" = "--" ] || exit 2; shift 3; else [ "$2" = "--" ] || exit 2; shift 2; a2=; fi
+DEB_MAINT_PARAMS="$*"; export DEB_MAINT_PARAMS
+E=/etc/kernel/$type.d; U=/usr/share/kernel/$type.d
+[ -d "$E" ] || [ -d "$U" ] || exit 0
+if ! [ -d "$U" ]; then D=$E; elif ! [ -d "$E" ]; then D=$U; else
+  D=$(mktemp -d /tmp/yathin-kernel-hooks.XXXXXX) || exit 1
+  trap 'rm -rf "$D"' EXIT
+  for f in "$U"/* "$E"/*; do [ -e "$f" ] && ln -sf "$f" "$D/$(basename "$f")"; done
+fi
+if [ -n "$a2" ]; then run-parts --report --exit-on-error --arg="$a1" --arg="$a2" "$D"; else
+  run-parts --report --exit-on-error --arg="$a1" "$D"; fi
+WRAP
+chmod 755 /usr/bin/linux-run-hooks
 apt-get install -y -q --no-install-recommends -t trixie-backports linux-image-amd64 $FW
 # Mesa: same packages as installed now, from bookworm-backports (whatever of these is installed)
 MESA=""

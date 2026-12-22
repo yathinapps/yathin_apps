@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Dino Run · Yathin Looops</title>
-<meta name="description" content="The no-internet dino game in full color. Pick Easy, Normal or Hard and survive 2 hours to win. Free, by Yathin Pedamallu.">
-<meta property="og:title" content="Dino Run">
-<meta property="og:description" content="The no-internet dino game in full color. Three levels. Can you survive 2 hours?">
-<meta property="og:image" content="https://yathinlooops.pages.dev/promo/dino-run-free-app-2.jpg?v=3">
+<title>Dino Run – Free no-internet dino game in full color</title>
+<meta name="description" content="Dino Run is the no-internet dino game in full color, free in your browser. Pick Easy, Normal or Hard and survive 2 hours to win. Made by Yathin Pedamallu." />
+<meta property="og:title" content="Dino Run – Free no-internet dino game in full color" />
+<meta property="og:description" content="Dino Run is the no-internet dino game in full color, free in your browser. Pick Easy, Normal or Hard and survive 2 hours to win. Made by Yathin Pedamallu." />
+<meta property="og:image" content="https://yathinlooops.pages.dev/promo/dino-run-free-app-2.jpg?v=3" />
 <link rel="icon" href="dinorun_icon.png">
 <style>
 *{box-sizing:border-box}
@@ -30,7 +30,17 @@ body{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 #levels button:focus-visible{outline:3px solid #5ec8ff;outline-offset:2px}
 .keys{margin-top:12px;color:#6b6b6b;font-size:13px;text-align:center;line-height:1.5}
 footer{margin-top:16px;color:#6b6b6b;font-size:12px;text-align:center}
-</style></head><body>
+</style>
+<link rel="canonical" href="https://yathinlooops.pages.dev/dinorun/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Yathin Looops" />
+<meta property="og:url" content="https://yathinlooops.pages.dev/dinorun/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Dino Run – Free no-internet dino game in full color" />
+<meta name="twitter:description" content="Dino Run is the no-internet dino game in full color, free in your browser. Pick Easy, Normal or Hard and survive 2 hours to win. Made by Yathin Pedamallu." />
+<meta name="twitter:image" content="https://yathinlooops.pages.dev/promo/dino-run-free-app-2.jpg?v=3" />
+<script type="application/ld+json" id="seo-ld">{"@context":"https://schema.org","@type":["VideoGame","SoftwareApplication"],"name":"Dino Run","description":"The no-internet dino game in full color. Free.","url":"https://yathinlooops.pages.dev/dinorun/","applicationCategory":"GameApplication","operatingSystem":"Web browser","image":"https://yathinlooops.pages.dev/promo/dino-run-free-app-2.jpg","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"},"genre":"Endless runner","gamePlatform":"Web browser"}</script>
+</head><body>
 <button id="mute" aria-label="Mute sound">🔊</button>
 <div class="hint" id="hint"><div class="row"><canvas id="icon" width="22" height="19"></canvas><b>No internet</b></div><p>Pick a level, then press Space (or tap) to play.</p></div>
 <div id="wrap" tabindex="0"><canvas id="c" tabindex="0"></canvas><button id="boost" aria-label="Super speed">⚡</button><button id="again">PLAY AGAIN</button></div>

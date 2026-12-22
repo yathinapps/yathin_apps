@@ -5,11 +5,11 @@
 <script>/* Gemini thinking-level fallback */(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"";if(!/generativelanguage\.googleapis\.com/.test(url)||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return F(u,o);let r=await F(u,o);if(r.status!==400)return r;let t="";try{t=await r.clone().text()}catch(e){}if(!/thinking/i.test(t))return r;let b;try{b=JSON.parse(o.body)}catch(e){return r}const g=b.generationConfig||{};for(const lv of["low",null]){if(lv)g.thinkingConfig={thinkingLevel:lv};else delete g.thinkingConfig;const r2=await F(u,Object.assign({},o,{body:JSON.stringify(b)}));if(r2.status!==400)return r2;let t2="";try{t2=await r2.clone().text()}catch(e){}if(!/thinking/i.test(t2))return r2;r=r2}return r}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trip Ready · Free travel guide for any place in the world</title>
-<meta name="description" content="Type any place or tap I'm here. Trip Ready shows live weather, what to pack and wear, drone rules, beaches, sights and where to stay on one screen. Free, part of Yathin Looops.">
+<title>Trip Ready – Free travel guide for any place in the world</title>
+<meta name="description" content="Trip Ready is a free travel guide: type any place or tap I'm here to see live weather, what to pack and wear, drone rules, beaches, sights and where to stay on one screen." />
 <link rel="icon" href="tripready_icon.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14b8a6">
-<meta property="og:title" content="Trip Ready · Free"><meta property="og:description" content="Everything you need for any place in the world, on one screen."><meta property="og:image" content="https://yathinlooops.pages.dev/tripready/tripready_hero.jpg">
+<meta property="og:title" content="Trip Ready – Free travel guide for any place in the world" /><meta property="og:description" content="Trip Ready is a free travel guide: type any place or tap I'm here to see live weather, what to pack and wear, drone rules, beaches, sights and where to stay on one screen." /><meta property="og:image" content="https://yathinlooops.pages.dev/tripready/tripready_hero.jpg" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -105,6 +105,15 @@ li:before{content:"";position:absolute;left:6px;top:16px;width:8px;height:8px;bo
 @media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}
 @media(max-width:620px){.toprow{grid-template-columns:1fr}.card{padding:20px}.grid{gap:14px}.hero h1{font-size:40px}.grid{grid-template-columns:1fr}.grid .wide{grid-column:auto}.facts{grid-template-columns:1fr}}
 </style>
+<link rel="canonical" href="https://yathinlooops.pages.dev/tripready/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Yathin Looops" />
+<meta property="og:url" content="https://yathinlooops.pages.dev/tripready/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Trip Ready – Free travel guide for any place in the world" />
+<meta name="twitter:description" content="Trip Ready is a free travel guide: type any place or tap I'm here to see live weather, what to pack and wear, drone rules, beaches, sights and where to stay on one screen." />
+<meta name="twitter:image" content="https://yathinlooops.pages.dev/tripready/tripready_hero.jpg" />
+<script type="application/ld+json" id="seo-ld">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Trip Ready","description":"Free travel guide for any place in the world.","url":"https://yathinlooops.pages.dev/tripready/","applicationCategory":"TravelApplication","operatingSystem":"Web browser","image":"https://yathinlooops.pages.dev/tripready/tripready_hero.jpg","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"}}</script>
 </head>
 <body>
 <nav class="nav">

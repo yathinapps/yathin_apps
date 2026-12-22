@@ -5,11 +5,11 @@
 <script>/* Gemini thinking-level fallback */(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"";if(!/generativelanguage\.googleapis\.com/.test(url)||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return F(u,o);let r=await F(u,o);if(r.status!==400)return r;let t="";try{t=await r.clone().text()}catch(e){}if(!/thinking/i.test(t))return r;let b;try{b=JSON.parse(o.body)}catch(e){return r}const g=b.generationConfig||{};for(const lv of["low",null]){if(lv)g.thinkingConfig={thinkingLevel:lv};else delete g.thinkingConfig;const r2=await F(u,Object.assign({},o,{body:JSON.stringify(b)}));if(r2.status!==400)return r2;let t2="";try{t2=await r2.clone().text()}catch(e){}if(!/thinking/i.test(t2))return r2;r=r2}return r}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Study Buddy · Learn anything or hear a story, read out loud</title>
-<meta name="description" content="Pick a topic to learn or an idea for a story. Yathin AI or Gemini writes it to the length you choose, then reads it out loud with speed control and a time estimate. Quizzes included. Free, part of Yathin Looops.">
+<title>Study Buddy – Free AI lessons and stories read out loud</title>
+<meta name="description" content="Study Buddy is free: pick a topic to learn or an idea for a story, Yathin AI writes it to the length you choose, then reads it out loud with speed control and a time estimate. Quizzes included." />
 <link rel="icon" href="studybuddy_icon.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#f97316">
-<meta property="og:title" content="Study Buddy · Free"><meta property="og:description" content="Learn anything or hear a story, read out loud at your speed."><meta property="og:image" content="https://yathinlooops.pages.dev/studybuddy/studybuddy_hero.jpg">
+<meta property="og:title" content="Study Buddy – Free AI lessons and stories read out loud" /><meta property="og:description" content="Study Buddy is free: pick a topic to learn or an idea for a story, Yathin AI writes it to the length you choose, then reads it out loud with speed control and a time estimate. Quizzes included." /><meta property="og:image" content="https://yathinlooops.pages.dev/studybuddy/studybuddy_hero.jpg" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
@@ -72,6 +72,15 @@ footer{text-align:center;color:var(--mut);font-size:13px;margin-top:28px}
 @media(max-width:700px){.row{grid-template-columns:1fr}.hero h1{font-size:42px}.hero p{font-size:17px}.txt{font-size:18px}.dt{font-size:28px}.spd input{width:80px}.player select{max-width:120px}}
 body.dark{--bg:#111114;--card:#1c1c21;--tx:#f4f4f5;--mut:#a1a1aa;--line:#2e2e35}body.dark .inp,body.dark .pills button,body.dark .lib .it,body.dark .q label{background:#18181c;color:var(--tx)}body.dark .s.now{background:#854d0e;box-shadow:0 0 0 3px #854d0e}body.dark .s:hover{background:#3f3f1a}body.dark .tabs{background:#26262c}body.dark .tabs button{color:var(--tx)}body.dark .kw div{background:#2a1f14;border-color:#7c2d12}body.dark .sugg button{background:#2a2414;border-color:#92400e;color:var(--tx)}
 </style>
+<link rel="canonical" href="https://yathinlooops.pages.dev/studybuddy/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Yathin Looops" />
+<meta property="og:url" content="https://yathinlooops.pages.dev/studybuddy/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Study Buddy – Free AI lessons and stories read out loud" />
+<meta name="twitter:description" content="Study Buddy is free: pick a topic to learn or an idea for a story, Yathin AI writes it to the length you choose, then reads it out loud with speed control and a time estimate. Quizzes included." />
+<meta name="twitter:image" content="https://yathinlooops.pages.dev/studybuddy/studybuddy_hero.jpg" />
+<script type="application/ld+json" id="seo-ld">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Study Buddy","description":"Free AI lessons and stories, read out loud, with quizzes.","url":"https://yathinlooops.pages.dev/studybuddy/","applicationCategory":"EducationalApplication","operatingSystem":"Web browser","image":"https://yathinlooops.pages.dev/studybuddy/studybuddy_hero.jpg","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"}}</script>
 </head>
 <body>
 <nav class="nav">

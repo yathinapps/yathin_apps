@@ -6,11 +6,11 @@
 <script>/* Gemini thinking-level fallback */(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"";if(!/generativelanguage\.googleapis\.com/.test(url)||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return F(u,o);let r=await F(u,o);if(r.status!==400)return r;let t="";try{t=await r.clone().text()}catch(e){}if(!/thinking/i.test(t))return r;let b;try{b=JSON.parse(o.body)}catch(e){return r}const g=b.generationConfig||{};for(const lv of["low",null]){if(lv)g.thinkingConfig={thinkingLevel:lv};else delete g.thinkingConfig;const r2=await F(u,Object.assign({},o,{body:JSON.stringify(b)}));if(r2.status!==400)return r2;let t2="";try{t2=await r2.clone().text()}catch(e){}if(!/thinking/i.test(t2))return r2;r=r2}return r}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maker 2.0 · Free design app for posts, posters, thumbnails and invites</title>
-<meta name="description" content="Design social posts, posters, YouTube thumbnails, invites and more. Templates, text, shapes, stickers, free photos and AI Magic Design with Yathin AI. Free, part of Yathin Looops.">
+<title>Maker 2.0 – Free design app for posts, posters, thumbnails &amp; invites</title>
+<meta name="description" content="Maker 2.0 is free: design social posts, posters, video thumbnails, invites and more with templates, text, shapes, stickers, free photos and AI Magic Design with Yathin AI." />
 <link rel="icon" href="maker_icon.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8b5cf6">
-<meta property="og:title" content="Maker 2.0 · Free"><meta property="og:description" content="Design anything in minutes. Templates, photos and AI Magic Design."><meta property="og:image" content="https://yathinlooops.pages.dev/maker/maker_hero.jpg">
+<meta property="og:title" content="Maker 2.0 – Free design app for posts, posters, thumbnails &amp; invites" /><meta property="og:description" content="Maker 2.0 is free: design social posts, posters, video thumbnails, invites and more with templates, text, shapes, stickers, free photos and AI Magic Design with Yathin AI." /><meta property="og:image" content="https://yathinlooops.pages.dev/maker/maker_hero.jpg" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link id="gf" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Poppins:wght@400;700;900&family=Montserrat:wght@400;800&family=Playfair+Display:wght@400;800&family=Bebas+Neue&family=Pacifico&family=Lobster&family=Oswald:wght@400;700&family=Dancing+Script:wght@700&family=Anton&family=Fredoka:wght@400;700&family=Roboto:wght@400;900&family=Permanent+Marker&family=Caveat:wght@700&display=swap" rel="stylesheet">
 <script src="fabric.min.js"></script>
@@ -89,6 +89,15 @@ textarea.inp{min-height:80px;resize:vertical}
 @media(max-width:900px){.panel{position:absolute;left:74px;top:56px;bottom:0;z-index:5;box-shadow:4px 0 20px rgba(0,0,0,.15);display:none}.panel.open{display:block}.etop input{width:110px}.hide-s{display:none}}
 @media(max-width:620px){.hero h1{font-size:44px}.hero p{font-size:17px}}
 </style>
+<link rel="canonical" href="https://yathinlooops.pages.dev/maker/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Yathin Looops" />
+<meta property="og:url" content="https://yathinlooops.pages.dev/maker/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Maker 2.0 – Free design app for posts, posters, thumbnails &amp; invites" />
+<meta name="twitter:description" content="Maker 2.0 is free: design social posts, posters, video thumbnails, invites and more with templates, text, shapes, stickers, free photos and AI Magic Design with Yathin AI." />
+<meta name="twitter:image" content="https://yathinlooops.pages.dev/maker/maker_hero.jpg" />
+<script type="application/ld+json" id="seo-ld">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Maker 2.0","description":"Free design app for posts, posters, thumbnails and invites.","url":"https://yathinlooops.pages.dev/maker/","applicationCategory":"DesignApplication","operatingSystem":"Web browser","image":"https://yathinlooops.pages.dev/maker/maker_hero.jpg","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"}}</script>
 </head>
 <body>
 <nav class="nav">

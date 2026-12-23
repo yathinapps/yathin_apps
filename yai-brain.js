@@ -14,14 +14,17 @@
   fill();
   function user() { try { var u = L.getItem("yai-user"); return u && u !== "guest" ? u : "" } catch (e) { return "" } }
   function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
-  function plus() { try { if (L.getItem("yai-plus") === "1") return true; var c = JSON.parse(L.getItem("yai-plus-st") || "null"); return !!(c && c.u === L.getItem("yai-user") && c.s && c.s.plus) } catch (e) { return false } }
+  // AI+ is decided by the server for the signed-in account; ya-account.js keeps the display copy (signed out = free tier)
+  function plus() { try { return !!(window.YAAccount && window.YAAccount.plus() && !window.YAAccount.off()) } catch (e) { return false } }
+  function plusOff() { try { return !!(window.YAAccount && window.YAAccount.off()) } catch (e) { return false } }
+  (function () { if (window.YAAccount || document.querySelector('script[src*="ya-account.js"]')) return; var s = document.createElement("script"); s.src = base + "ya-account.js"; s.onload = function () { if (w && window.YAAccount) { window.YAAccount.mount(w); window.YAAccount.onChange(draw) } }; (document.head || document.documentElement).appendChild(s) })();
 
   var of = window.fetch.bind(window);
   window.fetch = function (u, o) {
     var url = typeof u === "string" ? u : (u && u.url) || "", m = /generativelanguage\.googleapis\.com\/v1beta\/models\/([^:?\/]+):generateContent/.exec(url);
     if (!m || eng() !== "yathin" || !o || typeof o.body !== "string") return of(u, o);
     var req; try { req = JSON.parse(o.body) } catch (e) { return of(u, o) }
-    return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: o.signal, body: JSON.stringify({ v: 2, mode: "gem", model: m[1], req: req, auth: sess(), plus: plus(), app: window.YAI_APP, kind: window.YAI_KIND, cont: window.YAI_CONT || undefined }) }).then(function (r) { if (r.status === 429) r.clone().json().then(limitNote).catch(function () { }); return r });
+    return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, signal: o.signal, body: JSON.stringify({ v: 2, mode: "gem", model: m[1], req: req, auth: sess(), plus: plus(), plusOff: plusOff() || undefined, app: window.YAI_APP, kind: window.YAI_KIND, cont: window.YAI_CONT || undefined }) }).then(function (r) { if (r.status === 429) r.clone().json().then(limitNote).catch(function () { }); return r });
   };
 
   // the Worker enforces Yathin AI's usage limits in every app; say so plainly when one is reached
@@ -65,7 +68,7 @@
   function draw() {
     if (!w) return; var e = eng();
     w.querySelector(".g").className = "g" + (e === "gemini" ? " on" : ""); w.querySelector(".y").className = "y ya" + (e === "yathin" ? " on" : "");
-    w.querySelector(".pl").textContent = plus() ? "AI+ ✓" : "✨ AI+";
+    w.querySelector(".pl").textContent = plus() ? "AI+ ✓" : "✨ AI+"; w.querySelector(".pl").style.display = plus() && window.YAAccount ? "none" : "";   // the account control shows AI+ ✓
     w.title = e === "yathin" ? "Using Yathin AI: no API key needed" : "Using your own Gemini API key";
   }
   function mount() {
@@ -78,6 +81,7 @@
     var ch = document.createElement("button"); ch.type = "button"; ch.className = "ch"; ch.textContent = "Change"; ch.title = "Pick Yathin AI or Gemini"; ch.onclick = function () { choose(false) }; w.appendChild(ch);
     var kb = document.getElementById("ya-key-btn");
     if (kb && kb.parentNode) { w.style.marginLeft = "8px"; kb.parentNode.insertBefore(w, kb.nextSibling) } else { w.className += " fl"; document.body.appendChild(w) }
+    if (window.YAAccount) { window.YAAccount.mount(w); window.YAAccount.onChange(draw) }   // Sign in with Yathin AI + AI+ status
     draw();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();

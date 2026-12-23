@@ -1134,7 +1134,7 @@ async function sendAI(text) {
   const bubble = aiBubble('bot', '…');
   let full = '';
   try {
-    const res = await fetchT(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'chat', messages: [{ role: 'system', content: SYS + '\n\nContext:\n' + await aiContext() }, ...S.aiMsgs] }) }, 60000);
+    const res = await fetchT(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'chat', auth: window.YAAccount ? window.YAAccount.sess() : undefined, messages: [{ role: 'system', content: SYS + '\n\nContext:\n' + await aiContext() }, ...S.aiMsgs] }) }, 60000);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const ct = res.headers.get('content-type') || '';
     const show = () => { bubble.textContent = full.replace(/\[\[[^\]]*\]?\]?/g, '').replace(/\n{3,}/g, '\n\n').trim() || '…'; $('#aiLog').scrollTop = 1e9; };

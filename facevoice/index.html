@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FaceVoice Cursor – Free hands-free mouse with your face and voice</title>
+    <meta name="description" content="FaceVoice Cursor is a free PC app: move the mouse with your nose, click with a long blink, and open or close apps with offline voice commands. Works offline, no account. Created by Yathin Pedamallu." />
+    <link rel="canonical" href="https://yathinlooops.pages.dev/facevoice/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Yathin Looops" />
+    <meta property="og:url" content="https://yathinlooops.pages.dev/facevoice/" />
+    <meta property="og:title" content="FaceVoice Cursor – Free hands-free mouse with your face and voice" />
+    <meta property="og:description" content="Move the mouse with your nose, click with a long blink, and control your PC with offline voice commands. Free, no account." />
+    <meta property="og:image" content="https://yathinlooops.pages.dev/facevoice/facevoice_icon.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="FaceVoice Cursor – Free hands-free mouse with your face and voice" />
+    <meta name="twitter:description" content="Move the mouse with your nose, click with a long blink, and control your PC with offline voice commands. Free, no account." />
+    <meta name="twitter:image" content="https://yathinlooops.pages.dev/facevoice/facevoice_icon.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FaceVoice Cursor","description":"Free hands-free mouse: move the cursor with your face, click with a long blink, and control your PC with offline voice commands.","url":"https://yathinlooops.pages.dev/facevoice/","image":"https://yathinlooops.pages.dev/facevoice/facevoice_icon.png","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://github.com/yathinapps/yathin_apps/releases/download/facevoice-windows/FaceVoiceCursor.exe","author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"}}</script>
+    <script>if(location.hostname==="yathinapps.github.io"){location.replace("https://yathinlooops.pages.dev"+location.pathname.replace(/^\/yathin_apps/,"")+location.search+location.hash)}</script>
+    <link rel="icon" type="image/png" href="facevoice_icon.png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap" />
+    <link rel="stylesheet" href="hark.css" />
+    <style>
+      :root {
+        --x-accent-a: #14b8a6;
+        --x-accent-b: #4f46e5;
+        --x-accent: linear-gradient(90deg, var(--x-accent-a), var(--x-accent-b));
+        --x-accent-ink: light-dark(#4338ca, #8b93ff);
+      }
+      :focus-visible { outline-color: var(--x-accent-b); }
+      .nav :focus-visible { outline-color: var(--x-accent-a); }
+      a.link { color: var(--x-accent-ink); text-decoration-color: var(--x-accent-a); }
+      .x-back { flex: none; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px 0 6px; border-radius: var(--r-pill); color: var(--text-primary-on); font: var(--type-label); text-decoration: none; white-space: nowrap; background-color: var(--fill-primary); }
+      .x-back:hover { box-shadow: inset 0 0 0 100px var(--hover-wash-primary-on); }
+      .x-back img { width: 26px; height: 26px; border-radius: 8px; }
+      @media (max-width: 599px) { .x-back { min-height: var(--tap); } }
+      @media (max-width: 420px) { .x-back__label { display: none; } }
+
+      .fv-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(20px, 4vw, 48px); align-items: center; padding: clamp(28px, 5vw, 64px) 0 clamp(16px, 3vw, 32px); }
+      @media (max-width: 860px) { .fv-hero { grid-template-columns: minmax(0, 1fr); } }
+      .fv-copy { display: grid; gap: 16px; }
+      .fv-eyebrow { font: var(--type-label); color: var(--text-secondary); }
+      .x-brand { display: flex; align-items: center; gap: 14px; }
+      .x-brand img { width: 64px; height: 64px; border-radius: 16px; box-shadow: var(--hark-shadow); }
+      .fv-copy h1 { font: var(--type-display); margin: 0; }
+      .x-grad { background: var(--x-accent); -webkit-background-clip: text; background-clip: text; color: var(--x-accent-b); -webkit-text-fill-color: transparent; }
+      .fv-sub { font: var(--type-lede); max-width: 38ch; color: var(--text-primary); }
+      .fv-badges { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
+      .fv-badges li { padding: 4px 12px; border-radius: var(--r-pill); border: 1px solid var(--stroke-primary); font: var(--type-tag); color: var(--text-secondary); }
+
+      .x-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .x-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 18px; border-radius: var(--r-pill); border: 1px solid var(--stroke-primary); background: var(--fill-primary-on); color: var(--text-primary); font: var(--type-label); text-decoration: none; cursor: pointer; transition: box-shadow var(--dur-quick) ease, transform var(--dur-quick) ease; }
+      .x-btn:hover { box-shadow: inset 0 0 0 100px var(--hover-wash); }
+      .x-btn:active { transform: scale(0.97); }
+      .x-btn--accent { border: 0; background: var(--x-accent); color: #fff; min-height: 52px; padding: 0 24px; font-size: 16px; }
+      .x-btn--accent:hover { box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0.12), 0 0 0 3px rgb(20 184 166 / 0.35); }
+      .x-btn svg { width: 18px; height: 18px; }
+      .fv-small { font: var(--type-small); color: var(--text-secondary); }
+
+      /* animation stage */
+      .fv-stage { position: relative; border-radius: var(--r-m); overflow: hidden; background: radial-gradient(120% 120% at 0% 0%, #123a44 0%, #161a3a 55%, #0d0f22 100%); box-shadow: var(--hark-shadow); aspect-ratio: 52 / 34; }
+      .fv-stage svg { display: block; width: 100%; height: 100%; }
+      .fv-stage figcaption { position: absolute; left: 14px; bottom: 10px; font: var(--type-tag); color: rgb(255 255 255 / 0.7); }
+
+      .fv-anim * { transform-box: view-box; }
+      .fv-anim .head { animation: fv-head 8s ease-in-out infinite; }
+      .fv-anim .eye { transform-box: fill-box; transform-origin: center; animation: fv-blink 8s ease-in-out infinite; }
+      .fv-anim .cursor { animation: fv-cursor 8s ease-in-out infinite; }
+      .fv-anim .ripple { transform-box: fill-box; transform-origin: center; opacity: 0; animation: fv-ripple 8s ease-out infinite; }
+      .fv-anim .bubble { opacity: 0; transform-box: fill-box; transform-origin: 0% 100%; animation: fv-bubble 8s ease-out infinite; }
+      .fv-anim .wave rect { transform-box: fill-box; transform-origin: center; animation: fv-wave 0.6s ease-in-out infinite alternate; }
+      .fv-anim .wave rect:nth-child(2) { animation-delay: -0.2s; }
+      .fv-anim .wave rect:nth-child(3) { animation-delay: -0.4s; }
+      .fv-anim .wave rect:nth-child(4) { animation-delay: -0.1s; }
+      .fv-anim .win { opacity: 0; transform-box: fill-box; transform-origin: center; animation: fv-win 8s ease-out infinite; }
+      .fv-anim .tile1 { animation: fv-tile 8s ease-out infinite; }
+
+      @keyframes fv-head {
+        0%, 6% { transform: translate(0, 0); }
+        22%, 36% { transform: translate(9px, -7px); }
+        52%, 64% { transform: translate(-7px, 6px); }
+        80%, 100% { transform: translate(0, 0); }
+      }
+      @keyframes fv-cursor {
+        0%, 6% { transform: translate(0, 0); }
+        22%, 36% { transform: translate(-96px, -58px); }
+        52%, 100% { transform: translate(-20px, 22px); }
+      }
+      @keyframes fv-blink {
+        0%, 27%, 34%, 100% { transform: scaleY(1); }
+        28.5%, 32.5% { transform: scaleY(0.12); }
+      }
+      @keyframes fv-ripple {
+        0%, 32% { opacity: 0; transform: scale(0.3); }
+        33% { opacity: 1; transform: scale(0.4); }
+        42% { opacity: 0; transform: scale(2.4); }
+        100% { opacity: 0; transform: scale(2.4); }
+      }
+      @keyframes fv-tile {
+        0%, 32% { fill: #2b3166; }
+        34%, 48% { fill: #14b8a6; }
+        56%, 100% { fill: #2b3166; }
+      }
+      @keyframes fv-bubble {
+        0%, 56% { opacity: 0; transform: scale(0.6); }
+        60%, 86% { opacity: 1; transform: scale(1); }
+        92%, 100% { opacity: 0; transform: scale(1); }
+      }
+      @keyframes fv-wave { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+      @keyframes fv-win {
+        0%, 66% { opacity: 0; transform: scale(0.7); }
+        71%, 92% { opacity: 1; transform: scale(1); }
+        98%, 100% { opacity: 0; transform: scale(1); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fv-anim *, .fv-anim .wave rect { animation: none !important; }
+        .fv-anim .bubble, .fv-anim .win { opacity: 1; }
+      }
+
+      .fv-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+      .fv-card { padding: 18px; border-radius: var(--r-m); background: var(--fill-tertiary); display: grid; gap: 6px; align-content: start; }
+      .fv-card h3 { font: var(--type-heading); margin: 0; }
+      .fv-card p { margin: 0; color: var(--text-secondary); }
+      .fv-cmds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; }
+      .fv-cmds li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: var(--r-s); border: 1px solid var(--stroke-secondary); }
+      .fv-cmds code { font-family: "Geist Mono", ui-monospace, monospace; color: var(--x-accent-ink); }
+      .fv-cmds span { color: var(--text-secondary); font: var(--type-small); text-align: right; }
+      .fv-note { padding: 14px 16px; border-radius: var(--r-s); background: var(--fill-tertiary); font: var(--type-small); }
+      .fv-note b { color: var(--text-primary); }
+      kbd { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--stroke-primary); }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="top">
+      <header class="nav glass">
+        <a class="x-back" href="https://yathinlooops.pages.dev/" aria-label="Back to Yathin Looops"><span aria-hidden="true">←</span><img src="facevoice_icon.png" alt="" /><span class="x-back__label">Yathin Looops</span></a>
+        <nav class="seg" aria-label="Sections">
+          <a href="#get">Download</a>
+          <a href="#how">How to use</a>
+          <a href="#voice">Voice commands</a>
+        </nav>
+        <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme"></button>
+      </header>
+
+      <main class="main">
+        <section class="fv-hero" aria-label="FaceVoice Cursor">
+          <div class="fv-copy">
+            <p class="fv-eyebrow">Free · Works offline · No account · Created by Yathin Pedamallu</p>
+            <div class="x-brand">
+              <img src="facevoice_icon.png" alt="FaceVoice Cursor app icon" />
+              <h1><span class="x-grad">FaceVoice Cursor</span></h1>
+            </div>
+            <p class="fv-sub">Move the mouse with your nose. Click with a long blink. Tell your PC what to open and close.</p>
+            <ul class="fv-badges"><li>Windows 10 and 11</li><li>Webcam + mic</li><li>Runs on your PC</li></ul>
+            <div class="x-actions">
+              <a class="x-btn x-btn--accent" href="https://github.com/yathinapps/yathin_apps/releases/download/facevoice-windows/FaceVoiceCursor.exe" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                Download for PC
+              </a>
+              <a class="x-btn" href="https://github.com/yathinapps/yathin_apps/releases/tag/facevoice-windows" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+                View on GitHub
+              </a>
+            </div>
+            <p class="fv-small">One file, about the size of a short video. Free to use, no sign-up.</p>
+          </div>
+
+          <figure class="fv-stage" style="margin:0">
+            <svg class="fv-anim" viewBox="0 0 520 340" role="img" aria-label="A face moves its nose to steer a cursor on a small screen, blinks to click, then says open Hark AI and a window opens">
+              <defs>
+                <linearGradient id="fvg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#4f46e5"/></linearGradient>
+              </defs>
+              <!-- mini screen -->
+              <rect x="226" y="40" width="270" height="180" rx="14" fill="#11142b" stroke="#3a4180" stroke-width="3"/>
+              <rect x="226" y="40" width="270" height="22" rx="11" fill="#1d2150"/>
+              <circle cx="242" cy="51" r="4" fill="#f87171"/><circle cx="256" cy="51" r="4" fill="#facc15"/><circle cx="270" cy="51" r="4" fill="#4ade80"/>
+              <rect class="tile1" x="268" y="84" width="58" height="44" rx="8" fill="#2b3166"/>
+              <rect x="340" y="84" width="58" height="44" rx="8" fill="#2b3166"/>
+              <rect x="412" y="84" width="58" height="44" rx="8" fill="#2b3166"/>
+              <rect x="268" y="144" width="130" height="10" rx="5" fill="#2b3166"/>
+              <rect x="268" y="162" width="96" height="10" rx="5" fill="#2b3166"/>
+              <rect x="336" y="232" width="50" height="22" rx="4" fill="#3a4180"/>
+              <rect x="306" y="252" width="110" height="8" rx="4" fill="#3a4180"/>
+              <!-- Hark AI window that pops up -->
+              <g class="win">
+                <rect x="380" y="116" width="104" height="82" rx="10" fill="#f8fafc"/>
+                <rect x="380" y="116" width="104" height="18" rx="9" fill="url(#fvg)"/>
+                <text x="432" y="166" text-anchor="middle" font-family="Geist, system-ui, sans-serif" font-size="15" font-weight="600" fill="#111">Hark AI</text>
+                <rect x="398" y="176" width="68" height="7" rx="3.5" fill="#cbd5e1"/>
+              </g>
+              <!-- click ripple at the cursor tip after the blink -->
+              <circle class="ripple" cx="298" cy="104" r="14" fill="none" stroke="#5eead4" stroke-width="3"/>
+              <!-- cursor -->
+              <g class="cursor">
+                <path d="M394 162 l0 34 l9 -8 l7 15 l7 -3 l-7 -15 l12 0 z" fill="#fff" stroke="#0d0f22" stroke-width="2" stroke-linejoin="round"/>
+              </g>
+              <!-- face -->
+              <g class="head">
+                <circle cx="110" cy="170" r="70" fill="#1a2046" stroke="url(#fvg)" stroke-width="6"/>
+                <ellipse class="eye" cx="86" cy="152" rx="8" ry="10" fill="#fff"/>
+                <ellipse class="eye" cx="134" cy="152" rx="8" ry="10" fill="#fff"/>
+                <circle cx="110" cy="178" r="7" fill="#facc15"/>
+                <circle cx="110" cy="178" r="12" fill="none" stroke="#facc15" stroke-opacity=".45" stroke-width="2"/>
+                <path d="M88 200 q22 16 44 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+                <path d="M110 178 L190 150" stroke="#facc15" stroke-opacity=".35" stroke-width="2" stroke-dasharray="4 5"/>
+              </g>
+              <!-- voice bubble -->
+              <g class="bubble">
+                <rect x="40" y="258" width="196" height="46" rx="23" fill="#fff"/>
+                <path d="M70 258 l-8 -14 l22 14 z" fill="#fff"/>
+                <g class="wave" fill="#4f46e5">
+                  <rect x="58" y="270" width="5" height="22" rx="2.5"/>
+                  <rect x="67" y="270" width="5" height="22" rx="2.5"/>
+                  <rect x="76" y="270" width="5" height="22" rx="2.5"/>
+                  <rect x="85" y="270" width="5" height="22" rx="2.5"/>
+                </g>
+                <text x="100" y="287" font-family="Geist, system-ui, sans-serif" font-size="16" font-weight="600" fill="#111">“open Hark AI”</text>
+              </g>
+            </svg>
+            <figcaption>Nose moves the cursor · long blink clicks · voice opens apps</figcaption>
+          </figure>
+        </section>
+
+        <section class="section" id="get" data-nav="Download">
+          <div class="head">
+            <h2>Free, works offline, no account.</h2>
+            <p class="head__sub">Your camera and microphone are read on your own PC. Nothing is uploaded and nothing needs the internet after you download it.</p>
+          </div>
+          <div class="fv-cards">
+            <div class="fv-card"><h3>Face mouse</h3><p>Your nose is a joystick. Tilt a little to move the cursor, hold still to stop. Turn sensitivity up or down with a slider.</p></div>
+            <div class="fv-card"><h3>Hands-free clicks</h3><p>Pick how you click: a long blink, opening your mouth, or holding the cursor still for a second. Wink one eye for a right click.</p></div>
+            <div class="fv-card"><h3>Voice commands</h3><p>Say “open notepad”, “close chrome”, “scroll down” or “type hello”. Add your own phrases in a simple file.</p></div>
+          </div>
+          <div class="fv-note">
+            <b>Windows may show a blue “Windows protected your PC” box</b> the first time, because the app is new and not code-signed. Click <b>More info</b>, then <b>Run anyway</b>. The app needs Windows 10 or 11 (64-bit), a webcam and a microphone. It can take a few seconds to open the first time.
+          </div>
+          <div class="x-actions">
+            <a class="x-btn x-btn--accent" href="https://github.com/yathinapps/yathin_apps/releases/download/facevoice-windows/FaceVoiceCursor.exe" download>Download FaceVoiceCursor.exe</a>
+            <a class="x-btn" href="https://github.com/yathinapps/yathin_apps/releases/tag/facevoice-windows" target="_blank" rel="noopener">View on GitHub</a>
+          </div>
+        </section>
+
+        <section class="section" id="how" data-nav="How to use">
+          <div class="head"><h2>Set up in a minute.</h2></div>
+          <div class="steps">
+            <article class="step">
+              <div class="step__intro"><p class="step__num">1</p></div>
+              <div><h3>Open and allow</h3><p>Open FaceVoiceCursor.exe and press <b>Start</b>. If Windows asks, allow the camera and microphone (Settings › Privacy › Camera and Microphone, “Let desktop apps access”).</p></div>
+            </article>
+            <article class="step">
+              <div class="step__intro"><p class="step__num">2</p></div>
+              <div><h3>Look at the middle, then Recenter</h3><p>Sit comfortably, look at the middle of the screen and press <b>Recenter</b> (or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>). Now tilt your head a little and the cursor follows your nose. Try <b>Direct</b> move mode if you like the cursor to sit exactly where your nose points.</p></div>
+            </article>
+            <article class="step">
+              <div class="step__intro"><p class="step__num">3</p></div>
+              <div><h3>Pick a click mode</h3><p><b>Long blink</b>: close both eyes for about half a second (normal blinks are ignored). <b>Open mouth</b>: open wide to click, keep it open about 2 seconds for a right click. <b>Dwell</b>: keep the cursor still for 1 second. A one-eye wink is a right click.</p></div>
+            </article>
+            <article class="step">
+              <div class="step__intro"><p class="step__num">4</p></div>
+              <div><h3>Pause any time</h3><p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> or say “pause” to stop the face mouse, and “start” to bring it back. Voice keeps listening.</p></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="voice" data-nav="Voice commands">
+          <div class="head">
+            <h2>Say it, and it happens.</h2>
+            <p class="head__sub">Voice works offline in English. Every phrase you say shows up in the app’s “Heard” list.</p>
+          </div>
+          <ul class="fv-cmds">
+            <li><code>open hark ai</code><span>opens Hark AI</span></li>
+            <li><code>close hark ai</code><span>closes Hark windows</span></li>
+            <li><code>open notepad</code><span>also calculator, chrome, edge, paint, word, excel, file explorer, settings</span></li>
+            <li><code>close notepad</code><span>politely closes that app’s windows</span></li>
+            <li><code>click</code><span>left click</span></li>
+            <li><code>right click</code><span>right click</span></li>
+            <li><code>double click</code><span>double click</span></li>
+            <li><code>scroll up / scroll down</code><span>scroll the page</span></li>
+            <li><code>type hello world</code><span>types the words after “type”</span></li>
+            <li><code>pause / start</code><span>face mouse off and on</span></li>
+            <li><code>recenter</code><span>sets the middle again</span></li>
+          </ul>
+          <p class="fineprint">Want your own phrases? Press <b>Edit commands</b> in the app. It opens a small list in Notepad where each phrase points to an action, like <code>"open music": "open:spotify"</code> or <code>"homework site": "url:https://example.com"</code>. Save it and press <b>Reload commands</b>.</p>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <p>FaceVoice Cursor · Part of Yathin Looops · Created by Yathin Pedamallu</p>
+        <nav aria-label="Back to sections" data-auto></nav>
+      </footer>
+    </div>
+    <script src="hark.js"></script>
+    <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-facevoice/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("fv_seen")){localStorage.setItem("fv_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
+  </body>
+</html>

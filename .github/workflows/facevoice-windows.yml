@@ -28,7 +28,7 @@ jobs:
           mkdir -p models
           curl -fsSL -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
           curl -fsSL -o vosk.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
-          unzip -q vosk.zip -d models
+          python -m zipfile -e vosk.zip models
           ls -la models models/vosk-model-small-en-us-0.15
       - name: Build exe
         run: python -m PyInstaller --onefile --noconsole --noupx --name FaceVoiceCursor --icon facevoice-windows/FaceVoiceCursor.ico --add-data "facevoice-windows/FaceVoiceCursor.ico;." --add-data "models;models" --collect-all mediapipe --collect-all vosk --collect-all sounddevice --collect-binaries _sounddevice_data --collect-data _sounddevice_data --hidden-import pynput.keyboard._win32 --hidden-import pynput.mouse._win32 facevoice-windows/facevoice_cursor.pyw

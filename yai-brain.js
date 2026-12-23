@@ -63,7 +63,8 @@
     ".yab .on{background:#111;color:#fff}.yab .on.ya{background:linear-gradient(90deg,#a855f7,#ec4899,#38bdf8)}" +
     ".yab .pl{background:#fff8e1;color:#7a5a00;border:1px solid #f5c518;margin-left:2px}.yab .pl:hover{background:#fdeeb0}" +
     "@media (prefers-color-scheme:dark){.yab{background:rgba(24,24,27,.92);color:#eee;border-color:rgba(255,255,255,.15)}.yab b{color:#aaa}.yab .on{background:#eee;color:#111}}" +
-    "html.is-app .yab.fl{bottom:calc(12px + env(safe-area-inset-bottom))}";
+    "html.is-app .yab.fl{bottom:calc(12px + env(safe-area-inset-bottom))}" +
+    "@media (max-width:640px){.yab:not(.fl){position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9990;margin-left:0!important;max-width:calc(100vw - 24px);overflow-x:auto}}";
   var w;
   function draw() {
     if (!w) return; var e = eng();

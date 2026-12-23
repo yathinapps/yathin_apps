@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>if(location.hostname==="yathinapps.github.io"){location.replace("https://yathinlooops.pages.dev"+location.pathname.replace(/^\/yathin_apps/,"")+location.search+location.hash)}</script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Smart Canvas – Free visual brainstorming whiteboard with AI</title>
+    <meta name="description" content="Smart Canvas is a free infinite whiteboard. Drop messy notes, links and pictures, then Yathin AI organizes them into a mind map, an outline or a project timeline. No sign-up, no API key." />
+    <link rel="canonical" href="https://yathinlooops.pages.dev/smartcanvas/" />
+    <meta name="theme-color" content="#8b5cf6" />
+    <link rel="icon" type="image/png" href="smartcanvas_icon.png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta property="og:title" content="Smart Canvas – Free visual brainstorming whiteboard with AI" />
+    <meta property="og:description" content="Drop messy ideas on an infinite board. Yathin AI turns them into a mind map, an outline or a timeline. Free, made by Yathin Pedamallu." />
+    <meta property="og:image" content="https://yathinlooops.pages.dev/smartcanvas/smartcanvas_og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Smart Canvas: messy sticky notes turning into a mind map and a timeline." />
+    <meta property="og:url" content="https://yathinlooops.pages.dev/smartcanvas/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Yathin Looops" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Smart Canvas – Free visual brainstorming whiteboard with AI" />
+    <meta name="twitter:description" content="Drop messy ideas on an infinite board. Yathin AI organizes them into a mind map, outline or timeline. Free." />
+    <meta name="twitter:image" content="https://yathinlooops.pages.dev/smartcanvas/smartcanvas_og.jpg" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Smart Canvas", "alternateName": "Smart Canvas: Visual Brainstorming", "description": "Free infinite whiteboard. Drop messy notes, links and pictures; Yathin AI organizes them into a mind map, outline or project timeline.", "url": "https://yathinlooops.pages.dev/smartcanvas/", "image": "https://yathinlooops.pages.dev/smartcanvas/smartcanvas_og.jpg", "applicationCategory": "ProductivityApplication", "operatingSystem": "Web", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Yathin Pedamallu"}, "publisher": {"@type": "Organization", "name": "Yathin Looops", "url": "https://yathinlooops.pages.dev/"}}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400&display=swap" />
+    <link rel="stylesheet" href="hark.css" />
+    <link rel="stylesheet" href="hark-hero.css" />
+    <link rel="stylesheet" href="canvas.css?v=2" />
+    <style>
+      :focus-visible { outline-color: #8b5cf6; }
+      .x-back { flex: none; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px 0 6px; border-radius: var(--r-pill); color: var(--text-primary-on); font: var(--type-label); text-decoration: none; white-space: nowrap; background-color: var(--fill-primary); }
+      .x-back:hover { box-shadow: inset 0 0 0 100px var(--hover-wash-primary-on); }
+      .x-back img { width: 26px; height: 26px; border-radius: 8px; }
+      @media (max-width: 599px) { .x-back { min-height: var(--tap); } }
+      @media (max-width: 420px) { .x-back__label { display: none; } }
+      .x-brand { display: flex; align-items: center; gap: 14px; }
+      .x-brand img { width: 56px; height: 56px; border-radius: var(--r-s); box-shadow: var(--hark-shadow); }
+      .x-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .x-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--stroke-primary); background: var(--fill-primary-on); color: var(--text-primary); font: var(--type-label); cursor: pointer; text-decoration: none; }
+      .x-btn:hover { box-shadow: inset 0 0 0 100px var(--hover-wash); }
+      .x-btn--accent { background: linear-gradient(90deg, #06b6d4, #8b5cf6, #f97316); color: #fff; border-color: transparent; font-weight: 600; }
+      .hero__sub b { font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="top">
+      <header class="nav glass">
+        <a class="x-back" href="https://yathinlooops.pages.dev/" aria-label="Back to Yathin Looops"><span aria-hidden="true">←</span><img src="smartcanvas_icon.png" alt="" /><span class="x-back__label">Yathin Looops</span></a>
+        <nav class="seg" aria-label="Sections">
+          <a href="#canvas">Canvas</a>
+          <a href="#how">How it works</a>
+        </nav>
+        <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme"></button>
+      </header>
+
+      <main class="main">
+        <section class="hero">
+          <img class="hero__img" src="smartcanvas_hero.jpg" alt="Messy sticky notes, links and pictures flowing into a neat mind map and a project timeline" />
+          <div class="hero__copy">
+            <p class="hero__eyebrow">Free · No sign-up · Created by Yathin Pedamallu</p>
+            <div class="x-brand">
+              <img src="smartcanvas_icon.png" alt="Smart Canvas app icon" />
+              <h1><span class="x-grad">Smart Canvas</span></h1>
+            </div>
+            <p class="hero__sub"><b>Visual Brainstorming.</b> Throw messy ideas on an endless board. Yathin AI turns them into a mind map, an outline or a timeline.</p>
+          </div>
+          <aside class="callout" aria-label="Get started">
+            <p class="callout__head">Get started</p>
+            <p class="callout__lead"><strong>Notes, links, pictures: drop it all in.</strong> Then press one button to organize it. Free AI, no API key.</p>
+            <div class="x-actions">
+              <a class="x-btn x-btn--accent" href="#canvas" data-go="sample">✨ Try sample board</a>
+              <a class="x-btn" href="#canvas" data-go="open">🧩 Open my canvas</a>
+            </div>
+          </aside>
+        </section>
+
+        <section class="section" id="canvas" data-nav="Canvas">
+          <div class="head">
+            <h2>Your canvas</h2>
+            <p class="head__sub">Double-click or just start typing to add a note. Paste links and pictures with Ctrl+V. Drag empty space to move around, scroll or pinch to zoom.</p>
+          </div>
+          <div class="sc-wrap">
+            <div class="sc" id="sc">
+              <div class="sc-top" role="toolbar" aria-label="Canvas tools">
+                <button class="sc-tb sc-mob" type="button" data-act="side" title="Templates, graphics and pictures">🧩</button>
+                <button class="sc-tb sc-hide-sm" type="button" data-act="side" title="Show or hide the left panel">☰</button>
+                <input class="sc-name" id="sc-name" aria-label="Board name" maxlength="60" />
+                <span class="sc-sep"></span>
+                <button class="sc-tb" id="sc-t-pan" type="button" data-act="pan" title="Move around (drag empty space)">✋</button>
+                <button class="sc-tb" id="sc-t-select" type="button" data-act="select" title="Box select (or Shift+drag)">⬚</button>
+                <button class="sc-tb" type="button" data-act="note" title="Sticky note (or just type)">🟨 <span class="sc-hide-sm">Note</span></button>
+                <button class="sc-tb" type="button" data-act="text" title="Heading text">T</button>
+                <button class="sc-tb" type="button" data-act="shape" title="Shapes">◆</button>
+                <button class="sc-tb" type="button" data-act="link" title="Add a link">🔗</button>
+                <button class="sc-tb" type="button" data-act="image" title="Add pictures">🖼️</button>
+                <button class="sc-tb" id="sc-t-connect" type="button" data-act="connect" title="Connect two items with an arrow">↗︎ <span class="sc-hide-sm">Connect</span></button>
+                <span class="sc-sep"></span>
+                <button class="sc-tb" id="sc-undo" type="button" data-act="undo" title="Undo (Ctrl+Z)">↶</button>
+                <button class="sc-tb" id="sc-redo" type="button" data-act="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+                <span class="sc-grow"></span>
+                <button class="sc-tb" type="button" data-act="export" title="Export or import">⬇︎ <span class="sc-hide-sm">Export</span></button>
+                <button class="sc-tb" type="button" data-act="clear" title="Clear board">🧹</button>
+                <button class="sc-tb" id="sc-full-b" type="button" data-act="full" title="Full screen">⤢</button>
+                <button class="sc-tb ai" type="button" data-act="ai" title="Yathin AI panel">✨ <span>AI</span></button>
+              </div>
+
+              <aside class="sc-side" aria-label="Add things">
+                <div class="sc-tabs" role="tablist">
+                  <button type="button" data-tab="tpl">Templates</button>
+                  <button type="button" data-tab="gfx">Graphics</button>
+                  <button type="button" data-tab="pics">Pics</button>
+                  <button type="button" data-tab="boards">Boards</button>
+                </div>
+                <div class="sc-pane" id="sc-pane"></div>
+              </aside>
+
+              <div class="sc-vp" id="sc-vp" tabindex="0" aria-label="Infinite canvas">
+                <div class="sc-world" id="sc-world"><svg class="sc-wires" id="sc-wires" xmlns="http://www.w3.org/2000/svg"></svg></div>
+                <div class="sc-marq" id="sc-marq" hidden></div>
+                <div class="sc-selbar" id="sc-selbar" role="toolbar" aria-label="Selection"></div>
+                <div class="sc-drop" id="sc-drop">Drop pictures, links or text here</div>
+                <div class="sc-busy" id="sc-busy" role="status"><i></i><span></span></div>
+                <div class="sc-toast" id="sc-toast" role="status" aria-live="polite"></div>
+                <div class="sc-mini">
+                  <button class="sc-tb" type="button" data-act="zout" title="Zoom out">−</button>
+                  <span class="sc-zoom" id="sc-zoom" style="align-self:center">100%</span>
+                  <button class="sc-tb" type="button" data-act="zin" title="Zoom in">+</button>
+                  <button class="sc-tb" type="button" data-act="fit" title="Zoom to fit (Ctrl+0)">⤧ Fit</button>
+                </div>
+                <div class="sc-welcome" id="sc-welcome" hidden>
+                  <div class="sc-wcard">
+                    <img src="smartcanvas_icon.png" alt="" />
+                    <h3>Welcome to <span class="x-grad">Smart Canvas</span></h3>
+                    <p>A free endless board for big ideas.</p>
+                    <ul>
+                      <li><b>Type anywhere</b> or double-click to add a sticky note.</li>
+                      <li><b>Paste or drop</b> links and pictures.</li>
+                      <li>Press <b>✨ Mind map</b>, <b>Outline</b> or <b>Timeline</b> and Yathin AI organizes it all.</li>
+                      <li>Tell Yathin AI changes, like “color the risks red”.</li>
+                    </ul>
+                    <div class="sc-row"><button class="sc-btn grad" type="button" data-act="sample">✨ Try sample board</button><button class="sc-btn alt" type="button" data-act="empty">Start empty</button></div>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="sc-ai" aria-label="Yathin AI">
+                <div class="sc-ai-head">
+                  <h3>✨ <span class="x-grad">Yathin AI</span> organize</h3>
+                  <p>Turns everything on the board (or just what you selected) into a new frame. Your notes stay put.</p>
+                  <div class="sc-org">
+                    <button type="button" data-org="mindmap"><span>🧠</span>Mind map</button>
+                    <button type="button" data-org="outline"><span>📝</span>Outline</button>
+                    <button type="button" data-org="timeline"><span>🗓️</span>Timeline</button>
+                  </div>
+                </div>
+                <div class="sc-log" id="sc-log" aria-live="polite"></div>
+                <div style="padding:0 12px 8px">
+                  <div class="sc-chips" id="sc-chips"><button type="button">Color the risks red</button><button type="button">Add a branch for decorations</button><button type="button">Make the timeline 3 months</button></div>
+                </div>
+                <div class="sc-ask">
+                  <textarea id="sc-ask" placeholder="Tell Yathin AI a change…" aria-label="Tell Yathin AI a change"></textarea>
+                  <button class="sc-btn grad" id="sc-send" type="button" aria-label="Send">➤</button>
+                </div>
+              </aside>
+              <div class="sc-menu" id="sc-menu" hidden></div>
+              <input type="file" id="sc-file" accept="image/*" multiple hidden />
+              <input type="file" id="sc-imp" accept=".json,application/json" hidden />
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="how" data-nav="How it works">
+          <div class="head">
+            <h2>How it works</h2>
+            <p class="head__sub">Messy first, neat later. Everything stays on your device.</p>
+          </div>
+          <div class="sc-how">
+            <div><span style="font-size:26px">🟨</span><b>1. Dump your ideas</b><p>Type anywhere for sticky notes. Paste a link and it becomes a card with its title. Drop or paste pictures. Add arrows between things.</p></div>
+            <div><span style="font-size:26px">✨</span><b>2. Let Yathin AI organize</b><p>Mind map, outline or project timeline. The AI reads your notes, link titles and picture captions, then the result flies into place in a new frame.</p></div>
+            <div><span style="font-size:26px">💬</span><b>3. Tell it changes</b><p>“Make the timeline 3 months”, “color the risks red”, “add a branch for marketing”. You can always move and edit things by hand too, and Undo works on everything.</p></div>
+            <div><span style="font-size:26px">🎨</span><b>4. Make it pretty</b><p>Templates, stickers, icons, photos and poster designs from <a class="link" href="../maker/">Maker 2.0</a>. Make AI pictures with a free Yathin AI sign-in.</p></div>
+            <div><span style="font-size:26px">💾</span><b>5. Save and share</b><p>Boards save in your browser automatically. Keep as many as you like. Export a PNG picture or a JSON backup, and import it on another device.</p></div>
+            <div><span style="font-size:26px">🔒</span><b>Free and private</b><p>No account and no API key. Your boards never leave your device. Only the text you send to Yathin AI goes online, and Yathin AI has fair-use limits.</p></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <p>Smart Canvas · Part of Yathin Looops · Created by Yathin Pedamallu</p>
+        <nav aria-label="Back to sections" data-auto></nav>
+      </footer>
+    </div>
+    <script src="hark.js"></script>
+    <script src="canvas.js?v=2"></script>
+    <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+    <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-smartcanvas/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("sc_seen")){localStorage.setItem("sc_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
+  </body>
+</html>

@@ -71,7 +71,7 @@ h1 .x{color:#ff4f6d}h1 .o{color:#1fa6ff}
   <div class="pill"><b id="sA">0</b><span id="lA">AI</span></div>
 </div>
 <div class="status" id="status">Ready?</div>
-<div id="board">
+<div id="board" data-no-pop>
   <svg class="grid" viewBox="0 0 300 300" preserveAspectRatio="none">
     <line class="gl" x1="100" y1="8" x2="100" y2="292"/><line class="gl" x1="200" y1="8" x2="200" y2="292"/>
     <line class="gl" x1="8" y1="100" x2="292" y2="100"/><line class="gl" x1="8" y1="200" x2="292" y2="200"/>
@@ -231,5 +231,6 @@ document.addEventListener("keydown",e=>{
 syncSeg();
 })();
 </script>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

@@ -900,5 +900,6 @@ $("cvGo").onclick=async()=>{if(!file||busy)return;resetOut();cancelled=false;set
   }catch(err){logHook=null;if(!cancelled){msg(err&&err.message?err.message:String(err),true);$("cvBar").classList.add("hide");try{ff&&ff.deleteFile("in")}catch(_){}}}
   finally{if(!cancelled)setBusy(false)}};
 })();</script>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

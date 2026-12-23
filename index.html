@@ -560,5 +560,6 @@ window.addEventListener('pointermove',function(e){if(!down)return;var dx=e.clien
 window.addEventListener('pointerup',function(){if(!down)return;down=false;setTimeout(function(){p.classList.remove('drag');},0);});
 p.addEventListener('click',function(e){if(moved){e.preventDefault();moved=false;}},true);
 p.addEventListener('wheel',function(e){if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;var m=p.scrollWidth-p.clientWidth;if((e.deltaY<0&&p.scrollLeft<=0)||(e.deltaY>0&&p.scrollLeft>=m-1))return;e.preventDefault();p.scrollLeft+=e.deltaY;},{passive:false});
-document.querySelectorAll('#pictures .arr').forEach(function(b){b.addEventListener('click',function(){p.scrollBy({left:(b.classList.contains('l')?-1:1)*400,behavior:'smooth'});});});})();</script></body>
+document.querySelectorAll('#pictures .arr').forEach(function(b){b.addEventListener('click',function(){p.scrollBy({left:(b.classList.contains('l')?-1:1)*400,behavior:'smooth'});});});})();</script><script src="/click-pop.js" defer></script>
+</body>
 </html>

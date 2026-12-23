@@ -63,7 +63,7 @@ h1{margin:0;font-size:clamp(44px,12vw,64px);color:#ff7a45;text-shadow:0 4px 0 #f
   <div class="boxes"><div class="box" id="scoreBox"><span>Score</span><b id="score">0</b></div><div class="box"><span>Best</span><b id="best">0</b></div></div>
 </div>
 <div class="bar"><p>Join the tiles, reach <b>2048</b>!</p><div><button class="btn" id="undo">↶ Undo</button> <button class="btn" id="newg">New</button></div></div>
-<div id="board"></div>
+<div id="board" data-no-pop></div>
 <div class="help">Arrow keys / WASD or swipe. One undo per move.</div>
 
 <div class="overlay" id="start"><div class="card">
@@ -186,5 +186,6 @@ layoutBg();newGame();$("start").classList.remove("hidden");
 window.__2048={move,get grid(){return grid},get score(){return score},undo};
 })();
 </script>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

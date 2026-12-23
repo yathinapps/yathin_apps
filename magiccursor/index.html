@@ -1121,5 +1121,6 @@ var d={name:f.name.value,email:f.email.value,message:f.message.value,_subject:"M
 b.disabled=true;b.textContent="Sending...";
 fetch("https://formsubmit.co/ajax/praveenmarketing26@gmail.com",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(d)}).then(function(r){return r.json();}).then(function(j){if(!j||String(j.success)!=="true")throw 0;m.style.color="#188038";m.textContent="Thanks! Your feedback was sent.";f.reset();setTimeout(closeFb,1800);}).catch(function(){m.style.color="#d93025";m.textContent="Couldn't send right now. Please email praveenmarketing26@gmail.com";}).then(function(){b.disabled=false;b.textContent="Send feedback";});});
 </script>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

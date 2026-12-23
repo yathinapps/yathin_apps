@@ -81,7 +81,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;ba
  <button class="btn alt" id="auto">✨ Auto</button>
  <button class="btn" id="bNew">New</button>
 </div>
-<div id="board"></div>
+<div id="board" data-no-pop></div>
 <canvas id="cv"></canvas>
 <div class="toast" id="toast"></div>
 <div class="ov" id="start"><div class="panel">
@@ -341,5 +341,6 @@ window.__sol={get S(){return S},begin,tryAuto,clickStock,undo,hint,autoComplete,
 newDeal();showStart();
 })();
 </script>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

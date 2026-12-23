@@ -68,7 +68,7 @@ h1{margin:60px 0 8px;font-size:clamp(30px,7vw,48px);color:#fff;text-shadow:0 3px
   <div class="pill"><span>Rating</span><b id="stars">★★★</b></div>
   <div class="pill"><span>Best</span><b id="best">–</b></div>
 </div>
-<div id="grid"></div>
+<div id="grid" data-no-pop></div>
 <div><button class="btn" id="restart">↺ Restart</button><button class="btn" id="menu">▦ Board size</button></div>
 <canvas id="confetti"></canvas>
 
@@ -166,5 +166,6 @@ syncSizes();
 window.__mem={get cards(){return cards},flip};
 })();
 </script>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

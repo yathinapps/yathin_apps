@@ -119,7 +119,7 @@
                 <div class="sc-pane" id="sc-pane"></div>
               </aside>
 
-              <div class="sc-vp" id="sc-vp" tabindex="0" aria-label="Infinite canvas">
+              <div class="sc-vp" id="sc-vp" data-no-pop tabindex="0" aria-label="Infinite canvas">
                 <div class="sc-world" id="sc-world"><svg class="sc-wires" id="sc-wires" xmlns="http://www.w3.org/2000/svg"></svg></div>
                 <div class="sc-marq" id="sc-marq" hidden></div>
                 <div class="sc-selbar" id="sc-selbar" role="toolbar" aria-label="Selection"></div>
@@ -201,5 +201,6 @@
     <script src="canvas.js?v=3"></script>
     <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
     <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-smartcanvas/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("sc_seen")){localStorage.setItem("sc_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
-  </body>
+  <script src="/click-pop.js" defer></script>
+</body>
 </html>

@@ -320,6 +320,10 @@
                 <img id="preview-img" alt="Your image" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" hidden />
               </div>
 
+<div class="sr-crop" id="sr-crop" hidden role="dialog" aria-label="Pick the area to read">
+  <div class="sr-crop__bar"><span>Drag a box around the text you want.</span><button class="x-btn x-btn--small" type="button" id="crop-all">Use whole picture</button><button class="x-btn x-btn--small" type="button" id="crop-cancel">Cancel</button></div>
+  <div class="sr-crop__stage" id="crop-stage"><img id="crop-img" alt="Your screenshot" draggable="false"><div class="sr-crop__sel" id="crop-sel" hidden></div></div>
+</div>
               <p class="x-label">Reading mode</p>
               <div class="x-mode" role="group" aria-label="Reading mode">
                 <button type="button" data-mode="free" aria-pressed="true">Free (on this device)</button>
@@ -777,9 +781,6 @@ Bring a calculator</textarea>
       })();
     </script>
   <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-screenread/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("sr_seen")){localStorage.setItem("sr_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
-<div class="sr-crop" id="sr-crop" hidden role="dialog" aria-label="Pick the area to read">
-  <div class="sr-crop__bar"><span>Drag a box around the text you want.</span><button class="x-btn x-btn--small" type="button" id="crop-all">Use whole picture</button><button class="x-btn x-btn--small" type="button" id="crop-cancel">Cancel</button></div>
-  <div class="sr-crop__stage" id="crop-stage"><img id="crop-img" alt="Your screenshot" draggable="false"><div class="sr-crop__sel" id="crop-sel" hidden></div></div>
-</div>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

@@ -851,5 +851,6 @@ document.querySelectorAll("#rings [data-r]").forEach(b=>b.onclick=e=>{if(b.class
 const ri=document.getElementById("ringIn");ri.addEventListener("click",e=>{lock(e)});ri.addEventListener("input",()=>{if(!P())return;localStorage.setItem("yai-ring",ri.value);apply()});
 apply();new MutationObserver(apply).observe(document.body,{attributes:true,attributeFilter:["class"]})})()</script><script>(function(){const c=document.getElementById("introAlways");c.checked=localStorage.getItem("yai-introalways")==="1";c.onchange=()=>{if(c.checked)localStorage.setItem("yai-introalways","1");else localStorage.removeItem("yai-introalways")}})()</script><script src="coach.js?v=2"></script>
 <script>/* ?q= prefill (Trip Ready etc.) */(function(){try{var u=new URL(location.href),q=u.searchParams.get("q");if(!q)return;q=q.slice(0,1500);u.searchParams.delete("q");history.replaceState(null,"",u.pathname+(u.search||"")+u.hash);var n=0,t=setInterval(function(){var b=document.getElementById("q");n++;if(b&&b.offsetParent!==null){clearInterval(t);if(!b.value){b.value=q;b.dispatchEvent(new Event("input",{bubbles:true}))}b.focus();}if(n>600)clearInterval(t)},500)}catch(e){}})();</script>
+<script src="/click-pop.js" defer></script>
 </body>
 </html>

@@ -40,12 +40,21 @@ jobs:
           Write-Host "exit code $($p.ExitCode)"
           if (Test-Path $out) { Get-Content $out } else { Write-Host "no selftest file"; exit 1 }
           $first = (Get-Content $out -TotalCount 1).Trim()
-          if ($first -ne "OK") { exit 1 }
+          if ($first -ne "OK" -or $p.ExitCode -ne 0) { exit 1 }
           (Get-Item dist\FaceVoiceCursor.exe).Length
       - name: Publish release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: "FaceVoice Cursor 1.2.1: move the mouse with your face, click with a long blink, and control your PC with offline voice commands like open new tab in google chrome. Typing mode (double-tap Alt), mouse override, blink calibration. 1.2.1 fixes: wink right click after calibration, type hello world in noise, camera/microphone reconnect, Stop/Start race, second monitor, settings and commands file errors. Free, works offline, no account. For Windows 10 and 11. Part of Yathin Looops. Created by Yathin Pedamallu."
         run: |
-          gh release delete facevoice-windows --yes --cleanup-tag || true
-          gh release create facevoice-windows dist/FaceVoiceCursor.exe --title "FaceVoice Cursor for Windows" --notes "FaceVoice Cursor 1.2: move the mouse with your face, click with a long blink, and control your PC with offline voice commands like open new tab in google chrome. Typing mode (double-tap Alt), mouse override, blink calibration. Free, works offline, no account. For Windows 10 and 11. Part of Yathin Looops. Created by Yathin Pedamallu." --latest=false
+          set -e
+          # replace the file in place (the download link never 404s between delete and create)
+          if gh release view facevoice-windows > /dev/null 2>&1; then
+            git tag -f facevoice-windows && git push -f origin refs/tags/facevoice-windows   # tag follows this build
+            gh release upload facevoice-windows dist/FaceVoiceCursor.exe --clobber
+            gh release edit facevoice-windows --title "FaceVoice Cursor for Windows" --notes "$NOTES" --latest=false
+          else
+            gh release create facevoice-windows dist/FaceVoiceCursor.exe --title "FaceVoice Cursor for Windows" --notes "$NOTES" --latest=false
+          fi
+          gh release view facevoice-windows --json assets --jq '.assets[] | "\(.name) \(.size) \(.updatedAt)"'

@@ -23,7 +23,7 @@ import traceback
 import webbrowser
 
 APP_NAME = "FaceVoice Cursor"
-APP_VERSION = "1.2"
+APP_VERSION = "1.2.1"
 FOOTER = "FaceVoice Cursor \u00b7 Part of Yathin Looops \u00b7 Created by Yathin Pedamallu"
 IS_WIN = sys.platform == "win32"
 
@@ -124,30 +124,98 @@ APPS = {
 }
 
 
+JSON_ERRORS = {}   # file path -> what was wrong with it the last time it was read (shown in the status line)
+
+
 def load_json(path, default):
+    """Read a JSON object. A file saved by Notepad with a BOM is fine (utf-8-sig). A file with a
+    mistake is left as it is (never overwritten) and the mistake is kept in JSON_ERRORS."""
+    JSON_ERRORS.pop(path, None)
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:
             v = json.load(f)
         if isinstance(v, dict):
             return v
-    except Exception:
+        JSON_ERRORS[path] = "it is not a { ... } list of settings"
+    except FileNotFoundError:
         pass
+    except json.JSONDecodeError as e:
+        JSON_ERRORS[path] = "line %d, column %d: %s" % (e.lineno, e.colno, e.msg)
+    except Exception as e:
+        JSON_ERRORS[path] = str(e)
     return dict(default)
 
 
 def save_json(path, value):
+    """Write through a temporary file so a crash or power cut never leaves half a file."""
+    tmp = path + ".tmp"
     try:
-        with open(path, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(value, f, indent=2)
+        os.replace(tmp, path)
     except Exception:
-        pass
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+
+
+SETTING_LIMITS = {
+    "camera_index": (0, 10), "sensitivity": (0.2, 3.0), "blink_hold": (0.15, 3.0), "ear_threshold": (0.05, 0.5),
+    "mouth_threshold": (0.1, 1.5), "dwell_seconds": (0.3, 10.0), "cooldown": (0.0, 5.0), "deadzone": (0.0, 0.2),
+    "blink_sensitivity": (0.0, 1.0), "mouse_idle_resume": (0.2, 30.0),
+}
+SETTING_CHOICES = {"move_mode": ("joystick", "direct"), "click_mode": ("long blink", "open mouth", "dwell", "off")}
+
+
+def sanitize_settings(saved):
+    """settings.json is edited by hand: wrong types (\"abc\" for a number, null, a list) used to stop
+    the camera thread with no message. Every known key gets the default's type and range;
+    keys we do not know are kept as they are."""
+    out = dict(saved) if isinstance(saved, dict) else {}
+    for k, dv in DEFAULT_SETTINGS.items():
+        if k not in out:
+            out[k] = dv
+            continue
+        v = out[k]
+        try:
+            if isinstance(dv, bool):
+                v = v if isinstance(v, bool) else str(v).strip().lower() in ("1", "true", "yes", "on")
+            elif isinstance(dv, int):
+                if isinstance(v, bool):
+                    raise ValueError
+                v = int(float(v))
+            elif isinstance(dv, float):
+                if isinstance(v, bool):
+                    raise ValueError
+                v = float(v)
+                if not math.isfinite(v):
+                    raise ValueError
+            elif isinstance(dv, list):
+                if isinstance(v, str):
+                    v = [v]
+                if not isinstance(v, list):
+                    raise ValueError
+                v = [str(x) for x in v if isinstance(x, (str, int, float)) and not isinstance(x, bool)]
+            elif isinstance(dv, str):
+                if not isinstance(v, str):
+                    raise ValueError
+                v = v.strip().lower()
+        except Exception:
+            v = dv
+        if k in SETTING_LIMITS:
+            lo, hi = SETTING_LIMITS[k]
+            v = type(dv)(min(max(v, lo), hi))
+        if k in SETTING_CHOICES and v not in SETTING_CHOICES[k]:
+            v = dv
+        out[k] = v
+    return out
 
 
 def load_settings():
-    s = dict(DEFAULT_SETTINGS)
     saved = load_json(SETTINGS_FILE(), {})
-    s.update(saved)
-    if set(DEFAULT_SETTINGS) - set(saved):
+    s = sanitize_settings(saved)
+    if set(DEFAULT_SETTINGS) - set(saved) and SETTINGS_FILE() not in JSON_ERRORS:
         save_json(SETTINGS_FILE(), s)      # so new options (like dictation_fillers) are there to edit
     return s
 
@@ -169,6 +237,8 @@ def _commands_raw():
     if not os.path.exists(p):
         save_json(p, default_commands_file())
     raw = load_json(p, default_commands_file())
+    if p in JSON_ERRORS:               # a typo in the user's file: use the defaults, never overwrite their file
+        return raw
     if "macros" not in raw:            # 1.1 file: add the macros section once, keep the user's phrases
         raw["macros"] = dict(DEFAULT_MACROS)
         save_json(p, raw)
@@ -178,7 +248,14 @@ def _commands_raw():
 def load_commands(raw=None):
     """phrase -> action. Long commands ("new tab in chrome") need no entry here."""
     raw = _commands_raw() if raw is None else raw
-    return {" ".join(phrase_words(str(k))): str(v).strip() for k, v in raw.items() if isinstance(v, str)}
+    out = {}
+    for k, v in raw.items():
+        if k == "macros" or not isinstance(v, str):
+            continue
+        k = " ".join(phrase_words(str(k)))
+        if k and v.strip():
+            out[k] = v.strip()
+    return out
 
 
 def load_macros(raw=None):
@@ -215,9 +292,28 @@ WM_CLOSE = 0x0010
 
 
 def screen_size():
+    """Size of the main monitor (speed and the direct-mode scale are set from it)."""
     if IS_WIN:
         return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
     return 1920, 1080
+
+
+def desktop_rect():
+    """(left, top, width, height) of all monitors together. 1.2 clamped the cursor to the main
+    monitor, so a second screen could not be reached and the cursor jumped back after the
+    real mouse left it there. Left/top are negative when a monitor sits left of / above the main one."""
+    if IS_WIN:
+        x, y = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)
+        w, h = user32.GetSystemMetrics(78), user32.GetSystemMetrics(79)
+        if w > 0 and h > 0:
+            return x, y, w, h
+    sw, sh = screen_size()
+    return 0, 0, sw, sh
+
+
+def clamp_to(x, y, rect):
+    left, top, w, h = rect
+    return min(max(x, left), left + w - 1), min(max(y, top), top + h - 1)
 
 
 def get_cursor():
@@ -230,8 +326,11 @@ def get_cursor():
 
 def set_cursor(x, y):
     if IS_WIN:
-        LAST_SET[:] = [int(x), int(y), time.monotonic()]
+        note_own_move(int(x), int(y), time.monotonic())
         user32.SetCursorPos(int(x), int(y))
+        ax, ay = get_cursor()
+        if (ax, ay) != (int(x), int(y)):        # Windows moved it (gap between monitors, a locked region)
+            note_own_move(ax, ay, time.monotonic())
 
 
 def mouse_click(button="left", double=False):
@@ -357,20 +456,16 @@ def send_keys(spec):
     """'ctrl+shift+t', 'f5', 'win+d', 'volume_up*5'. Uses pynput (SendInput), no PowerShell."""
     from pynput.keyboard import Controller, Key
     kb = Controller()
-    spec, _, rep = spec.lower().partition("*")
-    parts = spec.split("+")
-    if spec.endswith("++"):
-        parts = spec[:-2].split("+") + ["+"]
-    parts = [p.strip() for p in parts if p.strip() or p == "+"]
+    parsed = key_parts(spec)
+    if parsed is None:
+        raise ValueError("unknown key %r" % spec)
+    names, rep = parsed
 
     def k(name):
-        name = PYNPUT_KEY.get(name, name)
-        if len(name) == 1:
-            return name
-        return getattr(Key, name)
+        return name if len(name) == 1 else getattr(Key, name)
 
-    mods, key = [k(p) for p in parts[:-1]], k(parts[-1])
-    for _ in range(max(1, int(rep or 1))):
+    mods, key = [k(p) for p in names[:-1]], k(names[-1])
+    for _ in range(rep):
         for m in mods:
             kb.press(m)
         kb.press(key)
@@ -378,6 +473,36 @@ def send_keys(spec):
         for m in reversed(mods):
             kb.release(m)
         time.sleep(0.03)
+
+
+KEY_ATTRS = {"alt", "alt_l", "alt_r", "backspace", "caps_lock", "cmd", "cmd_l", "cmd_r", "ctrl", "ctrl_l", "ctrl_r",
+             "delete", "down", "end", "enter", "esc", "home", "insert", "left", "media_next", "media_play_pause",
+             "media_previous", "media_volume_down", "media_volume_mute", "media_volume_up", "menu", "num_lock",
+             "page_down", "page_up", "pause", "print_screen", "right", "scroll_lock", "shift", "shift_l", "shift_r",
+             "space", "tab", "up"} | {"f%d" % i for i in range(1, 21)}
+
+
+def key_parts(spec):
+    """'ctrl+shift+t' -> (['ctrl', 'shift', 't'], 1); 'volume_up*5' -> (['media_volume_up'], 5); None if unknown.
+    Pure (no pynput), so a macro with a typo is caught before anything is pressed."""
+    spec, _, rep = str(spec).strip().lower().partition("*")
+    parts = spec.split("+")
+    if spec.endswith("++"):
+        parts = spec[:-2].split("+") + ["+"]
+    parts = [p.strip() for p in parts if p.strip() or p == "+"]
+    if not parts:
+        return None
+    names = []
+    for p in parts:
+        n = PYNPUT_KEY.get(p, p)
+        if len(n) != 1 and n not in KEY_ATTRS:
+            return None
+        names.append(n)
+    try:
+        r = int(rep.strip() or 1)
+    except ValueError:
+        return None
+    return names, min(max(1, r), 50)
 
 
 def type_lines(text):
@@ -445,6 +570,10 @@ def focus_window(hwnd):
         return True
     user32.keybd_event(0x12, 0, 0, 0)            # Alt down
     ok = user32.SetForegroundWindow(hwnd)
+    # a lone Alt tap opens the menu bar (Notepad, Explorer...), and the words typed next would pick
+    # menu items; an unassigned key between Alt down and up "masks" it, as AutoHotkey does
+    user32.keybd_event(0xE8, 0, 0, 0)
+    user32.keybd_event(0xE8, 0, 2, 0)
     user32.keybd_event(0x12, 0, 2, 0)            # Alt up
     if not ok or user32.GetForegroundWindow() != hwnd:
         fg = user32.GetForegroundWindow()
@@ -484,7 +613,10 @@ class PlanRunner:
         fg = foreground()
         if fg and window_exe(fg)[1] != os.getpid():
             return fg
-        return self.app.last_external
+        last = self.app.last_external
+        if last and IS_WIN and not user32.IsWindow(last):
+            return None                          # the window the user last used was closed meanwhile
+        return last
 
     def _ensure(self, app, new=False):
         if app == "browser":
@@ -543,7 +675,7 @@ class PlanRunner:
                 time.sleep(0.2)
                 continue
             if d == "wait":
-                time.sleep(min(10.0, float(st["s"])))
+                time.sleep(macro_wait(st["s"]))
                 continue
             hwnd = self._target(target)
             if hwnd and foreground() != hwnd:
@@ -664,6 +796,8 @@ class BlinkDetector:
         self.cal_until = None
         self.cal_start = None
         self.cal_samples = []
+        self.cal_seconds = 2.0
+        self.cal_seen = False
         self.reset()
         self.last_fire = -99.0
         self.last_update = None
@@ -681,6 +815,8 @@ class BlinkDetector:
         self.cal_until = t + seconds
         self.cal_start = t
         self.cal_samples = []
+        self.cal_seconds = seconds
+        self.cal_seen = False
 
     @property
     def calibrating(self):
@@ -694,6 +830,13 @@ class BlinkDetector:
         return thr, bs_thr
 
     def _calibrate(self, t, ear, bmax):
+        if not self.cal_seen:
+            # 1.2 counted the 2 s (and the 8 s limit) from Start, so someone who sat down 8 s
+            # later got no calibration at all and only 5 frames between 2 and 8 s. Count from
+            # the first frame that shows the face.
+            self.cal_seen = True
+            if t - self.cal_start > 0.25:
+                self.cal_start, self.cal_until = t, t + self.cal_seconds
         if bmax < 0.35 and ear > 0.08:
             self.cal_samples.append(ear)
         if t < self.cal_until or (len(self.cal_samples) < 5 and t - self.cal_start < 8.0):
@@ -729,15 +872,17 @@ class BlinkDetector:
                 thr_c, bst_c = thr * 1.15, bst - 0.1
             else:
                 thr_c, bst_c = thr, bst
-            both = ear < thr_c or min(bl_l, bl_r) > bst_c or (
-                (ear_l < thr_c or bl_l > bst_c) and (ear_r < thr_c or bl_r > bst_c))
+            # a wink is checked first: one eye shut hard pulls the AVERAGE below the line, so 1.2
+            # read most winks as a full blink (left click) once calibration had set the line
+            lc, rc = ear_l < thr or bl_l > bst, ear_r < thr or bl_r > bst
+            lo = ear_l > thr * 1.25 and bl_l < bst - 0.15
+            ro = ear_r > thr * 1.25 and bl_r < bst - 0.15
+            winking = (lc and ro) or (rc and lo)
+            both = not winking and (ear < thr_c or min(bl_l, bl_r) > bst_c or (
+                (ear_l < thr_c or bl_l > bst_c) and (ear_r < thr_c or bl_r > bst_c)))
             reading = "closed" if both else "open"
-            if not both and self.wink:
-                lc, rc = ear_l < thr or bl_l > bst, ear_r < thr or bl_r > bst
-                lo = ear_l > thr * 1.25 and bl_l < bst - 0.15
-                ro = ear_r > thr * 1.25 and bl_r < bst - 0.15
-                if (lc and ro) or (rc and lo):
-                    reading = "wink"
+            if winking and self.wink:
+                reading = "wink"
         # state transitions
         if reading == "open":
             if self.state != "open":
@@ -846,14 +991,32 @@ class MouseGuard:
 
 
 LAST_SET = [None, None, 0.0]   # x, y, time of our own last SetCursorPos
+OWN_MOVES = []                 # the last few (x, y, time) we set: the hook can see an older one after a newer was set
+_own_lock = threading.Lock()
+
+
+def note_own_move(x, y, t):
+    LAST_SET[:] = [x, y, t]
+    with _own_lock:
+        OWN_MOVES.append((x, y, t))
+        del OWN_MOVES[:-8]
 
 
 def is_own_move(x, y, t, injected):
-    """Mouse-hook events that our own SetCursorPos / mouse_event made are not the user's hand."""
+    """Mouse-hook events that our own SetCursorPos / mouse_event made are not the user's hand.
+
+    1.2 compared only with the very last position we set. The hook runs on its own thread, so
+    when two moves came close together (freeze + click, or the cursor clipped at a monitor gap)
+    it could see the first one after the second was noted, take it for the real mouse and pause
+    face control by itself. Now any of our last 8 moves in the last 0.25 s counts."""
     if injected:
         return True
     lx, ly, lt = LAST_SET
-    return lx is not None and abs(x - lx) <= 2 and abs(y - ly) <= 2 and t - lt < 0.25
+    if lx is not None and abs(x - lx) <= 2 and abs(y - ly) <= 2 and t - lt < 0.25:
+        return True
+    with _own_lock:
+        moves = list(OWN_MOVES)
+    return any(abs(x - mx) <= 2 and abs(y - my) <= 2 and t - mt < 0.25 for mx, my, mt in moves)
 
 
 # ---------------------------------------------------------------- double-Alt detector (pure logic)
@@ -957,6 +1120,55 @@ def is_stop_typing(text):
 
 
 # ---------------------------------------------------------------- face tracker
+def open_camera(cv2, idx):
+    """An opened cv2.VideoCapture or None (DirectShow first on Windows: it opens fastest)."""
+    for api in ((cv2.CAP_DSHOW,) if IS_WIN else ()) + (None,):
+        try:
+            cap = cv2.VideoCapture(idx, api) if api is not None else cv2.VideoCapture(idx)
+        except Exception:
+            continue
+        if cap is not None and cap.isOpened():
+            try:
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+            except Exception:
+                pass
+            return cap
+        try:
+            cap.release()
+        except Exception:
+            pass
+    return None
+
+
+class CameraWatch:
+    """1.2 kept calling cap.read() forever, with no message, after the webcam was unplugged.
+    missed(t) -> None (a short hiccup), 'lost' (once, after `lost_after` s without a picture),
+    then 'retry' every `retry_every` s until frame() is called again."""
+
+    def __init__(self, lost_after=2.0, retry_every=2.0):
+        self.lost_after, self.retry_every = lost_after, retry_every
+        self.last_ok = None
+        self.lost = False
+        self.last_try = 0.0
+
+    def frame(self, t):
+        self.last_ok, self.lost = t, False
+
+    def missed(self, t):
+        if self.last_ok is None:
+            self.last_ok = t
+        if not self.lost:
+            if t - self.last_ok >= self.lost_after:
+                self.lost, self.last_try = True, t
+                return "lost"
+            return None
+        if t - self.last_try >= self.retry_every:
+            self.last_try = t
+            return "retry"
+        return None
+
+
 def make_landmarker():
     import mediapipe as mp
     from mediapipe.tasks import python as mpt
@@ -999,17 +1211,35 @@ class FaceController:
         self.frozen_at = None         # cursor position held while the eyes are closed
         self.guard = MouseGuard(float(app.settings.get("mouse_idle_resume", 1.5)))
         self.mouse_paused = False
+        self.gen = 0                  # each start gets a new number; an old thread stops when it is not current
+        self.camera_ok = False
 
     def start(self):
-        if self.running:
+        """Stop then Start quickly used to leave the old thread running beside the new one
+        (both reading the camera and moving the cursor, or the new one failing to open the
+        busy camera and switching both off). Now the old one is told to stop and the new one
+        waits for it to let go of the camera."""
+        if self.running and self.thread is not None and self.thread.is_alive():
             return
+        self.gen += 1
         self.running = True
         self.calibrate_flag = True
-        self.thread = threading.Thread(target=self._loop, daemon=True)
+        old = self.thread
+        self.thread = threading.Thread(target=self._loop, args=(self.gen, old), daemon=True)
         self.thread.start()
 
     def stop(self):
         self.running = False
+        self.gen += 1
+
+    def _live(self, gen):
+        return self.running and self.gen == gen
+
+    def _failed(self, gen, msg):
+        self.app.post_status(msg)
+        if self.gen == gen:
+            self.running = False
+            self.app.post_ui("face_stopped", msg)
 
     def recenter(self):
         self.recenter_flag = True
@@ -1022,36 +1252,85 @@ class FaceController:
         if self.guard.physical(time.monotonic()):
             self.app.post_status("Mouse in use \u2014 face paused")
 
-    def _loop(self):
+    def _loop(self, gen, old=None):
+        if old is not None and old.is_alive():
+            old.join(3.0)                    # let the previous run release the camera first
+        try:
+            self._run(gen)
+        except Exception as e:               # never die silently
+            self._failed(gen, "Face tracking stopped: %s" % e)
+        finally:
+            self.camera_ok = False
+            with self.lock:
+                self.latest_frame = None
+
+    def _run(self, gen):
         import cv2
         try:
             mp, landmarker = make_landmarker()
         except Exception as e:
-            self.app.post_status("Face tracking could not start: %s" % e)
-            self.running = False
+            self._failed(gen, "Face tracking could not start: %s" % e)
             return
         idx = int(self.app.settings.get("camera_index", 0))
-        cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW) if IS_WIN else cv2.VideoCapture(idx)
-        if not cap.isOpened():
-            cap = cv2.VideoCapture(idx)
-        if not cap.isOpened():
-            self.app.post_status("No camera found. Check that the webcam is plugged in and allowed in Privacy settings.")
-            self.running = False
+        cap = open_camera(cv2, idx)
+        if cap is None:
+            self._failed(gen, "No camera found. Check that the webcam is plugged in, not used by another app, "
+                              "and allowed in Settings > Privacy > Camera. Voice commands still work.")
             landmarker.close()
             return
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        try:
+            self._frames(gen, cv2, mp, landmarker, cap, idx)
+        finally:
+            try:
+                cap.release()
+            except Exception:
+                pass
+            landmarker.close()
+
+    def _frames(self, gen, cv2, mp, landmarker, cap, idx):
+        self.camera_ok = True
         self.app.post_status("Camera on. Keep your eyes open for 2 seconds (blink calibration), then look at the middle of the screen.")
         self.fx.reset(); self.fy.reset()
         t0 = time.monotonic()
         last_ts = 0
         sw, sh = screen_size()
+        rect = desktop_rect()
+        rect_at = time.monotonic()
         vx_acc = vy_acc = 0.0
-        while self.running:
+        watch = CameraWatch()
+        while self._live(gen):
             ok, frame = cap.read()
-            if not ok:
-                time.sleep(0.03)
-                continue
+            now = time.monotonic()
+            if ok and frame is not None:
+                watch.frame(now)
+            else:
+                what = watch.missed(now)
+                if what == "lost":
+                    self.camera_ok = False
+                    self.blink.update(now, False)
+                    self.app.post_status("The camera stopped sending pictures (unplugged or taken by another app). "
+                                         "Trying to reconnect\u2026")
+                    with self.lock:
+                        self.latest_frame = None
+                if what in ("lost", "retry"):
+                    try:
+                        cap.release()
+                    except Exception:
+                        pass
+                    cap = open_camera(cv2, idx) or cap
+                    if cap.isOpened():
+                        ok, frame = cap.read()
+                        if ok and frame is not None:
+                            watch.frame(time.monotonic())
+                            self.camera_ok = True
+                            self.recenter_flag = True
+                            self.app.post_status("Camera is back.")
+                if not (ok and frame is not None):
+                    time.sleep(0.05)
+                    continue
+            if now - rect_at > 2.0:              # monitors plugged in / resolution changed
+                sw, sh = screen_size()
+                rect, rect_at = desktop_rect(), now
             frame = cv2.flip(frame, 1)
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             now = time.monotonic()
@@ -1124,7 +1403,7 @@ class FaceController:
                     set_cursor(*self.frozen_at)
                 elif info["face"]:
                     self.frozen_at = None
-                    vx_acc, vy_acc = self._move(sx, sy, sw, sh, vx_acc, vy_acc)
+                    vx_acc, vy_acc = self._move(sx, sy, sw, sh, vx_acc, vy_acc, rect)
                 cx, cy = get_cursor()
                 self.history.append((now, cx, cy))
                 self.history = [p for p in self.history if p[0] >= now - 0.6]
@@ -1138,12 +1417,8 @@ class FaceController:
                 self.latest_frame = (rgb, info)
             dt = time.monotonic() - now
             self.fps = 0.9 * self.fps + 0.1 * (1.0 / max(dt, 1e-3)) if self.fps else 1.0 / max(dt, 1e-3)
-        cap.release()
-        landmarker.close()
-        with self.lock:
-            self.latest_frame = None
 
-    def _move(self, sx, sy, sw, sh, vx_acc, vy_acc):
+    def _move(self, sx, sy, sw, sh, vx_acc, vy_acc, rect=None):
         s = self.app.settings
         sens = float(s.get("sensitivity", 1.0))
         dz = float(s.get("deadzone", 0.012))
@@ -1153,7 +1428,7 @@ class FaceController:
             ax, ay = self.anchor if self.anchor else (sw / 2, sh / 2)
             tx = ax + dx * gain * sw
             ty = ay + dy * gain * sh * 1.3
-            set_cursor(min(max(tx, 0), sw - 1), min(max(ty, 0), sh - 1))
+            set_cursor(*clamp_to(tx, ty, rect or (0, 0, sw, sh)))
             return 0.0, 0.0
 
         def speed(d):
@@ -1173,7 +1448,7 @@ class FaceController:
             vy_acc -= my
             if mx or my:
                 cx, cy = get_cursor()
-                set_cursor(min(max(cx + mx, 0), sw - 1), min(max(cy + my, 0), sh - 1))
+                set_cursor(*clamp_to(cx + mx, cy + my, rect or (0, 0, sw, sh)))
         return vx_acc, vy_acc
 
     def _can_click(self, now):
@@ -1230,6 +1505,7 @@ BUILTIN_PHRASES = {
 }
 
 MIN_FREE_CONF = 0.55   # free-dictation results below this average word confidence are ignored
+TYPE_WORD_CONF = 0.75  # the small grammar's "type" must be at least this sure before its free words are typed
 FUZZY_CUTOFF = 0.82
 
 
@@ -1358,7 +1634,14 @@ def heard_from_grammar(raw, free_raw_fn, parses=None, short_raw_fn=None):
         return len(plan) == 1 and plan[0]["do"] == "legacy" and plan[0]["action"].startswith("open:") and \
             plan[0]["action"][5:] not in APPS
 
+    def lost_tail(plan):  # only "[focus Notepad]" left of a longer sentence: the rest was lost in noise
+        return len(plan) == 1 and plan[0]["do"] in ("app", "open", "open_wait") and len(real) >= 4
+
     plan = parses(res[0]) if parses is not None else True
+    if parses is not None and plan and lost_tail(plan) and short_raw_fn is not None:
+        cand = type_rescue(short_raw_fn(), free_raw, parses)
+        if cand:
+            return "heard", (cand, "mixed", conf, text)
     if parses is not None and (not plan or guess(plan)):
         if not plan:
             ftext, fconf = parse_vosk(free_raw())
@@ -1370,14 +1653,51 @@ def heard_from_grammar(raw, free_raw_fn, parses=None, short_raw_fn=None):
             swords = stext.split()
             sreal = [w for w in swords if w != "[unk]"]
             if sreal and sreal[0] in ("type", "write"):
+                # "type hello world" in noise: the big grammar turns it into "tab power word" and the
+                # free pass loses "type", but this small grammar still hears "type". Its words are taken
+                # from the free pass by END time (in noise the free pass stretches the first word back
+                # over the noise, so its start/middle land inside "type"); v1.1 did the same.
+                sw = [w for w in result_words(sraw) if w.get("word") != "[unk]"]
+                if sw and float(sw[0].get("conf", 0)) >= TYPE_WORD_CONF:
+                    after = words_after(free_raw(), float(sw[0]["end"]))
+                    cand = (sreal[0] + " " + after) if after else ""
+                    if cand and parses(cand):
+                        return "heard", (cand, "mixed", sconf, stext)
                 merged = merge_heard(result_words(sraw), result_words(free_raw()))
                 if merged.split()[1:] and parses(merged):
                     return "heard", (merged, "mixed", sconf, stext)
-            elif sreal and parses(" ".join(sreal)) and not guess(parses(" ".join(sreal))) and \
+            cand = type_rescue(sraw, free_raw, parses)
+            if cand:
+                return "heard", (cand, "mixed", sconf, stext)
+            if sreal and sreal[0] not in ("type", "write") and parses(" ".join(sreal)) and \
+                    not guess(parses(" ".join(sreal))) and \
                     len(parse_vosk(free_raw())[0].split()) <= len(sreal) + 1:
                 # (a long free-text sentence squeezed into a short phrase is ordinary talk, not a command)
                 return "heard", (" ".join(sreal), "grammar", sconf, stext)
     return "heard", res
+
+
+def type_rescue(sraw, free_raw, parses):
+    """'open notepad and type hello world' in noise: the small grammar heard '... type ...' with a
+    sure "type" after an app command. Rebuild '<words before type> and type <free words after it>'.
+    Only used when the full grammar found no plan or only the app part of a longer sentence."""
+    sw = [w for w in result_words(sraw) if w.get("word") != "[unk]"]
+    for i, w in enumerate(sw):
+        if w["word"] in ("type", "write"):
+            if i == 0 or float(w.get("conf", 0)) < TYPE_WORD_CONF:
+                return None
+            prefix = [x["word"] for x in sw[:i]]
+            while prefix and prefix[-1] in ("and", "then", "a"):
+                prefix.pop()
+            plan = parses(" ".join(prefix)) if prefix else None
+            if not plan or plan[-1]["do"] not in ("app", "open", "open_wait"):
+                return None                      # "type" must follow an app ("open notepad and type ...")
+            after = words_after(free_raw(), float(w["end"]))
+            if not after:
+                return None
+            cand = " ".join(prefix) + " and " + w["word"] + " " + after
+            return cand if parses(cand) else None
+    return None
 
 
 def plan_for_heard(text, how, conf, commands, macros):
@@ -1400,6 +1720,23 @@ def plan_for_heard(text, how, conf, commands, macros):
 MIN_MIXED_CONF = 0.4
 
 
+class MicWatch:
+    """1.2 waited for sound forever, with no message, after the microphone was unplugged
+    (the audio callback just stops). stalled(t) -> True once no audio block came for `after` s."""
+
+    def __init__(self, after=3.0):
+        self.after = after
+        self.last = None
+
+    def audio(self, t):
+        self.last = t
+
+    def stalled(self, t):
+        if self.last is None:
+            self.last = t
+        return t - self.last >= self.after
+
+
 class VoiceListener:
     """Command grammar for commands (long ones too); free dictation for the words inside
     them (type / search / go to <site>) and for typing mode."""
@@ -1409,21 +1746,39 @@ class VoiceListener:
         self.running = False
         self.thread = None
         self.rebuild = False
+        self.gen = 0
 
     def start(self):
-        if self.running:
+        # Voice off/on quickly used to leave two listeners running, so every command ran twice.
+        if self.running and self.thread is not None and self.thread.is_alive():
             return
+        self.gen += 1
         self.running = True
-        self.thread = threading.Thread(target=self._loop, daemon=True)
+        old = self.thread
+        self.thread = threading.Thread(target=self._loop, args=(self.gen, old), daemon=True)
         self.thread.start()
 
     def stop(self):
         self.running = False
+        self.gen += 1
 
     def request_rebuild(self):
         self.rebuild = True
 
-    def _loop(self):
+    def _live(self, gen):
+        return self.running and self.gen == gen
+
+    def _loop(self, gen, old=None):
+        if old is not None and old.is_alive():
+            old.join(3.0)
+        try:
+            self._run(gen)
+        except Exception as e:
+            self.app.post_status("Voice stopped: %s" % e)
+        if self.gen == gen:
+            self.running = False
+
+    def _run(self, gen):
         try:
             import sounddevice as sd
             import vosk
@@ -1431,7 +1786,6 @@ class VoiceListener:
             model = vosk.Model(VOSK_MODEL)
         except Exception as e:
             self.app.post_status("Voice could not start: %s" % e)
-            self.running = False
             return
         rate = 16000
 
@@ -1445,26 +1799,62 @@ class VoiceListener:
 
         def make_short_rec():
             try:
-                return vosk.KaldiRecognizer(model, rate, json.dumps(build_grammar(self.app.commands)))
+                r = vosk.KaldiRecognizer(model, rate, json.dumps(build_grammar(self.app.commands)))
+                r.SetWords(True)     # 1.2 left this out, so "type <words>" could never be rebuilt from it
+                return r
             except Exception:
                 return None
 
-        cmd_rec = make_cmd_rec()
-        short_rec = make_short_rec()
+        st = {"cmd": make_cmd_rec(), "short": make_short_rec(), "mode": "command", "dict_since": 0.0}
         free_rec = vosk.KaldiRecognizer(model, rate)
         free_rec.SetWords(True)
-        q = queue.Queue()
-        buf = []            # audio of the utterance in progress (for re-decoding)
-        mode = "command"    # command | dictate (one utterance after "type") | typing (typing mode)
-        dict_since = 0.0
+        ready = "Listening. Try \u201copen new tab in google chrome\u201d, \u201copen Hark AI\u201d or \u201cclick\u201d."
+        said_missing = False
+        while self._live(gen):
+            q = queue.Queue()
 
-        def cb(indata, frames, t, status):
-            q.put(bytes(indata))
+            def cb(indata, frames, t, status):
+                q.put(bytes(indata))
+
+            try:
+                if said_missing:
+                    try:                       # see microphones plugged in since the last try
+                        sd._terminate()
+                        sd._initialize()
+                    except Exception:
+                        pass
+                stream = sd.RawInputStream(samplerate=rate, blocksize=4000, dtype="int16", channels=1, callback=cb)
+            except Exception as e:
+                if not said_missing:
+                    self.app.post_status("No microphone found (%s). Voice is waiting for one; face control still works." % e)
+                    said_missing = True
+                for _ in range(50):            # try again in 5 s
+                    if not self._live(gen):
+                        return
+                    time.sleep(0.1)
+                continue
+            try:
+                with stream:
+                    self.app.post_status(ready if st["cmd"] else "Listening (free mode).")
+                    said_missing = False
+                    reason = self._listen(gen, q, st, free_rec, make_cmd_rec, make_short_rec, ready)
+            except Exception as e:
+                reason = "error: %s" % e
+            if reason == "stopped" or not self._live(gen):
+                return
+            self.app.post_status("The microphone stopped (%s). Trying to reconnect\u2026" % reason)
+            said_missing = True
+            time.sleep(1.0)
+
+    def _listen(self, gen, q, st, free_rec, make_cmd_rec, make_short_rec, ready):
+        """Reads audio until stopped ('stopped') or the microphone goes quiet ('no sound')."""
+        buf = []            # audio of the utterance in progress (for re-decoding)
+        watch = MicWatch(3.0)
 
         def short_decode(audio):
-            short_rec.Reset()
-            short_rec.AcceptWaveform(audio)
-            return short_rec.FinalResult()
+            st["short"].Reset()
+            st["short"].AcceptWaveform(audio)
+            return st["short"].FinalResult()
 
         def free_decode(audio):
             free_rec.Reset()
@@ -1472,77 +1862,83 @@ class VoiceListener:
             raw = free_rec.FinalResult()
             return parse_vosk(raw) + (raw,)
 
-        ready = "Listening. Try \u201copen new tab in google chrome\u201d, \u201copen Hark AI\u201d or \u201cclick\u201d."
-        try:
-            with sd.RawInputStream(samplerate=rate, blocksize=4000, dtype="int16", channels=1, callback=cb):
-                self.app.post_status(ready if cmd_rec else "Listening (free mode).")
-                while self.running:
-                    if self.rebuild:
-                        self.rebuild = False
-                        cmd_rec = make_cmd_rec()
-                        short_rec = make_short_rec()
-                        buf = []
-                    want_typing = bool(self.app.typing_mode)
-                    if want_typing and mode != "typing":
-                        mode = "typing"
-                        free_rec.Reset()
-                        buf = []
-                    elif not want_typing and mode == "typing":
-                        mode = "command"
-                        free_rec.Reset()
-                        if cmd_rec:
-                            cmd_rec.Reset()
-                    try:
-                        data = q.get(timeout=0.3)
-                    except queue.Empty:
-                        continue
+        while self._live(gen):
+            if self.rebuild:
+                self.rebuild = False
+                st["cmd"] = make_cmd_rec()
+                st["short"] = make_short_rec()
+                buf = []
+            want_typing = bool(self.app.typing_mode)
+            if want_typing and st["mode"] != "typing":
+                st["mode"] = "typing"
+                free_rec.Reset()
+                buf = []
+            elif not want_typing and st["mode"] == "typing":
+                st["mode"] = "command"
+                free_rec.Reset()
+                if st["cmd"]:
+                    st["cmd"].Reset()
+            try:
+                data = q.get(timeout=0.3)
+            except queue.Empty:
+                if watch.stalled(time.monotonic()):
+                    return "no sound"
+                continue
+            watch.audio(time.monotonic())
+            try:
+                buf = self._chunk(data, buf, st, free_rec, short_decode, free_decode, ready)
+            except Exception as e:             # one odd utterance (or a bad macro) must not end voice control
+                buf = []
+                st["mode"] = "command" if st["mode"] != "typing" else "typing"
+                self.app.post_status("Could not understand that command (%s)." % e)
+        return "stopped"
 
-                    if mode == "typing":
-                        if free_rec.AcceptWaveform(data):
-                            text, conf = parse_vosk(free_rec.Result())
-                            if text:
-                                self.app.post_dictation(text, conf)
-                        continue
+    def _chunk(self, data, buf, st, free_rec, short_decode, free_decode, ready):
+        mode, cmd_rec = st["mode"], st["cmd"]
+        if mode == "typing":
+            if free_rec.AcceptWaveform(data):
+                text, conf = parse_vosk(free_rec.Result())
+                if text:
+                    self.app.post_dictation(text, conf)
+            return buf
 
-                    if mode == "dictate":
-                        if free_rec.AcceptWaveform(data):
-                            text, conf = parse_vosk(free_rec.Result())
-                            if text:
-                                self.app.post_typed(text, conf)
-                                mode = "command"
-                                self.app.post_status(ready)
-                        elif time.time() - dict_since > 10 and not json.loads(free_rec.PartialResult()).get("partial"):
-                            mode = "command"
-                            self.app.post_status("Nothing to type. " + ready)
-                        continue
+        if mode == "dictate":
+            if free_rec.AcceptWaveform(data):
+                text, conf = parse_vosk(free_rec.Result())
+                if text:
+                    self.app.post_typed(text, conf)
+                    st["mode"] = "command"
+                    self.app.post_status(ready)
+            elif time.time() - st["dict_since"] > 10 and not json.loads(free_rec.PartialResult()).get("partial"):
+                st["mode"] = "command"
+                self.app.post_status("Nothing to type. " + ready)
+            return buf
 
-                    if cmd_rec is None:   # grammar unavailable: free dictation for everything
-                        if free_rec.AcceptWaveform(data):
-                            text, conf = parse_vosk(free_rec.Result())
-                            if text:
-                                self.app.post_heard(text, "free", conf)
-                        continue
+        if cmd_rec is None:   # grammar unavailable: free dictation for everything
+            if free_rec.AcceptWaveform(data):
+                text, conf = parse_vosk(free_rec.Result())
+                if text:
+                    self.app.post_heard(text, "free", conf)
+            return buf
 
-                    buf.append(data)
-                    if not cmd_rec.AcceptWaveform(data):
-                        if len(buf) > 60:          # keep at most ~15 s
-                            del buf[:-60]
-                        continue
-                    raw = cmd_rec.Result()
-                    text, conf = parse_vosk(raw)
-                    audio, buf = b"".join(buf), []
-                    kind, val = heard_from_grammar(raw, lambda: free_decode(audio)[2],
-                                                   lambda t: parse_command(t, self.app.commands, self.app.macros),
-                                                   (lambda: short_decode(audio)) if short_rec else None)
-                    if kind == "dictate":
-                        mode, dict_since = "dictate", time.time()
-                        free_rec.Reset()
-                        self.app.post_status("Listening for text to type\u2026")
-                    elif kind == "heard":
-                        self.app.post_heard(*val)
-        except Exception as e:
-            self.app.post_status("Microphone problem: %s" % e)
-        self.running = False
+        buf.append(data)
+        if not cmd_rec.AcceptWaveform(data):
+            if len(buf) > 60:          # keep at most ~15 s
+                del buf[:-60]
+            return buf
+        raw = cmd_rec.Result()
+        audio = b"".join(buf)
+        short = st["short"]
+        kind, val = heard_from_grammar(raw, lambda: free_decode(audio)[2],
+                                       lambda t: parse_command(t, self.app.commands, self.app.macros),
+                                       (lambda: short_decode(audio)) if short else None)
+        if kind == "dictate":
+            st["mode"], st["dict_since"] = "dictate", time.time()
+            free_rec.Reset()
+            self.app.post_status("Listening for text to type\u2026")
+        elif kind == "heard":
+            self.app.post_heard(*val)
+        return []
 
 
 def normalize(text):
@@ -1972,14 +2368,21 @@ def parse_command(text, commands, macros=None):
             if st.lower().startswith(("keys:", "wait:", "url:", "run:", "open:", "close:")):
                 kind, _, arg = st.partition(":")
                 kind = kind.lower()
-                plan.append({"do": "keys", "keys": arg.strip().lower()} if kind == "keys" else
-                            {"do": "wait", "s": float(arg or 1)} if kind == "wait" else
-                            {"do": "legacy", "action": kind + ":" + arg.strip()})
+                if kind == "keys":
+                    if not valid_keys(arg):
+                        return None              # a typo like "keys:ctrl+tt" must not stop the voice listener
+                    plan.append({"do": "keys", "keys": arg.strip().lower()})
+                elif kind == "wait":
+                    plan.append({"do": "wait", "s": macro_wait(arg)})
+                elif arg.strip():
+                    plan.append({"do": "legacy", "action": kind + ":" + arg.strip()})
             else:
                 sub = parse_command(st, commands, None)
                 if sub is None:
                     return None
                 plan += sub
+        if not plan:
+            return None
         return [{"do": "open_wait", "app": st["app"]} if st["do"] == "open" and n < len(plan) - 1 else st
                 for n, st in enumerate(plan)]
     plan = _plan_words(words, commands)
@@ -1999,6 +2402,26 @@ def parse_command(text, commands, macros=None):
                 if plan:
                     break
     return plan
+
+
+def macro_wait(arg):
+    """'wait:2' in a macro -> seconds, 0..10; anything odd ('wait:abc', 'wait:-1', 'wait:nan') -> 1 s."""
+    try:
+        v = float(str(arg).strip() or 1)
+        if not math.isfinite(v):
+            raise ValueError
+        return min(10.0, max(0.0, v))
+    except Exception:
+        return 1.0
+
+
+def valid_keys(spec):
+    """True when send_keys() can press this combo ('ctrl+shift+t', 'f5', 'volume_up*3')."""
+    try:
+        from_spec = key_parts(spec)
+        return from_spec is not None
+    except Exception:
+        return False
 
 
 def _plan_words(words, commands):
@@ -2207,6 +2630,17 @@ LONG_EXAMPLES = [
 
 
 # ---------------------------------------------------------------- UI
+def window_size(px_per_inch, screen_w, screen_h):
+    """Window and minimum size for this screen. The app is DPI aware, so at 150-200 % scaling Tk
+    draws its text larger but 1.2's fixed 720x820 pixels stayed the same and cut off the bottom
+    rows (Heard list, status). Scale with the DPI, but never past the screen."""
+    f = max(1.0, min(3.0, float(px_per_inch) / 96.0)) if px_per_inch else 1.0
+    w, h = int(720 * f), int(820 * f)
+    mw, mh = int(620 * f), int(640 * f)
+    w, h = min(w, int(screen_w * 0.95)), min(h, int(screen_h * 0.9))
+    return w, h, min(mw, w), min(mh, h)
+
+
 class App:
     def __init__(self):
         import tkinter as tk
@@ -2229,11 +2663,13 @@ class App:
         self.formatter = None
         self.alt_taps = DoubleTap(0.4)
         self._fg_tick = 0
+        self.active = False           # the user pressed Start (face and/or voice may still be waiting for a device)
 
         self.root = root = tk.Tk()
         root.title("%s %s" % (APP_NAME, APP_VERSION))
-        root.geometry("720x820")
-        root.minsize(620, 640)
+        w, h, mw, mh = window_size(root.winfo_fpixels("1i"), root.winfo_screenwidth(), root.winfo_screenheight())
+        root.geometry("%dx%d" % (w, h))
+        root.minsize(mw, mh)
         try:
             root.iconbitmap(resource_path("FaceVoiceCursor.ico"))
         except Exception:
@@ -2316,7 +2752,7 @@ class App:
         self.log = tk.Listbox(top, height=6, bg="#1b1d33", fg="#eef0ff", highlightthickness=0, borderwidth=0, selectbackground="#14b8a6")
         self.log.pack(fill="both", expand=True)
 
-        self.status = tk.StringVar(value="Press Start. Allow the camera and microphone if Windows asks.")
+        self.status = tk.StringVar(value=self._file_problems() or "Press Start. Allow the camera and microphone if Windows asks.")
         ttk.Label(top, textvariable=self.status, style="Sub.TLabel", wraplength=680).pack(anchor="w", pady=(6, 0))
         ttk.Label(root, text=FOOTER, style="Sub.TLabel", anchor="center").pack(fill="x", pady=(0, 8))
 
@@ -2325,6 +2761,13 @@ class App:
         self._start_hotkeys()
         self._start_hooks()
         root.after(40, self._tick)
+
+    def _file_problems(self):
+        msgs = []
+        for path, err in list(JSON_ERRORS.items()):
+            msgs.append("%s has a mistake (%s), so the built-in %s are used until it is fixed." % (
+                os.path.basename(path), err, "commands" if path.endswith("commands.json") else "settings"))
+        return " ".join(msgs)
 
     # -- settings
     def _set(self, k, v):
@@ -2442,7 +2885,13 @@ class App:
                 pass
 
     def toggle_typing(self, on=None):
-        self.typing_mode = (not self.typing_mode) if on is None else on
+        want = (not self.typing_mode) if on is None else on
+        if want and not self.voice_on.get():
+            self.typing_mode = False
+            self.status.set("Typing mode needs the microphone: tick Voice first.")
+            self.add_log("typing mode needs Voice on")
+            return
+        self.typing_mode = want
         if self.typing_mode:
             s = self.settings
             self.formatter = DictationFormatter(s.get("dictation_fillers"), s.get("dictation_fillers_alone"))
@@ -2479,12 +2928,18 @@ class App:
 
     # -- run / pause
     def toggle_run(self):
-        if self.face.running:
+        # 1.2 decided by face.running: when the camera failed, the button still said Stop but
+        # pressing it started the camera again, and voice could not be stopped from it.
+        if self.active:
+            self.active = False
             self.face.stop()
             self.voice.stop()
+            if self.typing_mode:
+                self.toggle_typing(False)
             self.start_btn.configure(text="Start")
             self.status.set("Stopped.")
         else:
+            self.active = True
             self.face.paused = False
             self.face.recenter()
             self.face.start()
@@ -2506,10 +2961,12 @@ class App:
 
     def toggle_voice(self):
         self._set("voice_enabled", self.voice_on.get())
-        if self.voice_on.get() and self.face.running:
+        if self.voice_on.get() and self.active:
             self.voice.start()
         elif not self.voice_on.get():
             self.voice.stop()
+            if self.typing_mode:
+                self.toggle_typing(False)
             self.status.set("Voice off.")
 
     def edit_commands(self):
@@ -2526,7 +2983,7 @@ class App:
         self.commands = load_commands(raw)
         self.macros = load_macros(raw)
         self.voice.request_rebuild()
-        self.status.set("Loaded %d phrases and %d macros." % (len(self.commands), len(self.macros)))
+        self.status.set(self._file_problems() or "Loaded %d phrases and %d macros." % (len(self.commands), len(self.macros)))
 
     def test_voice(self):
         from tkinter import messagebox
@@ -2565,8 +3022,10 @@ class App:
             elif action == "pause":
                 self.toggle_pause(True)
             elif action == "start":
-                if not self.face.running:
+                if not self.active:
                     self.toggle_run()
+                elif not self.face.running:
+                    self.face.start()            # the camera failed before: try it again
                 self.toggle_pause(False)
             elif action == "recenter":
                 self.face.recenter()
@@ -2628,50 +3087,74 @@ class App:
             self.runner.run(plan)
 
     def _tick(self):
+        # 1.2 let any error in an event (a bad macro, a key pynput does not know, a closed window)
+        # escape from here, and then _tick was never scheduled again: the preview, the Heard list
+        # and every voice/face action stopped for good. Now each event is guarded and the next
+        # tick is always scheduled.
         try:
             self._fg_tick += 1
             if IS_WIN and self._fg_tick % 8 == 0:          # remember the last window the user worked in
                 fg = foreground()
                 if fg and window_exe(fg)[1] != os.getpid():
                     self.last_external = fg
-            while True:
-                kind, val = self.events.get_nowait()
-                if kind == "status":
-                    self.status.set(val)
-                elif kind == "heard":
-                    text, how, conf, grammar = val
-                    if self.typing_mode:
-                        continue
-                    self._handle_heard(text, how, conf, grammar)
-                elif kind == "dictation":
-                    if self.typing_mode:
-                        self._dictate(*val)
-                elif kind == "typed":
-                    text, conf, heard = val
-                    if conf < MIN_FREE_CONF:
-                        self.add_log("\u201c%s\u201d (not sure, not typed)" % (heard or text))
-                    else:
-                        self.add_log("\u201c%s\u201d \u2192 %s" % (heard or ("type " + text), describe_action("type", text)))
-                        type_text(text)
-                elif kind == "action":
-                    self.add_log("face \u2192 %s" % val.replace("_", " "))
-                    self.run_action(val, source="face")
-                elif kind == "ui":
-                    k, v = val
-                    if k == "legacy":
-                        self.run_action(v)
-                elif kind == "hotkey":
-                    if val == "pause":
-                        self.toggle_pause()
-                    elif val == "typing":
-                        self.toggle_typing()
-                    else:
-                        self.face.recenter()
-                        self.status.set("Recentered.")
-        except queue.Empty:
+        except Exception:
             pass
-        self._draw()
-        self.root.after(33, self._tick)
+        try:
+            for _ in range(200):
+                try:
+                    kind, val = self.events.get_nowait()
+                except queue.Empty:
+                    break
+                try:
+                    self._event(kind, val)
+                except Exception as e:
+                    try:
+                        self.status.set("Something went wrong with that (%s): %s" % (kind, e))
+                    except Exception:
+                        pass
+            self._draw()
+        finally:
+            if not getattr(self, "_closing", False):
+                try:
+                    self._after_id = self.root.after(33, self._tick)
+                except Exception:
+                    pass                                   # window already closed
+
+    def _event(self, kind, val):
+        if kind == "status":
+            self.status.set(val)
+        elif kind == "heard":
+            text, how, conf, grammar = val
+            if not self.typing_mode:
+                self._handle_heard(text, how, conf, grammar)
+        elif kind == "dictation":
+            if self.typing_mode:
+                self._dictate(*val)
+        elif kind == "typed":
+            text, conf, heard = val
+            if conf < MIN_FREE_CONF:
+                self.add_log("\u201c%s\u201d (not sure, not typed)" % (heard or text))
+            else:
+                self.add_log("\u201c%s\u201d \u2192 %s" % (heard or ("type " + text), describe_action("type", text)))
+                type_text(text)
+        elif kind == "action":
+            self.add_log("face \u2192 %s" % val.replace("_", " "))
+            self.run_action(val, source="face")
+        elif kind == "ui":
+            k, v = val
+            if k == "legacy":
+                self.run_action(v)
+            elif k == "face_stopped" and self.active and not self.voice.running:
+                self.active = False                 # nothing left running: show Start again
+                self.start_btn.configure(text="Start")
+        elif kind == "hotkey":
+            if val == "pause":
+                self.toggle_pause()
+            elif val == "typing":
+                self.toggle_typing()
+            else:
+                self.face.recenter()
+                self.status.set("Recentered.")
 
     def _draw(self):
         with self.face.lock:
@@ -2726,6 +3209,11 @@ class App:
             pass
 
     def quit(self):
+        self._closing = True
+        try:
+            self.root.after_cancel(self._after_id)
+        except Exception:
+            pass
         self.face.stop()
         self.voice.stop()
         for l in (self.hotkeys, self.mouse_listener, self.key_listener):
@@ -2802,6 +3290,10 @@ def logic_selftest(lines):
     assert clicks([(1, O), (2.0, C), (1, O)]) == ["click"], "one click per closure"
     assert clicks([(1, O), (0.7, C), (0.5, O), (0.7, C), (1, O)]) == ["click", "click"], "two long blinks"
     assert clicks([(1, O), (0.7, WINK_LEFT), (1, O)]) == ["right_click"], "wink"
+    d = BlinkDetector()                            # 1.2.1: also after calibration (1.2 gave a left click)
+    d.start_calibration(0.0, 2.0)
+    assert [r["click"] for r in (d.update(*row) for row in tr([(2.2, O), (0.7, WINK_LEFT), (1, O), (0.7, C), (1, O)]))
+            if r["click"]] == ["right_click", "click"], "wink after calibration"
     weak = [(1, WEAK_OPEN), (0.7, WEAK_CLOSED), (1, WEAK_OPEN)]
     assert old_blink_clicks(tr(weak)) == [] and clicks(weak) == ["click"], "weak, uneven blink (v1.1 missed it)"
     d = BlinkDetector()
@@ -2850,6 +3342,97 @@ def logic_selftest(lines):
     assert is_stop_typing("stop typing") == (True, "") and is_stop_typing("see you soon stop typing") == (True, "see you soon")
     assert is_stop_typing("stop the music")[0] is False
     lines.append("typing mode text ok")
+    lines.append(fixes_121_selftest())
+
+
+def fixes_121_selftest():
+    """Checks for the bugs fixed in 1.2.1 (each failed or crashed on 1.2)."""
+    import tempfile
+    # settings.json edited by hand: wrong types / ranges / unknown keys
+    st = sanitize_settings({"sensitivity": "abc", "blink_hold": None, "camera_index": "1", "voice_enabled": "false",
+                            "click_mode": "Long Blink", "move_mode": "sideways", "blink_sensitivity": 7,
+                            "dictation_fillers": "um", "deadzone": float("nan"), "wink_right_click": 0, "my_note": 5})
+    assert st["sensitivity"] == 1.0 and st["blink_hold"] == 0.5 and st["camera_index"] == 1 and st["voice_enabled"] is False
+    assert st["click_mode"] == "long blink" and st["move_mode"] == "joystick" and st["blink_sensitivity"] == 1.0
+    assert st["dictation_fillers"] == ["um"] and st["deadzone"] == 0.012 and st["wink_right_click"] is False and st["my_note"] == 5
+    assert sanitize_settings(None) == DEFAULT_SETTINGS and sanitize_settings(DEFAULT_SETTINGS) == DEFAULT_SETTINGS
+    # commands.json saved with a BOM (Notepad "UTF-8 with BOM") was ignored; a typo is reported, never overwritten
+    d = tempfile.mkdtemp()
+    p1, p2 = os.path.join(d, "bom.json"), os.path.join(d, "bad.json")
+    with open(p1, "wb") as f:
+        f.write(b"\xef\xbb\xbf" + json.dumps({"say hi": "url:https://example.com"}).encode())
+    with open(p2, "w", encoding="utf-8") as f:
+        f.write('{"click": "click",\n "pause": }')
+    assert load_json(p1, {}) == {"say hi": "url:https://example.com"} and p1 not in JSON_ERRORS
+    assert load_json(p2, {"a": 1}) == {"a": 1} and "line 2" in JSON_ERRORS.get(p2, "")
+    save_json(p1, {"x": 1})
+    assert load_json(p1, {}) == {"x": 1} and not os.path.exists(p1 + ".tmp")
+    JSON_ERRORS.pop(p2, None)
+    assert load_commands({"Click!": "click", "macros": {"a": ["click"]}, "bad": 5, "": "click"}) == {"click": "click"}
+    # macros with typos used to raise inside the voice thread and end voice control
+    cmds = load_commands(default_commands_file())
+    m = {"bad keys": ["keys:ctrl+tt"], "slow": ["wait:abc", "click", "wait:-3", "wait:99"], "empty": ["url:"]}
+    assert parse_command("bad keys", cmds, m) is None
+    assert [x.get("s") for x in parse_command("slow", cmds, m)] == [1.0, None, 0.0, 10.0]
+    assert parse_command("empty", cmds, m) is None
+    assert macro_wait("2.5") == 2.5 and macro_wait("nan") == 1.0 and macro_wait(None) == 1.0
+    for _k, (_ps, spec) in ACTIONS.items():
+        if spec.startswith("keys:"):
+            assert key_parts(spec[5:]), spec
+    for v in KEY_NAMES.values():
+        assert key_parts(v), v
+    assert key_parts("ctrl+shift+t") == (["ctrl", "shift", "t"], 1) and key_parts("volume_up*5") == (["media_volume_up"], 5)
+    assert key_parts("ctrl++") == (["ctrl", "+"], 1) and key_parts("ctrl+tt") is None and key_parts("f5*x") is None
+    # mouse hook: an older own move seen after a newer one is still ours (1.2 paused face control by itself)
+    note_own_move(100, 100, 50.0)
+    note_own_move(400, 300, 50.01)
+    assert is_own_move(100, 101, 50.02, False) and is_own_move(400, 300, 50.02, False)
+    assert not is_own_move(100, 100, 50.5, False) and not is_own_move(700, 700, 50.02, False)
+    # second monitor left of / above the main one: the cursor may go to negative x / y
+    rect = (-1920, -200, 3840, 1280)
+    assert clamp_to(-1500, -100, rect) == (-1500, -100) and clamp_to(-5000, 5000, rect) == (-1920, 1079)
+    assert clamp_to(2500, 10, (0, 0, 1920, 1080)) == (1919, 10)
+    # camera / microphone unplugged
+    cw = CameraWatch(2.0, 2.0)
+    cw.frame(0.0)
+    assert [cw.missed(t) for t in (0.5, 1.9, 2.0, 2.5, 4.0, 6.1)] == [None, None, "lost", None, "retry", "retry"]
+    cw.frame(6.2)
+    assert cw.missed(6.3) is None and not cw.lost
+    mw = MicWatch(3.0)
+    mw.audio(0.0)
+    assert not mw.stalled(2.9) and mw.stalled(3.0)
+    # face seen only 10 s after Start: 1.2 ended calibration on the first frame with no baseline
+    d = BlinkDetector()
+    d.start_calibration(0.0, 2.0)
+    trace = blink_trace([(10.0, None), (2.2, EYES_OPEN), (0.7, EYES_CLOSED), (1, EYES_OPEN)])
+    got = []
+    for row in trace:
+        r = d.update(*row)
+        if r["click"]:
+            got.append(r["click"])
+    assert d.baseline and abs(d.baseline - 0.3555) < 0.01 and got == ["click"], (d.baseline, got)
+    # "type hello world" in noise: big grammar "tab word", free pass lost "type" and stretched "hello"
+    # back over the noise, small grammar heard "type word" (bench clip, en-US child voice at 10 dB)
+    J = lambda ws: json.dumps({"text": " ".join(w[0] for w in ws), "result": [
+        {"word": w, "start": a, "end": b, "conf": c} for (w, a, b, c) in ws]})
+    big = J([("tab", .66, .99, .91), ("word", 1.41, 1.80, .91)])
+    free = J([("hello", 0.0, 1.41, 1.0), ("world", 1.41, 1.83, 1.0)])
+    small = J([("type", .66, .99, 1.0), ("word", 1.42, 1.83, 1.0)])
+    parses = lambda t: parse_command(t, cmds, {})
+    kind, val = heard_from_grammar(big, lambda: free, parses, lambda: small)
+    assert kind == "heard" and val[0] == "type hello world", (kind, val)
+    plan, why = plan_for_heard(val[0], val[1], val[2], cmds, {})
+    assert describe_plan(plan) == "[type \u201chello world\u201d]", plan
+    # a shaky "type" from the small grammar is not enough to type ordinary talk
+    small_weak = J([("type", .66, .99, 0.5), ("[unk]", 1.0, 1.8, 1.0)])
+    free_talk = J([("i", 0.6, 0.8, 1.0), ("like", 0.8, 1.0, 1.0), ("pizza", 1.0, 1.4, 1.0)])
+    assert heard_from_grammar(J([("tab", .6, .9, .5), ("word", 1.0, 1.4, .5)]), lambda: free_talk, parses,
+                              lambda: small_weak)[1][0] != "type like pizza"
+    # window fits a high-DPI screen
+    assert window_size(96, 1920, 1080) == (720, 820, 620, 640)
+    w, h, mw2, mh2 = window_size(192, 2560, 1440)
+    assert (w, h) == (1440, 1296) and mw2 <= w and mh2 <= h
+    return "1.2.1 fixes ok"
 
 
 def selftest(out_path):
@@ -2898,6 +3481,29 @@ def selftest(out_path):
                 who, fmt(readings.get("open")), fmt(readings.get("closed")),
                 "%.3f" % d.baseline if d.baseline else None, clicks))
             assert clicks == ["click"], (who, clicks)
+            # wink: one half of the picture from the closed-eye photo (1.2 read this as a full blink)
+            wink = frames["open"].copy()
+            wink[:, :320] = frames["closed"][:, :320]
+            d = BlinkDetector()
+            d.start_calibration(0.0, 2.0)
+            t, wclicks = 0.0, []
+            for k, secs in (("open", 2.2), ("wink", 0.8), ("open", 0.8)):
+                img = wink if k == "wink" else frames[k]
+                for _ in range(int(round(secs * 15))):
+                    ts[0] += 67
+                    res = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=img), ts[0])
+                    if res.face_landmarks:
+                        pts = [(p.x * 640, p.y * 480) for p in res.face_landmarks[0]]
+                        bs = {c.category_name: c.score for c in res.face_blendshapes[0]}
+                        r = d.update(t, True, eye_ratio(pts, LEFT_EYE), eye_ratio(pts, RIGHT_EYE),
+                                     bs["eyeBlinkLeft"], bs["eyeBlinkRight"])
+                    else:
+                        r = d.update(t, False)
+                    if r["click"]:
+                        wclicks.append(r["click"])
+                    t += 1 / 15.0
+            lines.append("wink photo %s: clicks %s" % (who, wclicks))
+            assert wclicks == ["right_click"], (who, wclicks)
         lm.close()
         import vosk
         vosk.SetLogLevel(-1)
@@ -2919,8 +3525,7 @@ def selftest(out_path):
         lines.append("sounddevice ok")
         import pynput  # noqa: F401
         from pynput.keyboard import Key
-        for name in ("media_volume_up", "media_volume_down", "media_volume_mute", "media_play_pause", "media_next",
-                     "media_previous", "cmd", "page_down", "page_up", "f5", "esc", "enter", "home", "end"):
+        for name in sorted(KEY_ATTRS):          # every key a command or macro can press exists in pynput
             getattr(Key, name)
         from PIL import Image, ImageTk  # noqa: F401
         import tkinter  # noqa: F401

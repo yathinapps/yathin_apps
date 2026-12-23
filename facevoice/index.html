@@ -167,7 +167,7 @@
                 View on GitHub
               </a>
             </div>
-            <p class="fv-small">Version 1.2 · Updated December 22, 2026 · One file, about 195 MB. Free to use, no sign-up.</p>
+            <p class="fv-small">Version 1.2.1 · Updated December 23, 2026 · One file, about 195 MB. Free to use, no sign-up.</p>
           </div>
 
           <figure class="fv-stage" style="margin:0">
@@ -235,6 +235,9 @@
             <div class="fv-card"><h3>Face mouse</h3><p>Your nose is a joystick. Tilt a little to move the cursor, hold still to stop. Turn sensitivity up or down with a slider.</p></div>
             <div class="fv-card"><h3>Hands-free clicks</h3><p>Pick how you click: a long blink, opening your mouth, or holding the cursor still for a second. Wink one eye for a right click.</p></div>
             <div class="fv-card"><h3>Voice commands</h3><p>Say whole commands like “open new tab in Google Chrome”, “go to YouTube in Edge” or “open notepad and type hello world”. Add your own phrases and macros in a simple file.</p></div>
+          </div>
+          <div class="fv-note" id="fixes">
+            <b>Fixed in 1.2.1:</b> a wink now right-clicks again after blink calibration (it was read as a full blink) · “type hello world” works better in a noisy room · unplugging and plugging back the webcam or microphone reconnects by itself, with a message · Stop then Start quickly no longer leaves two copies running (commands could run twice) · the face mouse can reach a second monitor · a typo in commands.json or settings.json is reported instead of silently ignored, and a file saved with a BOM is read · one bad macro step no longer stops voice control · the window fits high-DPI screens · in the browser demo, Stop camera works while it is still loading.
           </div>
           <div class="fv-note" id="new">
             <b>New in 1.2:</b> long voice commands (“close this tab”, “search for dinosaur facts”, “switch to notepad”, chains with “and” / “then”, and your own macros) · long-blink click fixed: it now learns your eyes in 2 seconds, has a <b>Blink sensitivity</b> slider and a <b>Calibrate blink</b> button, holds the cursor still while your eyes are closed and shows an eyes open/closed ring · move the real mouse or touchpad and the face mouse steps aside until you stop (adjustable 0.5–5 s) · <b>typing mode</b>: double-tap <kbd>Alt</kbd> and what you say is typed, with “period”, “comma”, “question mark” and “new line” · try the face mouse right here in your browser.
@@ -323,13 +326,18 @@
         go.addEventListener("click", async () => {
           go.disabled = true; go.textContent = "Starting…";
           try {
-            const m = await import("./try.js?v=1.2");
+            const m = await import("./try.js?v=1.2.1");
             const api = await m.start(root);
             if (!api) { const b = document.createElement("div"); b.className = "x-actions"; b.innerHTML = '<button class="x-btn x-btn--accent" type="button" id="fvt-go">Try again</button>'; root.append(b); wire(); }
           } catch (e) { go.disabled = false; go.textContent = "Start the demo (uses your camera)"; console.error(e); }
         });
       }
-      root.addEventListener("fvt-stop", () => setTimeout(() => { root.innerHTML = idle; wire(); }, 1200));
+      root.addEventListener("fvt-stop", (e) => setTimeout(() => {
+        root.innerHTML = idle;
+        const msg = e.detail && e.detail.msg;
+        if (msg) { const p = document.createElement("p"); p.className = "fineprint"; p.setAttribute("role", "status"); p.textContent = msg; root.prepend(p); }
+        wire();
+      }, 1200));
       wire();
     </script>
     <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-facevoice/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("fv_seen")){localStorage.setItem("fv_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>

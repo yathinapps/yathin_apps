@@ -16,14 +16,14 @@ const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced
 export class BlinkDetector {
   constructor({ hold = 0.5, sensitivity = 0.5, lostGrace = 0.4, cooldown = 0.6, absEar = 0.19, wink = true } = {}) {
     Object.assign(this, { hold, sensitivity, lostGrace, cooldown, absEar, wink });
-    this.baseline = null; this.calUntil = null; this.calStart = null; this.calSamples = [];
+    this.baseline = null; this.calUntil = null; this.calStart = null; this.calSamples = []; this.calSeconds = 2; this.calSeen = false;
     this.reset(); this.lastFire = -99; this.lastUpdate = null;
   }
   reset() {
     this.state = "open"; this.since = null; this.fired = false;
     this.openFrames = 0; this.openSince = null; this.lastFace = null; this.reopenedAt = -99;
   }
-  startCalibration(t, seconds = 2) { this.calUntil = t + seconds; this.calStart = t; this.calSamples = []; }
+  startCalibration(t, seconds = 2) { this.calUntil = t + seconds; this.calStart = t; this.calSamples = []; this.calSeconds = seconds; this.calSeen = false; }
   get calibrating() { return this.calUntil !== null; }
   thresholds() {
     const s = Math.min(Math.max(+this.sensitivity, 0), 1);
@@ -31,6 +31,10 @@ export class BlinkDetector {
     return [this.baseline ? this.baseline * ratio : this.absEar, bsThr];
   }
   _calibrate(t, ear, bmax) {
+    if (!this.calSeen) {          // 1.2.1: count the 2 s from the first frame that shows the face
+      this.calSeen = true;
+      if (t - this.calStart > 0.25) { this.calStart = t; this.calUntil = t + this.calSeconds; }
+    }
     if (bmax < 0.35 && ear > 0.08) this.calSamples.push(ear);
     if (t < this.calUntil || (this.calSamples.length < 5 && t - this.calStart < 8)) return;
     this.calUntil = null;
@@ -53,14 +57,14 @@ export class BlinkDetector {
       if (this.calUntil !== null) this._calibrate(t, ear, Math.max(blL, blR));
       const [thr, bst] = this.thresholds();
       const [thrC, bstC] = this.state === "closed" ? [thr * 1.15, bst - 0.1] : [thr, bst];
-      const both = ear < thrC || Math.min(blL, blR) > bstC ||
-        ((earL < thrC || blL > bstC) && (earR < thrC || blR > bstC));
+      // 1.2.1: a wink is checked first (one eye shut hard pulls the average under the line)
+      const lc = earL < thr || blL > bst, rc = earR < thr || blR > bst;
+      const lo = earL > thr * 1.25 && blL < bst - 0.15, ro = earR > thr * 1.25 && blR < bst - 0.15;
+      const winking = (lc && ro) || (rc && lo);
+      const both = !winking && (ear < thrC || Math.min(blL, blR) > bstC ||
+        ((earL < thrC || blL > bstC) && (earR < thrC || blR > bstC)));
       reading = both ? "closed" : "open";
-      if (!both && this.wink) {
-        const lc = earL < thr || blL > bst, rc = earR < thr || blR > bst;
-        const lo = earL > thr * 1.25 && blL < bst - 0.15, ro = earR > thr * 1.25 && blR < bst - 0.15;
-        if ((lc && ro) || (rc && lo)) reading = "wink";
-      }
+      if (winking && this.wink) reading = "wink";
     }
     if (reading === "open") {
       if (this.state !== "open") {
@@ -147,6 +151,12 @@ const COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"
 
 export async function start(root) {
   if (root._fvt) return root._fvt;
+  if (root._fvtLoading) return null;
+  root._fvtLoading = true;
+  try { return await startInner(root); } finally { root._fvtLoading = false; }
+}
+
+async function startInner(root) {
   if (!document.getElementById("fvt-css")) {
     const st = document.createElement("style"); st.id = "fvt-css"; st.textContent = CSS; document.head.appendChild(st);
   }
@@ -238,23 +248,38 @@ export async function start(root) {
   placeCursor();
 
   // camera + model
-  let stream, landmarker, running = true, raf = 0, rec = null;
+  let stream, landmarker, running = true, raf = 0, rec = null, stopped = false, errors = 0;
   const video = document.createElement("video"); video.playsInline = true; video.muted = true;
-  const stop = () => {
-    running = false; cancelAnimationFrame(raf);
+  const release = () => {
     if (stream) stream.getTracks().forEach((t) => t.stop());
-    if (rec) try { rec.stop(); } catch (e) { /* ignore */ }
+    stream = null;
     try { landmarker && landmarker.close(); } catch (e) { /* ignore */ }
-    status.textContent = "Camera off. Press the button above to start again.";
-    root._fvt = null; root.dispatchEvent(new CustomEvent("fvt-stop"));
+    landmarker = null;
   };
+  const stop = (msg) => {
+    if (stopped) return;            // the button and the voice "stop" can both call it
+    stopped = true; running = false; cancelAnimationFrame(raf);
+    release();
+    if (rec) try { rec.stop(); } catch (e) { /* ignore */ }
+    rec = null;
+    status.textContent = (typeof msg === "string" ? msg + " " : "") + "Camera off. Press the button above to start again.";
+    if (window.FVTry && window.FVTry.stop === stop) window.FVTry = null;
+    root._fvt = null; root.dispatchEvent(new CustomEvent("fvt-stop", { detail: { msg: typeof msg === "string" ? msg : "" } }));
+  };
+  // 1.2 wired Stop camera only after the camera and the 15 MB model had loaded: pressing it while
+  // "Loading…" did nothing and left the camera light on. Now it works from the first moment.
+  root.querySelector('[data-a="stop"]').onclick = () => stop();
+  const fail = (msg) => { running = false; release(); status.textContent = msg; return null; };
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
   } catch (e) {
-    status.textContent = "The camera could not start (" + (e.name || e) + "). Allow the camera for this site and try again.";
-    return null;
+    return fail("The camera could not start (" + (e.name || e) + "). Allow the camera for this site and try again.");
   }
-  video.srcObject = stream; await video.play();
+  if (stopped) { release(); return { stopped: true }; }
+  stream.getVideoTracks().forEach((t) => t.addEventListener("ended", () => stop("The camera was disconnected or taken by another app.")));
+  video.srcObject = stream;
+  try { await video.play(); } catch (e) { return fail("The camera picture could not play (" + (e.name || e) + "). Try again."); }
+  if (stopped) { release(); return { stopped: true }; }
   try {
     const { FilesetResolver, FaceLandmarker } = await import(`${MP_BASE}/vision_bundle.mjs`);
     const fs = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
@@ -262,8 +287,9 @@ export async function start(root) {
     try { landmarker = await FaceLandmarker.createFromOptions(fs, opts("GPU")); }
     catch (e) { landmarker = await FaceLandmarker.createFromOptions(fs, opts("CPU")); }
   } catch (e) {
-    status.textContent = "Face tracking could not load: " + e; stream.getTracks().forEach((t) => t.stop()); return null;
+    return fail("Face tracking could not load: " + e);
   }
+  if (stopped) { release(); return { stopped: true }; }
   const blink = new BlinkDetector();
   const fx = new OneEuro(), fy = new OneEuro();
   let center = null, recenter = true, lastTs = -1, mouthSince = null, mouthStage = 0, lastClick = 0;
@@ -273,7 +299,6 @@ export async function start(root) {
 
   root.querySelector('[data-a="recenter"]').onclick = () => { recenter = true; cx = cy = 0.5; log("recentered"); };
   root.querySelector('[data-a="calibrate"]').onclick = () => { blink.startCalibration(performance.now() / 1000, 2); log("calibrating: keep your eyes open"); };
-  root.querySelector('[data-a="stop"]').onclick = stop;
   root.querySelector('[data-a="voice"]').onclick = (ev) => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { log("This browser has no speech recognition. The Windows app has its own offline voice."); return; }
@@ -308,7 +333,11 @@ export async function start(root) {
     const nowMs = performance.now(), now = nowMs / 1000;
     const ts = Math.max(lastTs + 1, Math.round(nowMs)); lastTs = ts;
     let res;
-    try { res = landmarker.detectForVideo(video, ts); } catch (e) { return; }
+    try { res = landmarker.detectForVideo(video, ts); errors = 0; }
+    catch (e) {
+      if (++errors === 60) status.textContent = "Face tracking keeps failing in this browser (" + (e.message || e) + "). Try Chrome or Edge, or press Stop camera.";
+      return;
+    }
     T.frames++;
     blink.hold = 0.5; blink.sensitivity = S.bsens; blink.wink = S.wink;
     const W = canvas.width, H = canvas.height;
@@ -367,7 +396,7 @@ export async function start(root) {
         else if (mouthStage === 1 && el >= 1.9) { lastClick = now; click("right_click"); mouthStage = 2; }
       } else mouthSince = null;
     }
-    if (S.mode === "dwell") {
+    if (face && S.mode === "dwell") {       // 1.2 also "dwelled" while no face was seen
       const p = [cx * 1920, cy * 1200];
       if (!dwellAnchor || dist(p, dwellAnchor) > 14) { dwellAnchor = p; dwellSince = now; dwellDone = false; }
       else if (!dwellDone && now - dwellSince >= 1 && canClick) { lastClick = now; click("click"); dwellDone = true; }

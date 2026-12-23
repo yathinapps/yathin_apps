@@ -234,6 +234,7 @@
         <div class="x-ctas">
           <a class="x-cta x-cta--main" id="heroDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso">↓ Download Yathin OS <small id="heroSize">1.53 GB</small></a>
           <a class="x-cta" href="./try/">Try it in your browser</a>
+          <a class="x-cta" id="heroOva" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.ova">↓ Download for VirtualBox (.ova) <small>1.52 GB</small></a>
           <a class="x-cta" href="./virtualbox/">Run in VirtualBox</a>
         </div>
         <p class="x-fine">ISO for 64-bit PCs · <a href="#install">How to install</a> · <a href="#prism">Just want the browser? Get Prism</a> · <a href="../yathinai/api/">Yathin AI API: get a free key</a></p>
@@ -261,8 +262,9 @@
           <div class="x-dlrow">
             <a class="x-btn x-btn--main" id="osDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso"><span>↓ Yathin OS <span id="osVer">0.2.5</span> ISO</span> <small id="osSize">1.53 GB</small></a>
             <a class="x-btn" id="osSha" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso.sha256">SHA-256 checksum</a>
+            <a class="x-btn" id="osOva" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.ova"><span>↓ Download for VirtualBox (.ova)</span> <small id="osOvaSize">1.52 GB</small></a>
           </div>
-          <p class="x-meta"><span id="osFile">yathinos-0.2.5-amd64.iso</span> · 64-bit (amd64) · <a href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">All releases</a></p>
+          <p class="x-meta"><span id="osFile">yathinos-0.2.5-amd64.iso</span> · 64-bit (amd64) · VirtualBox: <span id="osOvaFile">yathinos-0.2.5-virtualbox.ova</span> (<a href="./virtualbox/">how to import</a>) · <a href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">All releases</a></p>
           <p class="x-note"><b>Early release.</b> Yathin OS is new and hasn't been tested on many real computers yet. Try it from the USB stick first (or <a href="./virtualbox/">in VirtualBox</a>) before you install it over anything you need.</p>
           <p class="x-note x-mac-note" hidden>On a Mac? Yathin OS runs on 64-bit Intel or AMD PCs. Newer Macs with Apple chips can't start it, but you can run <a href="#prism">Cue Prism</a> on your Mac today.</p>
           <h3 class="x-eyebrow" id="install" style="margin:6px 0 0;scroll-margin-top:90px">How to install</h3>
@@ -475,6 +477,8 @@
       var v = ver(iso.name) || ver(os.name) || ver(os.tag_name);
       $("#osDl").href = $("#heroDl").href = iso.browser_download_url; $("#osSize").textContent = $("#heroSize").textContent = mb(iso.size); $("#osFile").textContent = iso.name;
       if (sha) $("#osSha").href = sha.browser_download_url; else $("#osSha").hidden = true;
+      var ova = os.assets.filter(function (a) { return /\.ova$/i.test(a.name); })[0];
+      if (ova) { $("#osOva").href = $("#heroOva").href = ova.browser_download_url; $("#osOvaSize").textContent = mb(ova.size); $("#osOvaFile").textContent = ova.name; }
       if (v) { $("#osVer").textContent = vstr(v); $("#osVerChip").textContent = "Version " + vstr(v); if (gte(v, [0, 2, 1])) $$("[data-soon='os']").forEach(function (e) { e.remove(); }); }
     }
     var pr = newest(list, function (r) { return /^cue-prism-v/.test(r.tag_name); });
@@ -518,7 +522,7 @@
     [/require|ram|memory|disk|space|spec|run on|my pc|my computer|64|32.?bit|old/i, "Yathin OS needs a 64-bit PC (Intel or AMD), 4 GB RAM and 20 GB of disk space, plus a 4 GB USB stick to install from. Macs with Apple chips can't start it, but they can run Cue Prism."],
     [/mac|apple|dmg/i, "On a Mac, get Cue Prism (.dmg) from the Prism section. If macOS says it can't be opened, right-click the app and choose Open. Yathin OS itself needs a 64-bit Intel or AMD PC."],
     [/prism|browser|ad ?block|scam|phish/i, "Cue Prism is our free browser. It has Yathin AI in the sidebar, Scam Guard to stop fake sites, ad and malware blocking, Google search and a launcher for every Yathin Looops app. Get it for Windows, Mac or Linux in the Prism section."],
-    [/wont|won't|doesn'?t|not work|error|stuck|black|fail|problem|secure boot|bios|uefi/i, "If it won't start: re-flash the USB, try another USB port and allow USB boot in your BIOS/UEFI settings. Yathin OS 0.2.4 works with Secure Boot on; on some new laptops turn on \"Allow Microsoft 3rd Party UEFI CA\" (BIOS/UEFI > Security > Secure Boot). Black screen or freeze? Pick \"Yathin OS (safe graphics)\" in the boot menu. Your PC must be 64-bit with at least 4 GB RAM."],
+    [/wont|won't|doesn'?t|not work|error|stuck|black|fail|problem|secure boot|bios|uefi/i, "If it won't start: re-flash the USB, try another USB port and allow USB boot in your BIOS/UEFI settings. Since 0.2.4, Yathin OS works with Secure Boot on; on some new laptops turn on \"Allow Microsoft 3rd Party UEFI CA\" (BIOS/UEFI > Security > Secure Boot). Black screen or freeze? Pick \"Yathin OS (safe graphics)\" in the boot menu. Your PC must be 64-bit with at least 4 GB RAM."],
     [/wi-?fi|microsoft|word|excel|powerpoint|outlook|teams|clipchamp|\.exe|windows app|cod(e|ing)|dev|kids|blocks/i, "Wi-Fi setup, Online apps (Docs, Sheets, Slides, Mail…), running Windows .exe apps, coding tools with Yathin Dev, and Kids Mode with Yathin Blocks are coming in the next update, Yathin OS 0.2.1."],
     [/feature|what.*(do|is)|wallpaper|map|destin|shield/i, "Yathin OS 0.2 includes Yathin AI, the Prism browser, Destin Time maps, 20 animated wallpapers, and Yathin Shield with Scam Guard. Wi-Fi setup, Microsoft apps, .exe apps, coding tools and Kids Mode come in 0.2.1."],
     [/free|cost|price|pay/i, "Yathin OS and Cue Prism are both free."],

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url><loc>https://yathinlooops.pages.dev/</loc><lastmod>2026-12-21</lastmod>
+  <url><loc>https://yathinlooops.pages.dev/</loc><lastmod>2026-12-23</lastmod>
     <image:image><image:loc>https://yathinlooops.pages.dev/promo/yathin-looops-free-app.jpg</image:loc></image:image>
     <image:image><image:loc>https://yathinlooops.pages.dev/promo/yathin-looops-free-apps-2.jpg</image:loc></image:image>
     <image:image><image:loc>https://yathinlooops.pages.dev/promo/yathin-looops-free-apps-3.jpg</image:loc></image:image>
@@ -93,10 +93,10 @@
   <url><loc>https://yathinlooops.pages.dev/studybuddy/</loc><lastmod>2026-12-21</lastmod>
     <image:image><image:loc>https://yathinlooops.pages.dev/studybuddy/studybuddy_hero.jpg</image:loc></image:image>
   </url>
-  <url><loc>https://yathinlooops.pages.dev/os/</loc><lastmod>2026-12-21</lastmod>
+  <url><loc>https://yathinlooops.pages.dev/os/</loc><lastmod>2026-12-23</lastmod>
     <image:image><image:loc>https://yathinlooops.pages.dev/os/shot-desktop.webp</image:loc></image:image>
   </url>
-  <url><loc>https://yathinlooops.pages.dev/os/virtualbox/</loc><lastmod>2026-12-21</lastmod>
+  <url><loc>https://yathinlooops.pages.dev/os/virtualbox/</loc><lastmod>2026-12-23</lastmod>
     <image:image><image:loc>https://yathinlooops.pages.dev/os/shot-desktop.webp</image:loc></image:image>
   </url>
   <url><loc>https://yathinlooops.pages.dev/os/try/</loc><lastmod>2026-12-21</lastmod>
@@ -183,5 +183,11 @@
   </url>
   <url><loc>https://yathinlooops.pages.dev/yathinai/terms</loc><lastmod>2026-12-21</lastmod>
     <image:image><image:loc>https://yathinlooops.pages.dev/promo/yathin-ai-free-app.jpg</image:loc></image:image>
+  </url>
+  <url><loc>https://yathinlooops.pages.dev/smartcanvas/</loc><lastmod>2026-12-23</lastmod>
+    <image:image><image:loc>https://yathinlooops.pages.dev/smartcanvas/smartcanvas_og.jpg</image:loc></image:image>
+  </url>
+  <url><loc>https://yathinlooops.pages.dev/facevoice/</loc><lastmod>2026-12-23</lastmod>
+    <image:image><image:loc>https://yathinlooops.pages.dev/facevoice/facevoice_icon.png</image:loc></image:image>
   </url>
 </urlset>

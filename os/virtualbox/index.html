@@ -96,7 +96,7 @@
 <meta name="twitter:title" content="Try Yathin OS free in a virtual machine – ready-made .ova download" />
 <meta name="twitter:description" content="Run Yathin OS free in a virtual machine on the computer you already have: download the ready-made .ova file, import it and press Start. Step-by-step guide with pictures." />
 <meta name="twitter:image" content="https://yathinlooops.pages.dev/os/shot-desktop.webp" />
-<script type="application/ld+json" id="seo-ld">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Yathin OS (.ova virtual machine)","description":"Yathin OS, a free operating system with Yathin AI built in, as a ready-made virtual machine file.","url":"https://yathinlooops.pages.dev/os/virtualbox/","applicationCategory":"OperatingSystem","operatingSystem":"64-bit PC (x86_64)","image":"https://yathinlooops.pages.dev/os/shot-desktop.webp","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"},"downloadUrl":"https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1","softwareVersion":"0.2.4","fileFormat":"application/x-virtualbox-ova"}</script>
+<script type="application/ld+json" id="seo-ld">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Yathin OS (.ova virtual machine)","description":"Yathin OS, a free operating system with Yathin AI built in, as a ready-made virtual machine file.","url":"https://yathinlooops.pages.dev/os/virtualbox/","applicationCategory":"OperatingSystem","operatingSystem":"64-bit PC (x86_64)","image":"https://yathinlooops.pages.dev/os/shot-desktop.webp","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Yathin Pedamallu"},"publisher":{"@type":"Organization","name":"Yathin Looops","url":"https://yathinlooops.pages.dev/"},"downloadUrl":"https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.ova","softwareVersion":"0.2.5","fileSize":"1.52 GB","fileFormat":"application/x-virtualbox-ova"}</script>
 </head>
 <body>
 <div class="page" id="top">
@@ -114,8 +114,8 @@
       <h1>Try Yathin OS in a window</h1>
       <p class="lede">No USB stick, no changes to your computer. Download one file, open it in VirtualBox and press Start. Works on Windows, Mac (Intel) and Linux.</p>
       <div class="cta">
-        <a class="btn is-off" id="ova-btn" href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1" aria-live="polite">Finding the latest file…</a>
-        <p class="meta" id="ova-meta"></p>
+        <a class="btn" id="ova-btn" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.ova" download="yathinos-0.2.5-virtualbox.ova" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for VirtualBox (.ova)</a>
+        <p class="meta" id="ova-meta"><code>yathinos-0.2.5-virtualbox.ova</code> · Yathin OS 0.2.5 · 1.52 GB · <a href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">checksum &amp; release notes</a></p>
         <a class="btn ghost" href="https://www.virtualbox.org/wiki/Downloads" target="_blank" rel="noopener">Get VirtualBox free ↗</a>
       </div>
       <ul class="facts" aria-label="What the appliance sets up">
@@ -210,7 +210,7 @@
             </g>
           </svg>
           <ol>
-            <li>Download the ISO: <a id="iso-link" href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">Yathin OS ISO</a>.</li>
+            <li>Download the ISO: <a id="iso-link" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso">yathinos-0.2.5-amd64.iso (1.53 GB)</a>.</li>
             <li>In VirtualBox press <b>New</b>. Name it <b>Yathin OS</b>, Type <b>Linux</b>, Version <b>Debian (64-bit)</b>.</li>
             <li>Pick the ISO in <b>ISO Image</b> and tick <b>Skip Unattended Installation</b>.</li>
             <li>Memory <b>4096 MB</b>, processors <b>2</b>.</li>
@@ -265,7 +265,7 @@
 </div>
 <script>
 (() => {
-  const REPO = "yathinapps/yathin_apps", KEY = "yos-vbox-rel-v1";
+  const REPO = "yathinapps/yathin_apps", KEY = "yos-vbox-rel-v2";
   const btn = document.getElementById("ova-btn"), meta = document.getElementById("ova-meta"), iso = document.getElementById("iso-link");
   const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const mb = n => (n / 1048576 / 1024 >= 1 ? (n / 1073741824).toFixed(2) + " GB" : Math.round(n / 1048576) + " MB");
@@ -286,10 +286,6 @@
       btn.className = "btn"; btn.href = d.ova.url; btn.setAttribute("download", d.ova.name);
       btn.innerHTML = DL + "Download for VirtualBox (.ova)";
       meta.innerHTML = "<code>" + d.ova.name + "</code> · " + mb(d.ova.size) + ' · <a href="' + d.ova.page + '">checksum &amp; release notes</a>';
-    } else {
-      btn.className = "btn is-off"; btn.href = "#iso"; btn.removeAttribute("download");
-      btn.textContent = "VirtualBox file coming soon — use the ISO steps below";
-      meta.textContent = "";
     }
   };
   let cached = null;
@@ -298,11 +294,7 @@
   fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=30", { headers: { Accept: "application/vnd.github+json" } })
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(rels => { const d = pick(rels); try { sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} show(d); })
-    .catch(() => {
-      btn.className = "btn"; btn.href = "https://github.com/" + REPO + "/releases/tag/yathinos-v0.1";
-      btn.innerHTML = DL + "Download for VirtualBox (.ova)";
-      meta.textContent = "Opens the release page. Pick the file ending in .ova.";
-    });
+    .catch(() => {});
 })();
 </script>
 </body>

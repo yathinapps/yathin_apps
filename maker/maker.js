@@ -86,7 +86,7 @@
   }
   cv.on("after:render", watermark);
   fabric.Object.prototype.set({ transparentCorners: false, cornerColor: "#ffffff", cornerStrokeColor: "#8b5cf6", borderColor: "#8b5cf6", cornerStyle: "circle", cornerSize: 11, padding: 4 });
-  var PROPS = ["isBg", "fx", "anim", "nm", "selectable", "evented", "lockMovementX", "lockMovementY", "lockScalingX", "lockScalingY", "lockRotation", "hasControls", "locked", "mpath", "prem", "premA", "adl"];
+  var PROPS = ["isBg", "fx", "anim", "nm", "selectable", "evented", "lockMovementX", "lockMovementY", "lockScalingX", "lockScalingY", "lockRotation", "hasControls", "locked", "mpath", "prem", "premA", "adl", "credit"];
   var D = null, Z = 1, HIST = [], HI = -1, MUTE = 0;
 
   function bgObj() { return cv.getObjects().find(function (o) { return o.isBg }) }
@@ -347,11 +347,9 @@
   var STOPW = /^(a|an|the|of|and|or|for|to|in|on|with|my|is|at|by)$/i;
   function icoBtn(n) { var p = /^fluent-emoji:/.test(n); return '<button data-svg="' + esc(n) + '"' + (p ? ' data-prem="1" class="tplus"' : '') + ' title="' + esc(n.split(":")[1]) + '">' + (p ? '<i class="pbadge pb2">✨</i>' : '') + '<img loading="lazy" src="' + ICO + n.replace(":", "/") + '.svg" alt=""></button>' }
   function icoFind(q, all) { return fetch(ICO + "search?limit=" + (all ? 48 : 64) + (all ? "" : "&prefixes=fluent-emoji-flat,ph,fluent-emoji,noto,material-symbols,game-icons,twemoji,streamline-emojis,openmoji,mdi,tabler,lucide") + "&query=" + encodeURIComponent(q)).then(function (r) { return r.json() }).then(function (j) { return (j.icons || []).filter(function (n) { return !/^ph:/.test(n) || /-fill$/.test(n) }) }).catch(function () { return [] }) }
-  function picFind(q) {
-    return fetch("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=18&gsrsearch=" + encodeURIComponent(q + " filetype:bitmap|drawing") + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=900&iiextmetadatafilter=LicenseShortName|Artist").then(function (r) { return r.json() }).then(function (j) {
-      return Object.values((j.query || {}).pages || {}).sort(function (x, y) { return (x.index || 0) - (y.index || 0) }).map(function (p) { var i = (p.imageinfo || [])[0] || {}, m = i.extmetadata || {}, by = ((m.Artist || {}).value || "").replace(/<[^>]+>/g, "").trim(); return { src: i.thumburl || i.url, nm: (p.title || "").replace(/^File:/, "").replace(/\.\w+$/, ""), lic: (m.LicenseShortName || {}).value || "", by: by.slice(0, 60) } }).filter(function (x) { return x.src && !/\.(tif|pdf|djvu)/i.test(x.src) })
-    }).catch(function () { return [] });
-  }
+  function picFind(q) { return window.WebPics ? WebPics.commons(q, 18).catch(function () { return [] }) : Promise.resolve([]) }   // free files from Wikimedia Commons (websearch.js)
+  function webErr(name, e) { return window.WebPics ? WebPics.errText(name, e) : "Web search needs the internet." }
+  function credOf(x) { return x ? { source: x.source, by: x.by || "", lic: x.lic || "", url: x.url || "", title: x.title || "" } : null }
   function lev(a, b) { if (a === b) return 0; var m = a.length, n = b.length; if (!m || !n) return m || n; var r = []; for (var j = 0; j <= n; j++) r[j] = j; for (var i = 1; i <= m; i++) { var p = r[0]; r[0] = i; for (j = 1; j <= n; j++) { var t = r[j]; r[j] = Math.min(r[j] + 1, r[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t } } return r[n] }
   var FIXC = {};
   async function fuzzyFix(q) {   // closest real words for a misspelled search (Datamuse, free, no key)
@@ -368,19 +366,27 @@
     var q = ($("elq").value || "").trim(), R = $("elr"); if (!q) { R.innerHTML = ""; return }
     var tok = elSearch.t = Math.random(); R.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Searching…</p>';
     var words = q.split(/\s+/).filter(function (w) { return w.length > 1 && !STOPW.test(w) });
-    var picsP = picFind(q), ic = await icoFind(q), seen = {};
+    var W = window.WebPics, wrap = function (p) { return p.then(function (a) { return { a: a } }, function (e) { return { a: [], e: e } }) };
+    var picsP = picFind(q), wikiP = W ? wrap(W.wiki(q, 6)) : Promise.resolve({ a: [] }), ovP = W ? wrap(W.openverse(q, 12)) : Promise.resolve({ a: [] }), ic = await icoFind(q), seen = {};
     if (ic.length < 12) { var more = await Promise.all([icoFind(q, true)].concat(words.length > 1 ? words.map(function (w) { return icoFind(w) }) : [])); more.forEach(function (m) { ic = ic.concat(m) }) }
     ic = ic.filter(function (n) { return seen[n] ? false : (seen[n] = 1) }).slice(0, 72);
-    var pics = await picsP, fixed = ""; if (tok !== elSearch.t) return;
+    var pics = await picsP, wk = await wikiP, ov = await ovP, fixed = ""; if (tok !== elSearch.t) return;
+    var wiki = wk.a, ovs = ov.a;
     if (ic.length < 8 && pics.length < 4) { var fx2 = await fuzzyFix(q); if (tok !== elSearch.t) return; if (fx2) { var r2 = await Promise.all([icoFind(fx2), icoFind(fx2, true), picFind(fx2)]); var more2 = r2[0].concat(r2[1]).filter(function (n) { return seen[n] ? false : (seen[n] = 1) }); if (more2.length || r2[2].length) { fixed = fx2; ic = more2.concat(ic).slice(0, 72); pics = r2[2].length ? r2[2] : pics } } }
     var br = brandFind(q.replace(/\blogos?\b/ig, '').trim() || 'logo');
     var H = (fixed ? '<p class="muted" style="grid-column:1/-1;margin:0 0 4px">Showing results for <b>' + esc(fixed) + '</b></p>' : '') + (br.length ? '<p class="muted" style="grid-column:1/-1;margin:0 0 2px;font-weight:700">Yathin Looops logos</p>' + br.map(function (x, i) { return '<button data-br="' + i + '" title="' + esc(x[0]) + '"><img loading="lazy" src="' + esc(x[1]) + '" alt=""></button>' }).join('') : '') + '<p class="muted" style="grid-column:1/-1;margin:0 0 2px;font-weight:700">Stickers & icons</p>' + (ic.length ? ic.map(icoBtn).join("") : '<p class="muted" style="grid-column:1/-1;margin:0">No icons for that. Try a shorter word.</p>');
-    if (pics.length) H += '<p class="muted" style="grid-column:1/-1;margin:10px 0 2px;font-weight:700">Pictures <span style="font-weight:400">· free from Wikimedia Commons</span></p>' + pics.map(function (x, i) { return '<button data-pic="' + i + '" title="' + esc(x.nm + (x.by ? " · " + x.by : "") + (x.lic ? " · " + x.lic : "")) + '"><img loading="lazy" src="' + esc(x.src) + '" alt="" style="object-fit:cover;width:100%;height:100%"></button>' }).join("");
-    if (!ic.length && !pics.length && !br.length) H = '<p class="muted" style="grid-column:1/-1;margin:0">Nothing found. Try another word.</p>';
+    var sec = function (t, sub) { return '<p class="muted" style="grid-column:1/-1;margin:10px 0 2px;font-weight:700">' + t + ' <span style="font-weight:400">· ' + sub + '</span></p>' }, cred = function (x) { return window.WebPics ? WebPics.credit(x) : x.title }, none = '<p class="muted" style="grid-column:1/-1;margin:0;font-size:12px">No web results.</p>';
+    var picBtn = function (k, x, i) { return '<button data-' + k + '="' + i + '" title="' + esc(cred(x)) + '"><img loading="lazy" src="' + esc(x.th || x.src) + '" alt="" style="object-fit:cover;width:100%;height:100%" onerror="this.parentNode.style.display=\'none\'"></button>' };
+    H += sec("Wikipedia", "facts & pictures") + (wiki.length ? wiki.map(function (x, i) { return '<button data-wp="' + i + '" title="' + esc(cred(x) + " · tap to add") + '" style="grid-column:1/-1;aspect-ratio:auto;display:flex;gap:8px;align-items:flex-start;text-align:left;padding:6px;font-size:12px;place-items:initial">' + (x.th ? '<img loading="lazy" src="' + esc(x.th) + '" alt="" style="width:56px;height:56px;flex:none;border-radius:8px;object-fit:cover">' : '<span style="width:56px;height:56px;flex:none;display:grid;place-items:center;font-size:24px">📖</span>') + '<span style="min-width:0"><b style="display:block;font-size:13px">' + esc(x.title) + '</b><span class="muted" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3">' + esc(x.text || "") + '</span></span></button>' }).join("") : (wk.e ? '<p class="muted" style="grid-column:1/-1;margin:0;font-size:12px">' + esc(webErr("wiki", wk.e)) + '</p>' : none));
+    H += sec("Pictures", "free from Wikimedia Commons") + (pics.length ? pics.map(function (x, i) { return picBtn("pic", x, i) }).join("") : none);
+    H += sec("Photos", "openly licensed via Openverse") + (ovs.length ? ovs.map(function (x, i) { return picBtn("ov", x, i) }).join("") : (ov.e ? '<p class="muted" style="grid-column:1/-1;margin:0;font-size:12px">' + esc(webErr("openverse", ov.e)) + '</p>' : none));
     R.innerHTML = H;
     R.querySelectorAll("[data-svg]").forEach(function (b) { b.onclick = function () { addSvg(b.dataset.svg, !!b.dataset.prem) } });
     R.querySelectorAll("[data-br]").forEach(function (b) { b.onclick = function () { var x = br[+b.dataset.br]; addImg(x[1], x[0] + " logo") } });
-    R.querySelectorAll("[data-pic]").forEach(function (b) { b.onclick = function () { var x = pics[+b.dataset.pic]; addImg(x.src, x.nm.slice(0, 40)); if (x.lic && !/public domain|cc0|pd/i.test(x.lic)) toast("Free to use with credit: " + (x.by || "Wikimedia Commons") + " · " + x.lic, 4000) } });
+    var addWeb = function (x) { if (!x) return; if (!x.src) { addText(x.text || x.title, { s: .035, font: "Poppins" }); return } addImg(x.src, x.title.slice(0, 40), credOf(x)); setTimeout(function () { if (x.lic && !/public domain|cc0|^pd/i.test(x.lic)) toast("Free to use with credit: " + (x.by || x.source) + " · " + x.lic, 4000); else if (x.source === "Wikipedia") toast("Picture from Wikipedia: " + x.title, 2500) }, 1300) };
+    R.querySelectorAll("[data-pic]").forEach(function (b) { b.onclick = function () { addWeb(pics[+b.dataset.pic]) } });
+    R.querySelectorAll("[data-ov]").forEach(function (b) { b.onclick = function () { addWeb(ovs[+b.dataset.ov]) } });
+    R.querySelectorAll("[data-wp]").forEach(function (b) { b.onclick = function () { addWeb(wiki[+b.dataset.wp]) } });
   }
   function star(n, R, r, fill) { var p = []; for (var i = 0; i < n * 2; i++) { var a = Math.PI / n * i - Math.PI / 2, d = i % 2 ? r : R; p.push({ x: R + Math.cos(a) * d, y: R + Math.sin(a) * d }) } return new fabric.Polygon(p, { fill: fill, nm: "Star" }) }
   function poly(n, R, fill) { var p = []; for (var i = 0; i < n; i++) { var a = Math.PI * 2 / n * i - Math.PI / 2; p.push({ x: R + Math.cos(a) * R, y: R + Math.sin(a) * R }) } return new fabric.Polygon(p, { fill: fill, nm: "Shape" }) }
@@ -400,7 +406,7 @@
       '<h4>Icons</h4><div class="pg ico">' + ICONS.map(function (n) { return '<button data-svg="ph:' + n + '-fill" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" src="' + ICO + 'ph/' + n + '-fill.svg" alt=""></button>' }).join("") + '</div>' +
       '<h4>Emojis</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + EMO.map(function (e) { return '<button data-em="' + e + '" style="font-size:24px">' + e + '</button>' }).join("") + '</div>';
     if (p === "tx") h = '<h4>Text</h4>' + TXS.map(function (t, i) { return '<button class="tbtn" data-tx="' + i + '" style="font:' + (t[1].weight || 400) + ' ' + Math.round(t[1].s * 260) + 'px ' + t[1].font + '">' + t[0] + '</button>' }).join("") + '<h4>Text styles</h4><div class="pg2">' + COMBOS.map(function (c, i) { return '<button data-cb="' + i + '" style="font-size:20px;font-family:\'' + c[1].font + '\';color:' + (c[1].color || "#8b5cf6") + ';aspect-ratio:auto;padding:14px 4px;' + (c[1].fx === "neon" ? "background:#111;text-shadow:0 0 10px " + c[1].color : c[1].fx === "highlight" ? "background:#fef9c3" : "") + '">' + c[0] + '</button>' }).join("") + '</div><p class="muted" style="margin-top:12px">Pick a text box, then use Effects in the top bar for shadow, outline, neon and more.</p>';
-    if (p === "ph") h = '<h4>Free photos</h4><div style="display:flex;gap:6px"><input class="inp" id="phq" placeholder="Search photos" value="' + esc(PH.q) + '"><button class="btn" id="phgo" type="button" style="padding:8px 12px">Go</button></div><p class="muted" style="margin:6px 0 10px;font-size:12px">From Openverse and Picsum. Check each photo\'s license before selling things with it.</p><div class="pg2" id="phg"></div>';
+    if (p === "ph") h = '<h4>Free photos</h4><div style="display:flex;gap:6px"><input class="inp" id="phq" placeholder="Search photos" value="' + esc(PH.q) + '"><button class="btn" id="phgo" type="button" style="padding:8px 12px">Go</button></div><p class="muted" style="margin:6px 0 10px;font-size:12px">Searches Openverse, Wikimedia Commons and Wikipedia. Hover a photo for its credit and license, and check it before selling things with it.</p><div class="pg2" id="phg"></div>';
     if (p === "up") h = '<h4>Uploads</h4><button class="btn" id="upb" type="button" style="width:100%">⬆️ Upload a picture</button><p class="muted" style="font-size:12px">Pictures stay on this device.</p><div class="pg2" id="upg">' + UPS.map(function (u, i) { return '<button data-up="' + i + '"><img src="' + u + '" alt=""></button>' }).join("") + '</div>';
     if (p === "bg") h = '<h4>Color</h4><div class="sw">' + PALETTE.map(function (c) { return '<button data-bc="' + c + '" style="background:' + c + '"></button>' }).join("") + '<input type="color" id="bcc" value="#ffffff" style="width:30px;height:30px;border:0;padding:0"></div><button class="btn" id="bce" type="button" style="width:100%;margin-top:8px">🎯 Pick from your screen ✨</button><h4>Gradients</h4><div class="pg" style="grid-template-columns:repeat(5,1fr)">' + GRADS.map(function (g, i) { return '<button data-bg="' + i + '" style="background:linear-gradient(135deg,' + g[0] + ',' + g[1] + ')"></button>' }).join("") + '</div><h4>Photo background</h4><p class="muted" style="margin:0 0 8px">Pick a photo in Photos or Uploads, then press "Set as background" in the top bar.</p>';
     if (p === "ai") h = '<h4>🪄 Magic Design</h4><textarea class="inp" id="aiq" placeholder="Describe your design, e.g. a poster for a robotics club meeting on Friday"></textarea><button class="btn" id="aid" type="button" style="width:100%;margin-top:8px">Design it for this page</button>' +
@@ -433,16 +439,21 @@
   }
   async function photos(qs) {
     PH.q = qs = (qs || "").trim(); var g = $("phg"); if (g) g.innerHTML = '<p class="muted">Loading…</p>';
-    var items = [];
-    if (qs) { try { var r = await fetch("https://api.openverse.org/v1/images/?page_size=20&mature=false&q=" + encodeURIComponent(qs)); var j = await r.json(); items = (j.results || []).map(function (x) { return { th: x.thumbnail, src: x.thumbnail, by: x.creator || "" } }) } catch (e) { } }
-    if (qs && items.length < 3) { var fq = await fuzzyFix(qs); if (fq) { try { var r3 = await fetch("https://api.openverse.org/v1/images/?page_size=20&mature=false&q=" + encodeURIComponent(fq)); var j3 = await r3.json(); var it3 = (j3.results || []).map(function (x) { return { th: x.thumbnail, src: x.thumbnail, by: x.creator || "" } }); if (it3.length > items.length) { items = it3; toast("Showing photos for \"" + fq + "\"", 2200) } } catch (e) { } } }
-    if (!items.length) { var seed = qs || ("m" + Math.floor(Math.random() * 1e4)); for (var i = 0; i < 16; i++) items.push({ th: "https://picsum.photos/seed/" + encodeURIComponent(seed + i) + "/300/300", src: "https://picsum.photos/seed/" + encodeURIComponent(seed + i) + "/1200/1200" }) }
-    PH.items = items; photosRender();
+    var items = [], tok = photos.t = Math.random(); PH.msg = "";
+    var find = async function (q) {
+      if (!window.WebPics) return [];
+      var r = await Promise.all([WebPics.openverse(q, 20).catch(function (e) { PH.err = e; return [] }), WebPics.commons(q, 20).catch(function () { return [] }), WebPics.wiki(q, 8).then(function (a) { return a.filter(function (x) { return x.src }) }).catch(function () { return [] })]), out = [];
+      for (var i = 0; i < 20; i++) [r[2], r[1], r[0]].forEach(function (a) { if (a[i]) out.push(a[i]) });   // mix the sources
+      return out.map(function (x) { return { th: x.th || x.src, src: x.src, by: x.by || "", c: x } });
+    };
+    if (qs) { PH.err = null; items = await find(qs); if (tok !== photos.t) return; if (items.length < 3) { var fq = await fuzzyFix(qs); if (fq) { var it3 = await find(fq); if (it3.length > items.length) { items = it3; toast("Showing photos for \"" + fq + "\"", 2200) } } } if (!items.length) PH.msg = "No web results for \"" + qs + "\". Try another word." + (PH.err ? " (" + webErr("openverse", PH.err) + ")" : "") }
+    else { var seed = "m" + Math.floor(Math.random() * 1e4); for (var i = 0; i < 16; i++) items.push({ th: "https://picsum.photos/seed/" + encodeURIComponent(seed + i) + "/300/300", src: "https://picsum.photos/seed/" + encodeURIComponent(seed + i) + "/1200/1200", by: "Picsum (Unsplash)" }) }
+    if (tok !== photos.t) return; PH.items = items; photosRender();
   }
-  function photosRender() { var g = $("phg"); if (!g) return; g.innerHTML = PH.items.map(function (x, i) { return '<button data-ph="' + i + '" title="' + esc(x.by ? "Photo by " + x.by : "Photo") + '"><img src="' + esc(x.th) + '" alt="" loading="lazy" crossorigin="anonymous"></button>' }).join(""); g.querySelectorAll("[data-ph]").forEach(function (b) { b.onclick = function () { addImg(PH.items[+b.dataset.ph].src) } }) }
-  function addImg(url, nm) {
+  function photosRender() { var g = $("phg"); if (!g) return; if (!PH.items.length && PH.msg) { g.innerHTML = '<p class="muted" style="grid-column:1/-1">' + esc(PH.msg) + '</p>'; return } g.innerHTML = PH.items.map(function (x, i) { return '<button data-ph="' + i + '" title="' + esc(x.c && window.WebPics ? WebPics.credit(x.c) : x.by ? "Photo by " + x.by : "Photo") + '"><img src="' + esc(x.th) + '" alt="" loading="lazy" crossorigin="anonymous" onerror="this.parentNode.style.display=\'none\'"></button>' }).join(""); g.querySelectorAll("[data-ph]").forEach(function (b) { b.onclick = function () { var x = PH.items[+b.dataset.ph]; addImg(x.src, x.c ? x.c.title.slice(0, 40) : "", credOf(x.c)) } }) }
+  function addImg(url, nm, credit) {
     toast("Adding picture…", 1200);
-    fabric.Image.fromURL(url, function (img) { if (!img || !img.width) return toast("Couldn't load that picture."); var s = Math.min(D.w * .6 / img.width, D.h * .6 / img.height); img.set({ scaleX: s, scaleY: s, nm: nm || "Photo" }); put(img) }, { crossOrigin: "anonymous" });
+    fabric.Image.fromURL(url, function (img) { if (!img || !img.width) return toast("Couldn't load that picture."); var s = Math.min(D.w * .6 / img.width, D.h * .6 / img.height); img.set({ scaleX: s, scaleY: s, nm: nm || "Photo" }); if (credit) img.credit = credit; put(img) }, { crossOrigin: "anonymous" });
   }
   $("file").onchange = function () {
     [].slice.call($("file").files).forEach(function (f) {

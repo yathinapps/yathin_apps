@@ -109,6 +109,7 @@
     ids.forEach(function (id) { sel.delete(id); if (EL[id]) { EL[id].remove(); delete EL[id] } });
   }
 
+  function creditText(o) { var c = o.credit || {}; return [o.text, c.by && c.by !== c.source ? "by " + c.by : "", c.lic, c.source].filter(Boolean).join(" · ") + (c.url ? "\nSource: " + c.url : "") }
   function itemHTML(o) {
     var t = o.type, h = "";
     if (t === "note") h = '<div class="card" style="background:' + esc(o.color || "#fef08a") + (o.tilt ? ";transform:rotate(" + o.tilt + "deg)" : "") + '"><div class="tx">' + esc(o.text) + "</div></div>";
@@ -119,7 +120,7 @@
       var d = domain(o.url);
       h = '<div class="card"><div class="lk-top"><img alt="" src="https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(d) + '"><span>' + esc(d) + '</span><a href="' + esc(safeUrl(o.url)) + '" target="_blank" rel="noopener" title="Open link">Open ↗</a></div><div class="tx">' + esc(o.text || o.url) + "</div>" + (o.desc ? '<div class="lk-d">' + esc(o.desc) + "</div>" : "") + "</div>";
     }
-    else if (t === "image") h = '<div class="card"><img alt="" draggable="false" src="' + esc(o.src) + '"><div class="tx">' + esc(o.text || "") + "</div></div>";
+    else if (t === "image") h = '<div class="card"' + (o.credit ? ' title="' + esc(creditText(o)) + '"' : "") + '><img alt="" draggable="false" src="' + esc(o.src) + '"><div class="tx">' + esc(o.text || "") + "</div></div>";
     else if (t === "sticker") h = '<div class="card">' + (o.src ? '<img alt="" draggable="false" src="' + esc(o.src) + '">' : '<span style="font-size:' + Math.round(Math.min(o.w, o.h) * .82) + 'px">' + esc(o.emoji || "⭐") + "</span>") + "</div>";
     else if (t === "poster") h = '<div class="card">' + posterHTML(o.tpl, o.w, o.h) + "</div>";
     return h + '<div class="rz" title="Resize"></div><div class="ch" title="Drag to connect">➜</div>';
@@ -499,12 +500,12 @@
     if (u && /^https?:/.test(u)) { addLink(u, p.x - 130, p.y - 55); commit(); return }
     if (t) { addText(t, p.x, p.y); commit() }
   });
-  async function addRemoteImage(url, x, y, caption) { // keep a small copy on the board when the site allows it
-    var src = url, w = 320, h = 240;
-    try { var r = await fetch(url, { mode: "cors" }); if (r.ok) { var b = await r.blob(); var d = await readFile(b); var s = await shrink(d, 900); if (s) { src = s.src; w = s.w; h = s.h } } } catch (e) {
-      await new Promise(function (res) { var im = new Image(); im.onload = function () { w = im.naturalWidth; h = im.naturalHeight; res() }; im.onerror = res; im.src = url });
-    }
-    var o = addImageSrc(src, w, h, x, y, caption); sel.clear(); sel.add(o.id); markSel(); commit(); return o;
+  async function addRemoteImage(url, x, y, caption, credit, noCommit) { // keep a small same-origin copy on the board (so PNG export never gets tainted) when the site allows it
+    var src = url, w = 320, h = 240, copied = false; if (!noCommit) toast("Adding picture…", 1500);
+    try { var r = await fetch(url, { mode: "cors" }); if (r.ok) { var b = await r.blob(); var d = await readFile(b); var s = await shrink(d, 900); if (s) { src = s.src; w = s.w; h = s.h; copied = true } } } catch (e) { }
+    if (!copied) await new Promise(function (res) { var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { w = im.naturalWidth; h = im.naturalHeight; res() }; im.onerror = res; im.src = url });
+    var o = addImageSrc(src, w, h, x, y, caption); if (credit) { o.credit = credit; renderItem(o) }
+    if (!noCommit) { sel.clear(); sel.add(o.id); markSel(); commit() } return o;
   }
 
   /* ---------------- toast / busy ---------------- */
@@ -945,18 +946,19 @@
         g.innerHTML = pick.map(function (t, i) { var w = 116, h = Math.round(w * t.H / t.W); return '<button type="button" data-pst="' + ps.indexOf(t) + '" title="' + esc(t.n) + '" style="height:' + Math.min(h, 160) + 'px">' + posterHTML(t, w, Math.min(h, 160)) + "</button>" }).join("");
       });
     } else if (t === "gfx") {
-      p.innerHTML = '<div class="sc-row"><input class="sc-in" id="sc-icoq" placeholder="Search stickers & icons (e.g. robot)"><button class="sc-btn alt" id="sc-icog" type="button">Go</button></div><div id="sc-icor"></div>' +
+      p.innerHTML = '<div class="sc-row"><input class="sc-in" id="sc-icoq" placeholder="Search the web: bill of rights, volcano…"><button class="sc-btn alt" id="sc-icog" type="button">Go</button></div><div id="sc-icor"></div>' +
         '<h4>Shapes</h4><div class="sc-grid sc-shapes">' + SHAPES.map(function (s) { return '<button type="button" data-shape="' + s[0] + '" title="' + s[2] + '">' + s[1] + "</button>" }).join("") + "</div>" +
         '<h4>Stickers</h4><div class="sc-grid">' + STK.map(function (n) { return '<button type="button" data-svg="fluent-emoji-flat:' + n + '" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" alt="" src="' + ICO + "fluent-emoji-flat/" + n + '.svg"></button>' }).join("") + "</div>" +
         '<h4>Arrows</h4><div class="sc-grid">' + ARROWS.map(function (n) { return '<button type="button" data-svg="ph:' + n + '-bold" title="arrow"><img loading="lazy" alt="" src="' + ICO + "ph/" + n + '-bold.svg"></button>' }).join("") + "</div>" +
         '<h4>Icons</h4><div class="sc-grid">' + ICONS.map(function (n) { return '<button type="button" data-svg="ph:' + n + '-fill" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" alt="" src="' + ICO + "ph/" + n + '-fill.svg"></button>' }).join("") + "</div>" +
         '<h4>Emojis</h4><div class="sc-grid">' + EMO.map(function (e) { return '<button type="button" data-em="' + e + '">' + e + "</button>" }).join("") + "</div>" +
-        '<p class="sc-note">Stickers, icons and arrows come from Maker 2.0\'s library (Iconify: Fluent Emoji and Phosphor).</p>';
-      $("sc-icoq").onkeydown = function (e) { if (e.key === "Enter") icoSearch() }; $("sc-icog").onclick = icoSearch;
+        '<p class="sc-note">Search looks on your board kit and on the web: Wikipedia, Wikimedia Commons, Openverse and Iconify. Hover a picture to see who made it and its license.</p>';
+      $("sc-icoq").onkeydown = function (e) { if (e.key === "Enter") { clearTimeout(icoSearch.t); icoSearch() } }; $("sc-icog").onclick = icoSearch;
+      $("sc-icoq").oninput = function () { clearTimeout(icoSearch.t); if ($("sc-icoq").value.trim().length > 2) icoSearch.t = setTimeout(icoSearch, 650) };
     } else if (t === "pics") {
       p.innerHTML = '<button class="sc-btn alt" type="button" id="sc-upl" style="width:100%">⬆️ Upload pictures</button><p class="sc-note">Or drag pictures onto the board, or paste them with Ctrl+V.</p>' +
         '<h4>✨ Make a picture with Yathin AI</h4><div class="sc-row"><input class="sc-in" id="sc-aiq" placeholder="A robot reading a book"><button class="sc-btn grad" id="sc-aig" type="button">Make</button></div><p class="sc-note" id="sc-aist">Free with a Yathin AI sign-in. About 10 to 20 seconds.</p>' +
-        '<h4>Find photos</h4><div class="sc-row"><input class="sc-in" id="sc-phq" placeholder="volcano, solar system…"><button class="sc-btn alt" id="sc-phg" type="button">Search</button></div><div class="sc-pics" id="sc-phr" style="margin-top:8px"></div><p class="sc-note">Free photos from Openverse and Wikimedia Commons, the same search Maker 2.0 uses.</p>';
+        '<h4>Find photos</h4><div class="sc-row"><input class="sc-in" id="sc-phq" placeholder="volcano, solar system…"><button class="sc-btn alt" id="sc-phg" type="button">Search</button></div><div id="sc-phr" style="margin-top:8px"></div><p class="sc-note">Free pictures from Wikipedia, Wikimedia Commons and Openverse. The credit and license stay with each picture (hover it on the board).</p>';
       $("sc-upl").onclick = function () { $("sc-file").click() };
       $("sc-phq").onkeydown = function (e) { if (e.key === "Enter") photoSearch() }; $("sc-phg").onclick = photoSearch;
       $("sc-aiq").onkeydown = function (e) { if (e.key === "Enter") aiPicture() }; $("sc-aig").onclick = aiPicture;
@@ -975,7 +977,7 @@
     else if (d.shape) { addShape(d.shape); mobileClose() }
     else if (d.svg) { addSticker({ src: ICO + d.svg.replace(":", "/") + ".svg" + (/^ph:/.test(d.svg) ? "?color=%23111827" : ""), name: d.svg.split(":")[1].replace(/-(fill|bold)$/, "").replace(/-/g, " ") }); mobileClose() }
     else if (d.em) { addSticker({ emoji: d.em }); mobileClose() }
-    else if (d.ph) { var it = PH[+d.ph]; addRemoteImage(it.src, viewCenter().x, viewCenter().y, it.title || ""); mobileClose(); closeWelcome() }
+    else if (d.wr) { addWebResult(d.wr); mobileClose() }
     else if (d.open) { open(d.open); mobileClose() }
     else if (d.ren) { var bb = loadBoard(d.ren); if (!bb) return; var n = prompt("Board name:", bb.name); if (!n) return; if (B.id === bb.id) { B.name = n.slice(0, 60); $("sc-name").value = B.name; save(true) } else { bb.name = n.slice(0, 60); try { L.setItem("sc-board-" + bb.id, JSON.stringify(bb)); setList(list().map(function (x) { return x.id === bb.id ? Object.assign(x, { name: bb.name }) : x })) } catch (er) { } } paneBoards() }
     else if (d.copy) { save(true); var src = loadBoard(d.copy); if (!src) return; src.id = uid(); src.name = src.name + " (copy)"; try { L.setItem("sc-board-" + src.id, JSON.stringify(src)) } catch (er) { toast("Storage is full."); return } open(src.id) }
@@ -983,18 +985,47 @@
     else if (d.bd === "new") { open(null); mobileClose() }
     else if (d.bd === "sample") { loadSample(); mobileClose() }
   });
-  function icoSearch() {
-    var q = $("sc-icoq").value.trim(), r = $("sc-icor"); if (!q) return; r.innerHTML = '<p class="sc-note">Searching…</p>';
-    fetch(ICO + "search?limit=40&prefixes=fluent-emoji-flat,ph,noto,twemoji,openmoji,mdi,tabler,lucide&query=" + encodeURIComponent(q)).then(function (x) { return x.json() }).then(function (j) {
-      var ic = (j.icons || []).filter(function (n) { return !/^ph:/.test(n) || /-fill$/.test(n) }); r.innerHTML = ic.length ? '<h4>Results</h4><div class="sc-grid">' + ic.map(function (n) { return '<button type="button" data-svg="' + esc(n) + '" title="' + esc(n.split(":")[1]) + '"><img loading="lazy" alt="" src="' + ICO + n.replace(":", "/") + '.svg"></button>' }).join("") + "</div>" : '<p class="sc-note">Nothing found. Try another word.</p>';
-    }).catch(function () { r.innerHTML = '<p class="sc-note">Icon search needs the internet.</p>' });
+  /* ---------------- web search: local kit + Wikipedia + Wikimedia Commons + Openverse + Iconify (../maker/websearch.js) ---------------- */
+  var WR = {}, WEBSRC = { wiki: "Wikipedia", commons: "Wikimedia Commons", openverse: "Openverse", icons: "Icons & clipart · Iconify" };
+  function loadWebPics() { return window.WebPics ? Promise.resolve(window.WebPics) : new Promise(function (res) { var s = document.createElement("script"); s.src = "../maker/websearch.js?v=1"; s.onload = function () { res(window.WebPics || null) }; s.onerror = function () { res(null) }; document.head.appendChild(s) }) }
+  function localKit(q) {
+    var w = q.toLowerCase().split(/\s+/).filter(function (x) { return x.length > 2 }); if (!w.length) w = [q.toLowerCase()];
+    var hit = function (name) { name = name.replace(/-/g, " ").toLowerCase(); return w.some(function (x) { return name.indexOf(x) >= 0 }) }, h = "";
+    SHAPES.forEach(function (s) { if (hit(s[2] || s[0])) h += '<button type="button" data-shape="' + s[0] + '" title="' + esc(s[2]) + '">' + s[1] + "</button>" });
+    STK.forEach(function (n) { if (hit(n)) h += '<button type="button" data-svg="fluent-emoji-flat:' + n + '" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" alt="" src="' + ICO + "fluent-emoji-flat/" + n + '.svg"></button>' });
+    ICONS.forEach(function (n) { if (hit(n)) h += '<button type="button" data-svg="ph:' + n + '-fill" title="' + n.replace(/-/g, " ") + '"><img loading="lazy" alt="" src="' + ICO + "ph/" + n + '-fill.svg"></button>' });
+    return h;
   }
-  var PH = [];
-  async function photoSearch() {
-    var q = $("sc-phq").value.trim(), g = $("sc-phr"); if (!q) return; g.innerHTML = '<p class="sc-note">Loading…</p>'; PH = [];
-    try { var r = await fetch("https://api.openverse.org/v1/images/?page_size=16&mature=false&q=" + encodeURIComponent(q)); var j = await r.json(); PH = (j.results || []).map(function (x) { return { th: x.thumbnail, src: x.thumbnail, title: x.title || q } }) } catch (e) { }
-    if (PH.length < 4) { try { var r2 = await fetch("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=16&gsrsearch=" + encodeURIComponent(q + " filetype:bitmap") + "&prop=imageinfo&iiprop=url&iiurlwidth=600"); var j2 = await r2.json(); Object.values((j2.query || {}).pages || {}).forEach(function (p) { var i = (p.imageinfo || [])[0]; if (i && i.thumburl) PH.push({ th: i.thumburl, src: i.thumburl, title: (p.title || "").replace(/^File:/, "").replace(/\.\w+$/, "") }) }) } catch (e) { } }
-    g.innerHTML = PH.length ? PH.map(function (x, i) { return '<button type="button" data-ph="' + i + '" title="' + esc(x.title) + '"><img loading="lazy" alt="" src="' + esc(x.th) + '"></button>' }).join("") : '<p class="sc-note">No photos found (or the photo sites are busy). Try another word.</p>';
+  function webSection(name, items, err, box) {
+    var el = box.querySelector('[data-sec="' + name + '"]'); if (!el) return; var body = el.querySelector(".sc-wb");
+    if (err) { body.innerHTML = '<p class="sc-note">' + esc(WebPics.errText(name, err)) + "</p>"; return }
+    if (name === "icons") { body.innerHTML = items.length ? '<div class="sc-grid">' + items.map(function (n) { return '<button type="button" data-svg="' + esc(n) + '" title="' + esc(n.split(":")[1].replace(/-/g, " ") + " · Iconify (" + n.split(":")[0] + ")") + '"><img loading="lazy" alt="" src="' + ICO + n.replace(":", "/") + '.svg"></button>' }).join("") + "</div>" : '<p class="sc-note">No web results.</p>'; return }
+    WR[name] = items;
+    if (!items.length) { body.innerHTML = '<p class="sc-note">No web results.</p>'; return }
+    if (name === "wiki") { body.innerHTML = '<div class="sc-wiki">' + items.map(function (x, i) { return '<button type="button" data-wr="wiki:' + i + '" title="' + esc(WebPics.credit(x) + " · click to add") + '">' + (x.th ? '<img loading="lazy" alt="" src="' + esc(x.th) + '">' : '<span class="sc-wnoimg">📖</span>') + "<span><b>" + esc(x.title) + "</b><small>" + esc(x.text || "") + "</small></span></button>" }).join("") + "</div>"; return }
+    body.innerHTML = '<div class="sc-pics">' + items.map(function (x, i) { return '<button type="button" data-wr="' + name + ":" + i + '" title="' + esc(WebPics.credit(x)) + '"><img loading="lazy" alt="" src="' + esc(x.th) + '" onerror="this.parentNode.style.display=\'none\'"></button>' }).join("") + "</div>";
+  }
+  async function webSearch(q, box, names, local) {
+    var tok = webSearch.t = Math.random(), lk = local ? localKit(q) : "";
+    box.innerHTML = (lk ? '<h4>On your kit</h4><div class="sc-grid">' + lk + "</div>" : "") + names.map(function (n) { return '<div data-sec="' + n + '"><h4>' + WEBSRC[n] + '</h4><div class="sc-wb"><p class="sc-note">Searching…</p></div></div>' }).join("");
+    var W = await loadWebPics(); if (tok !== webSearch.t) return;
+    if (!W) { names.forEach(function (n) { var b = box.querySelector('[data-sec="' + n + '"] .sc-wb'); if (b) b.innerHTML = '<p class="sc-note">Web search needs the internet.</p>' }); return }
+    W.search(q, names, function (n, items, err) { if (tok === webSearch.t) webSection(n, items, err, box) });
+  }
+  function icoSearch() { var q = $("sc-icoq").value.trim(); if (!q) return; webSearch(q, $("sc-icor"), ["icons", "wiki", "commons", "openverse"], true) }
+  function photoSearch() { var q = $("sc-phq").value.trim(); if (!q) return; webSearch(q, $("sc-phr"), ["wiki", "commons", "openverse"], false) }
+  async function addWebResult(key) {
+    var k = key.split(":"), x = (WR[k[0]] || [])[+k[1]]; if (!x) return; var c = lastDropPoint(), meta = { source: x.source, by: x.by || "", lic: x.lic || "", url: x.url || "", licUrl: x.licUrl || "" };
+    closeWelcome();
+    if (k[0] === "wiki") {
+      var made = [];
+      if (x.src) { var im = await addRemoteImage(x.src, c.x - 150, c.y, x.title, meta, true); if (im) made.push(im) }
+      var lk = add({ type: "link", url: x.url, text: x.title, desc: (x.text || "Wikipedia article").slice(0, 300), credit: meta, x: c.x + (x.src ? 40 : -140), y: c.y - 80, w: 280, h: x.text ? 170 : 110 });
+      made.push(lk); sel.clear(); made.forEach(function (o) { sel.add(o.id) }); markSel(); renderWires(); commit(); toast("Added from Wikipedia: " + x.title);
+      return;
+    }
+    await addRemoteImage(x.src, c.x, c.y, x.title.slice(0, 80), meta);
+    if (x.lic && !/public domain|cc0|^pd/i.test(x.lic)) toast("Free to use with credit: " + (x.by || x.source) + " · " + x.lic, 4000);
   }
   async function aiPicture() {
     var q = $("sc-aiq").value.trim(), st = $("sc-aist"); if (!q) { st.textContent = "Describe the picture first."; return }

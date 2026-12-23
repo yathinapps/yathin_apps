@@ -23,6 +23,7 @@ import traceback
 import webbrowser
 
 APP_NAME = "FaceVoice Cursor"
+APP_VERSION = "1.1"
 FOOTER = "FaceVoice Cursor \u00b7 Part of Yathin Looops \u00b7 Created by Yathin Pedamallu"
 IS_WIN = sys.platform == "win32"
 
@@ -99,9 +100,6 @@ DEFAULT_COMMANDS = {
     "open settings": "open:settings",
     "close settings": "close:settings",
 }
-
-# Small-model mishearings of "hark".
-HARK_ALIASES = ["heart", "hawk", "hark a i", "hark i", "hard", "hawks", "harp", "park", "art"]
 
 # app name -> (what to launch, exe names to close, window-title words to close)
 APPS = {
@@ -559,11 +557,122 @@ class FaceController:
 
 
 # ---------------------------------------------------------------- voice
+# Hark AI is spoken as one or two words; the small model often hears it as these.
+HARK_SOUNDALIKES = [
+    "hark", "harks", "heart", "hearts", "hawk", "hawks", "harp", "hard", "park", "art", "arc", "ark",
+    "hike", "hack", "high day", "hi day", "hey day", "high dee", "hide", "harked", "hulk",
+]
+AI_SOUNDALIKES = ["ai", "a i", "a eye", "ay eye", "eye", "i", "day i", "dei", "a"]
+
+# Phrases that need no commands.json entry.
+BUILTIN_PHRASES = {
+    "hey hark": "open_hark",
+    "open hark a i": "open_hark",
+    "close hark a i": "close_hark",
+    "type": "type",
+}
+
+MIN_FREE_CONF = 0.55   # free-dictation results below this average word confidence are ignored
+FUZZY_CUTOFF = 0.82
+
+
+def phrase_words(p):
+    return re.sub(r"[^a-z0-9' ]", " ", p.lower()).split()
+
+
+def all_phrases(commands):
+    """Every phrase the command grammar listens for, as (phrase, action)."""
+    out = {}
+    for k, v in commands.items():
+        k = " ".join(phrase_words(k))
+        if k:
+            out[k] = v
+    for name in APPS:
+        out.setdefault("open " + name, "open:" + name)
+        out.setdefault("close " + name, "close:" + name)
+    for k, v in BUILTIN_PHRASES.items():
+        out.setdefault(k, v)
+    return out
+
+
+def build_grammar(commands, oov=()):
+    """JSON-able list for vosk.KaldiRecognizer(model, rate, grammar).
+
+    Words not in the model vocabulary are dropped by Vosk itself; `oov` lets us
+    drop whole phrases that would otherwise collapse into something else.
+    """
+    oov = set(oov)
+    phrases = []
+    for p in all_phrases(commands):
+        if any(w in oov for w in p.split()):
+            continue
+        phrases.append(p)
+    # bare verbs let "open <any Start-menu app>" come back as "open [unk]"
+    phrases += ["open", "close"]
+    phrases.append("[unk]")
+    seen, res = set(), []
+    for p in phrases:
+        if p not in seen:
+            seen.add(p)
+            res.append(p)
+    return res
+
+
+def parse_vosk(result_json):
+    """(text, average word confidence) from a Vosk Result()/FinalResult() string."""
+    try:
+        r = json.loads(result_json)
+    except Exception:
+        return "", 0.0
+    text = (r.get("text") or "").strip()
+    words = r.get("result") or []
+    confs = [float(w.get("conf", 0)) for w in words if w.get("word") != "[unk]"]
+    conf = sum(confs) / len(confs) if confs else (1.0 if text else 0.0)
+    return text, conf
+
+
+def words_after(result_json, t_end):
+    """Words of a free-dictation result that end clearly after time t_end (seconds), or None.
+
+    Free dictation sometimes merges "type" into the next word ("hello" from 0.0 s),
+    so a word is kept when it ends more than 0.1 s after "type" ended.
+    """
+    try:
+        words = json.loads(result_json).get("result") or []
+    except Exception:
+        return None
+    if not words or t_end is None:
+        return None
+    return " ".join(w["word"] for w in words if float(w["end"]) > t_end + 0.1)
+
+
+def word_end(result_json, word):
+    try:
+        for w in json.loads(result_json).get("result") or []:
+            if w.get("word") == word:
+                return float(w["end"])
+    except Exception:
+        pass
+    return None
+
+
+def strip_type_word(text):
+    """'type hello world' -> 'hello world' (free dictation often hears type as tight/tie/pipe)."""
+    w = text.split()
+    if w and (w[0] in ("type", "types", "typed", "tight", "tie", "type's", "pipe", "taip") or
+              difflib.SequenceMatcher(None, w[0], "type").ratio() >= 0.75):
+        w = w[1:]
+    return " ".join(w)
+
+
 class VoiceListener:
+    """Listens with a small command grammar; free dictation only for 'type ...'."""
+
     def __init__(self, app):
         self.app = app
         self.running = False
         self.thread = None
+        self.rebuild = False
 
     def start(self):
         if self.running:
@@ -574,6 +683,9 @@ class VoiceListener:
 
     def stop(self):
         self.running = False
+
+    def request_rebuild(self):
+        self.rebuild = True
 
     def _loop(self):
         try:
@@ -586,58 +698,176 @@ class VoiceListener:
             self.running = False
             return
         rate = 16000
-        rec = vosk.KaldiRecognizer(model, rate)
+
+        def make_cmd_rec():
+            try:
+                r = vosk.KaldiRecognizer(model, rate, json.dumps(build_grammar(self.app.commands)))
+                r.SetWords(True)
+                return r
+            except Exception:
+                return None
+
+        cmd_rec = make_cmd_rec()
+        free_rec = vosk.KaldiRecognizer(model, rate)
+        free_rec.SetWords(True)
         q = queue.Queue()
+        buf = []            # audio of the utterance in progress (for re-decoding)
+        mode = "command"    # command | dictate
+        dict_since = 0.0
 
         def cb(indata, frames, t, status):
             q.put(bytes(indata))
 
+        def free_decode(audio):
+            free_rec.Reset()
+            free_rec.AcceptWaveform(audio)
+            raw = free_rec.FinalResult()
+            return parse_vosk(raw) + (raw,)
+
+        ready = "Listening. Say \u201copen Hark AI\u201d, \u201copen notepad\u201d or \u201cclick\u201d."
         try:
             with sd.RawInputStream(samplerate=rate, blocksize=4000, dtype="int16", channels=1, callback=cb):
-                self.app.post_status("Listening. Try saying \u201copen notepad\u201d.")
+                self.app.post_status(ready if cmd_rec else "Listening (free mode).")
                 while self.running:
+                    if self.rebuild:
+                        self.rebuild = False
+                        cmd_rec = make_cmd_rec()
+                        buf = []
                     try:
                         data = q.get(timeout=0.3)
                     except queue.Empty:
                         continue
-                    if rec.AcceptWaveform(data):
-                        text = json.loads(rec.Result()).get("text", "").strip()
-                        if text:
-                            self.app.post_heard(text)
+
+                    if mode == "dictate":
+                        if free_rec.AcceptWaveform(data):
+                            text, conf = parse_vosk(free_rec.Result())
+                            if text:
+                                self.app.post_typed(text, conf)
+                                mode = "command"
+                                self.app.post_status(ready)
+                        elif time.time() - dict_since > 10 and not json.loads(free_rec.PartialResult()).get("partial"):
+                            mode = "command"
+                            self.app.post_status("Nothing to type. " + ready)
+                        continue
+
+                    if cmd_rec is None:   # grammar unavailable: old free-dictation behaviour
+                        if free_rec.AcceptWaveform(data):
+                            text, conf = parse_vosk(free_rec.Result())
+                            if text:
+                                self.app.post_heard(text, "free", conf)
+                        continue
+
+                    buf.append(data)
+                    if not cmd_rec.AcceptWaveform(data):
+                        if len(buf) > 48:          # keep at most ~12 s
+                            del buf[:-48]
+                        continue
+                    raw = cmd_rec.Result()
+                    text, conf = parse_vosk(raw)
+                    audio, buf = b"".join(buf), []
+                    words = text.split()
+                    real = [w for w in words if w != "[unk]"]
+                    if not real:
+                        continue                   # noise or speech that is not a command
+                    if real[0] == "type":
+                        ftext, fconf, fraw = free_decode(audio)
+                        rest = words_after(fraw, word_end(raw, "type"))   # words spoken after "type"
+                        if rest is None:
+                            rest = strip_type_word(ftext) if ftext else ""
+                        if rest and ("[unk]" in words or len(real) > 1):
+                            self.app.post_typed(rest, fconf, heard=ftext)
+                        else:
+                            mode, dict_since = "dictate", time.time()
+                            free_rec.Reset()
+                            self.app.post_status("Listening for text to type\u2026")
+                        continue
+                    if real in (["open"], ["close"]):
+                        ftext, fconf, _ = free_decode(audio)   # app not in the list: hear its name freely
+                        self.app.post_heard(ftext or text, "free", fconf)
+                        continue
+                    self.app.post_heard(" ".join(real), "grammar", conf)
         except Exception as e:
             self.app.post_status("Microphone problem: %s" % e)
         self.running = False
 
 
 def normalize(text):
-    t = " " + text.lower().strip() + " "
+    t = " " + text.lower().replace("[unk]", " ").strip() + " "
     t = re.sub(r"[^a-z0-9 ]", " ", t)
-    for a in HARK_ALIASES:
-        t = re.sub(r"(open|close) %s (a i |ai |eye |i )?" % re.escape(a), r"\1 hark ai ", t)
+    t = re.sub(r"\s+", " ", t)
+    hark = "|".join(re.escape(a) for a in sorted(HARK_SOUNDALIKES, key=len, reverse=True))
+    ai = "|".join(re.escape(a) for a in sorted(AI_SOUNDALIKES, key=len, reverse=True))
+    t = re.sub(r"^ (open|close) (?:%s)(?: (?:%s))? $" % (hark, ai), r" \1 hark ai ", t)
+    t = re.sub(r"^ (open|close) (?:a i|ai|ay eye|a eye) $", r" \1 hark ai ", t)
     t = t.replace(" a i ", " ai ")
     return re.sub(r"\s+", " ", t).strip()
 
 
+def _squash(s):
+    return re.sub(r"[^a-z]", "", s)
+
+
 def match_command(text, commands):
     """Return (action, extra) for heard text, or (None, None)."""
+    phrases = all_phrases(commands)
     t = normalize(text)
     if not t:
         return None, None
     if t.startswith("type "):
-        return "type", text.split(" ", 1)[1] if " " in text else ""
-    if t in commands:
-        return commands[t], None
-    best = difflib.get_close_matches(t, list(commands.keys()), n=1, cutoff=0.82)
+        return "type", text.split(" ", 1)[1].strip() if " " in text else ""
+    if t in phrases:
+        return phrases[t], None
+    best = difflib.get_close_matches(t, list(phrases.keys()), n=1, cutoff=FUZZY_CUTOFF)
     if best:
-        return commands[best[0]], None
+        return phrases[best[0]], None
     m = re.match(r"^(open|close) (.+)$", t)
     if m:
-        name = m.group(2).strip()
+        verb, name = m.group(1), re.sub(r"^(the|my|a) ", "", m.group(2).strip())
         apps = list(APPS.keys())
         hit = name if name in APPS else (difflib.get_close_matches(name, apps, n=1, cutoff=0.75) or [None])[0]
-        name = re.sub(r"^(the|my|a) ", "", hit or name)
-        return "%s:%s" % (m.group(1), name), None
+        if hit:
+            return "%s:%s" % (verb, hit), None
+        # sounds like "hark ai"? (high day i, hi day, hike a i ...)
+        if difflib.SequenceMatcher(None, _squash(name), "harkai").ratio() >= 0.6 or \
+                difflib.SequenceMatcher(None, _squash(name), "hark").ratio() >= 0.75:
+            return verb + "_hark", None
+        return "%s:%s" % (verb, name), None
     return None, None
+
+
+def grammar_action(text, commands):
+    """Grammar results are trusted only when they are one whole command phrase.
+
+    The grammar decoder can string command words together from other speech
+    ("word type resume"); those are not commands.
+    """
+    t = normalize(text)
+    hit = all_phrases(commands).get(t)
+    if hit:
+        return hit
+    # the grammar spelled "hark ai" with its other small words ("open hey i", "close hark i")
+    m = re.match(r"^(open|close)((?: (?:hark|hey|a|i|ai))+)$", t)
+    if m and set(m.group(2).split()) & {"hark", "hey"}:
+        return m.group(1) + "_hark"
+    return None
+
+
+def describe_action(action, extra=None):
+    if action == "open_hark":
+        return "open Hark AI"
+    if action == "close_hark":
+        return "close Hark AI"
+    if action == "type":
+        return "type \u201c%s\u201d" % (extra or "")
+    if ":" in action:
+        k, v = action.split(":", 1)
+        return "%s %s" % ({"open": "open", "close": "close", "url": "open link", "run": "run"}.get(k, k), v)
+    return action.replace("_", " ")
+
+
+VOICE_HINT = ("Say: \u201copen Hark AI\u201d \u00b7 \u201cclose Hark AI\u201d \u00b7 \u201copen notepad\u201d \u00b7 "
+              "\u201cclick\u201d \u00b7 \u201cright click\u201d \u00b7 \u201cdouble click\u201d \u00b7 \u201cscroll up / down\u201d \u00b7 "
+              "\u201ctype\u201d then your words \u00b7 \u201cpause\u201d \u00b7 \u201cstart\u201d \u00b7 \u201crecenter\u201d")
 
 
 # ---------------------------------------------------------------- UI
@@ -655,8 +885,8 @@ class App:
         self.hotkeys = None
 
         self.root = root = tk.Tk()
-        root.title(APP_NAME)
-        root.geometry("720x720")
+        root.title("%s %s" % (APP_NAME, APP_VERSION))
+        root.geometry("720x760")
         root.minsize(620, 600)
         try:
             root.iconbitmap(resource_path("FaceVoiceCursor.ico"))
@@ -722,6 +952,8 @@ class App:
         ttk.Label(row4, text="Heard").pack(side="left")
         ttk.Button(row4, text="Edit commands", command=self.edit_commands).pack(side="right")
         ttk.Button(row4, text="Reload commands", command=self.reload_commands).pack(side="right", padx=6)
+        ttk.Button(row4, text="Test voice", command=self.test_voice).pack(side="right")
+        ttk.Label(top, text=VOICE_HINT, style="Sub.TLabel", wraplength=680, font=("Segoe UI", 8)).pack(anchor="w")
         self.log = tk.Listbox(top, height=6, bg="#1b1d33", fg="#eef0ff", highlightthickness=0, borderwidth=0, selectbackground="#14b8a6")
         self.log.pack(fill="both", expand=True)
 
@@ -742,8 +974,11 @@ class App:
     def post_status(self, s):
         self.events.put(("status", s))
 
-    def post_heard(self, s):
-        self.events.put(("heard", s))
+    def post_heard(self, text, how="grammar", conf=1.0):
+        self.events.put(("heard", (text, how, conf)))
+
+    def post_typed(self, text, conf=1.0, heard=None):
+        self.events.put(("typed", (text, conf, heard)))
 
     def post_action(self, a):
         self.events.put(("action", a))
@@ -802,7 +1037,18 @@ class App:
 
     def reload_commands(self):
         self.commands = load_commands()
+        self.voice.request_rebuild()
         self.status.set("Loaded %d voice commands." % len(self.commands))
+
+    def test_voice(self):
+        from tkinter import messagebox
+        phrases = sorted(all_phrases(self.commands).keys())
+        messagebox.showinfo(
+            "Test voice",
+            "Press Start, then say one of these, clearly and a little slowly. "
+            "The Heard list shows what was heard and which command ran.\n\n"
+            + VOICE_HINT + "\n\nAll phrases:\n" + ", ".join(phrases)
+            + "\n\nTo type: say \u201ctype\u201d, wait for \u201cListening for text to type\u2026\u201d, then say the words.")
 
     def add_log(self, s):
         self.log.insert(0, time.strftime("%H:%M:%S  ") + s)
@@ -871,12 +1117,30 @@ class App:
                 if kind == "status":
                     self.status.set(val)
                 elif kind == "heard":
-                    action, extra = match_command(val, self.commands)
-                    if action:
-                        self.add_log("\u201c%s\u201d \u2192 %s" % (val, action))
+                    text, how, conf = val
+                    if how != "grammar" and conf < MIN_FREE_CONF:
+                        self.add_log("\u201c%s\u201d (not sure, ignored)" % text)
+                        continue
+                    if how == "grammar":
+                        action, extra = grammar_action(text, self.commands), None
+                    else:
+                        action, extra = match_command(text, self.commands)
+                    if action == "type":
+                        if extra:
+                            self.add_log("\u201c%s\u201d \u2192 %s" % (text, describe_action(action, extra)))
+                            type_text(extra)
+                    elif action:
+                        self.add_log("\u201c%s\u201d \u2192 %s" % (text, describe_action(action, extra)))
                         self.run_action(action, extra)
                     else:
-                        self.add_log("\u201c%s\u201d (no command)" % val)
+                        self.add_log("\u201c%s\u201d (no match)" % text)
+                elif kind == "typed":
+                    text, conf, heard = val
+                    if conf < MIN_FREE_CONF:
+                        self.add_log("\u201c%s\u201d (not sure, not typed)" % (heard or text))
+                    else:
+                        self.add_log("\u201c%s\u201d \u2192 %s" % (heard or ("type " + text), describe_action("type", text)))
+                        type_text(text)
                 elif kind == "action":
                     self.add_log("face \u2192 %s" % val.replace("_", " "))
                     self.run_action(val, source="face")
@@ -938,7 +1202,7 @@ class App:
 
 # ---------------------------------------------------------------- self test
 def selftest(out_path):
-    lines = []
+    lines = ["version " + APP_VERSION]
     ok = True
     try:
         import numpy as np
@@ -956,15 +1220,46 @@ def selftest(out_path):
         rec.AcceptWaveform(b"\x00\x00" * 8000)
         json.loads(rec.FinalResult())
         lines.append("vosk model loaded")
+        grammar = build_grammar(DEFAULT_COMMANDS)
+        assert "open hark ai" in grammar and "close hark ai" in grammar and "open notepad" in grammar
+        assert "type" in grammar and "[unk]" in grammar and "right click" in grammar
+        grec = vosk.KaldiRecognizer(model, 16000, json.dumps(grammar))
+        grec.SetWords(True)
+        grec.AcceptWaveform(b"\x00\x00" * 16000)
+        parse_vosk(grec.FinalResult())
+        lines.append("grammar recognizer ok (%d phrases)" % len(grammar))
         import sounddevice  # noqa: F401  (portaudio dll present)
         lines.append("sounddevice ok")
         import pynput  # noqa: F401
         from PIL import Image, ImageTk  # noqa: F401
         import tkinter  # noqa: F401
-        assert match_command("open notepad", DEFAULT_COMMANDS)[0] == "open:notepad"
-        assert match_command("open heart ai", DEFAULT_COMMANDS)[0] == "open_hark"
-        assert match_command("close hark a i", DEFAULT_COMMANDS)[0] == "close_hark"
+        checks = {
+            "open notepad": "open:notepad", "open the notepad": "open:notepad",
+            "open heart ai": "open_hark", "close hark a i": "close_hark",
+            "open high day i": "open_hark", "open hi day i": "open_hark", "close high day": "close_hark",
+            "open a i": "open_hark", "close ai": "close_hark", "open hawk eye": "open_hark",
+            "open hark": "open_hark", "open hark ai": "open_hark", "hey hark": "open_hark",
+            "open calculator": "open:calculator", "close chrome": "close:chrome", "open paint": "open:paint",
+            "right click": "right_click", "double click": "double_click", "click": "click",
+            "scroll down": "scroll_down", "scroll up": "scroll_up", "pause": "pause", "start": "start",
+            "recenter": "recenter", "open spotify": "open:spotify", "open file explorer": "open:file explorer",
+        }
+        for heard, want in checks.items():
+            got = match_command(heard, DEFAULT_COMMANDS)[0]
+            assert got == want, "%r -> %r, wanted %r" % (heard, got, want)
+        assert match_command("the weather is nice today", DEFAULT_COMMANDS)[0] is None
+        assert grammar_action("open hark a i", DEFAULT_COMMANDS) == "open_hark"
+        assert grammar_action("open notepad [unk]", DEFAULT_COMMANDS) == "open:notepad"
+        assert grammar_action("word type resume", DEFAULT_COMMANDS) is None
+        assert grammar_action("close word type", DEFAULT_COMMANDS) is None
+        assert grammar_action("open hey i", DEFAULT_COMMANDS) == "open_hark"
+        assert grammar_action("open hark open", DEFAULT_COMMANDS) is None
+        assert grammar_action("open a", DEFAULT_COMMANDS) is None
+        assert words_after('{"result": [{"word": "hi", "start": 0.5, "end": 0.8, "conf": 1}, {"word": "hello", "start": 0.9, "end": 1.2, "conf": 1}]}', 0.8) == "hello"
         assert match_command("type hello there", DEFAULT_COMMANDS) == ("type", "hello there")
+        assert strip_type_word("type hello world") == "hello world"
+        assert describe_action("open_hark") == "open Hark AI"
+        assert parse_vosk('{"text": "open hark ai", "result": [{"word": "open", "conf": 1.0}, {"word": "hark", "conf": 0.5}]}')[1] == 0.75
         lines.append("commands ok")
     except Exception:
         ok = False

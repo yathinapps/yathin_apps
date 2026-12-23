@@ -31,7 +31,7 @@ jobs:
           python -m zipfile -e vosk.zip models
           ls -la models models/vosk-model-small-en-us-0.15
       - name: Build exe
-        run: python -m PyInstaller --onefile --noconsole --noupx --name FaceVoiceCursor --icon facevoice-windows/FaceVoiceCursor.ico --add-data "facevoice-windows/FaceVoiceCursor.ico;." --add-data "models;models" --collect-all mediapipe --collect-all vosk --collect-all sounddevice --collect-binaries _sounddevice_data --collect-data _sounddevice_data --hidden-import pynput.keyboard._win32 --hidden-import pynput.mouse._win32 facevoice-windows/facevoice_cursor.pyw
+        run: python -m PyInstaller --onefile --noconsole --noupx --name FaceVoiceCursor --icon facevoice-windows/FaceVoiceCursor.ico --add-data "facevoice-windows/FaceVoiceCursor.ico;." --add-data "models;models" --add-data "facevoice-windows/testdata;testdata" --collect-all mediapipe --collect-all vosk --collect-all sounddevice --collect-binaries _sounddevice_data --collect-data _sounddevice_data --hidden-import pynput.keyboard._win32 --hidden-import pynput.mouse._win32 facevoice-windows/facevoice_cursor.pyw
       - name: Self test
         shell: pwsh
         run: |
@@ -48,4 +48,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete facevoice-windows --yes --cleanup-tag || true
-          gh release create facevoice-windows dist/FaceVoiceCursor.exe --title "FaceVoice Cursor for Windows" --notes "FaceVoice Cursor: move the mouse with your face, click with a long blink, and control your PC with offline voice commands. Free, works offline, no account. For Windows 10 and 11. Part of Yathin Looops. Created by Yathin Pedamallu." --latest=false
+          gh release create facevoice-windows dist/FaceVoiceCursor.exe --title "FaceVoice Cursor for Windows" --notes "FaceVoice Cursor 1.2: move the mouse with your face, click with a long blink, and control your PC with offline voice commands like open new tab in google chrome. Typing mode (double-tap Alt), mouse override, blink calibration. Free, works offline, no account. For Windows 10 and 11. Part of Yathin Looops. Created by Yathin Pedamallu." --latest=false

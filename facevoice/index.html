@@ -140,6 +140,7 @@
         <a class="x-back" href="https://yathinlooops.pages.dev/" aria-label="Back to Yathin Looops"><span aria-hidden="true">←</span><img src="facevoice_icon.png" alt="" /><span class="x-back__label">Yathin Looops</span></a>
         <nav class="seg" aria-label="Sections">
           <a href="#get">Download</a>
+          <a href="#try">Try it</a>
           <a href="#how">How to use</a>
           <a href="#voice">Voice commands</a>
         </nav>
@@ -154,7 +155,7 @@
               <img src="facevoice_icon.png" alt="FaceVoice Cursor app icon" />
               <h1><span class="x-grad">FaceVoice Cursor</span></h1>
             </div>
-            <p class="fv-sub">Move the mouse with your nose. Click with a long blink. Tell your PC what to open and close.</p>
+            <p class="fv-sub">Move the mouse with your nose. Click with a long blink. Tell your PC what to do, like “open new tab in Google Chrome”.</p>
             <ul class="fv-badges"><li>Windows 10 and 11</li><li>Webcam + mic</li><li>Runs on your PC</li></ul>
             <div class="x-actions">
               <a class="x-btn x-btn--accent" href="https://github.com/yathinapps/yathin_apps/releases/download/facevoice-windows/FaceVoiceCursor.exe" download>
@@ -166,7 +167,7 @@
                 View on GitHub
               </a>
             </div>
-            <p class="fv-small">Version 1.1 · Updated December 22, 2026 · One file, about 195 MB. Free to use, no sign-up.</p>
+            <p class="fv-small">Version 1.2 · Updated December 22, 2026 · One file, about 195 MB. Free to use, no sign-up.</p>
           </div>
 
           <figure class="fv-stage" style="margin:0">
@@ -233,7 +234,10 @@
           <div class="fv-cards">
             <div class="fv-card"><h3>Face mouse</h3><p>Your nose is a joystick. Tilt a little to move the cursor, hold still to stop. Turn sensitivity up or down with a slider.</p></div>
             <div class="fv-card"><h3>Hands-free clicks</h3><p>Pick how you click: a long blink, opening your mouth, or holding the cursor still for a second. Wink one eye for a right click.</p></div>
-            <div class="fv-card"><h3>Voice commands</h3><p>Say “open notepad”, “close chrome”, “scroll down” or “type hello”. Add your own phrases in a simple file.</p></div>
+            <div class="fv-card"><h3>Voice commands</h3><p>Say whole commands like “open new tab in Google Chrome”, “go to YouTube in Edge” or “open notepad and type hello world”. Add your own phrases and macros in a simple file.</p></div>
+          </div>
+          <div class="fv-note" id="new">
+            <b>New in 1.2:</b> long voice commands (“close this tab”, “search for dinosaur facts”, “switch to notepad”, chains with “and” / “then”, and your own macros) · long-blink click fixed: it now learns your eyes in 2 seconds, has a <b>Blink sensitivity</b> slider and a <b>Calibrate blink</b> button, holds the cursor still while your eyes are closed and shows an eyes open/closed ring · move the real mouse or touchpad and the face mouse steps aside until you stop (adjustable 0.5–5 s) · <b>typing mode</b>: double-tap <kbd>Alt</kbd> and what you say is typed, with “period”, “comma”, “question mark” and “new line” · try the face mouse right here in your browser.
           </div>
           <div class="fv-note">
             <b>Windows may show a blue “Windows protected your PC” box</b> the first time, because the app is new and not code-signed. Click <b>More info</b>, then <b>Run anyway</b>. The app needs Windows 10 or 11 (64-bit), a webcam and a microphone. It is one big file, so it can take 10 to 20 seconds to open.
@@ -241,6 +245,17 @@
           <div class="x-actions">
             <a class="x-btn x-btn--accent" href="https://github.com/yathinapps/yathin_apps/releases/download/facevoice-windows/FaceVoiceCursor.exe" download>Download FaceVoiceCursor.exe</a>
             <a class="x-btn" href="https://github.com/yathinapps/yathin_apps/releases/tag/facevoice-windows" target="_blank" rel="noopener">View on GitHub</a>
+          </div>
+        </section>
+
+        <section class="section" id="try" data-nav="Try it">
+          <div class="head">
+            <h2>Try it in your browser.</h2>
+            <p class="head__sub">Steer a cursor with your nose and pop balloons with a long blink, using the same blink logic as the app. Your camera stays on this device: the video is read inside this page and nothing is uploaded. A web page can’t move your real mouse, so this demo moves its own cursor inside the box.</p>
+          </div>
+          <div id="fvt-root">
+            <div class="x-actions"><button class="x-btn x-btn--accent" type="button" id="fvt-go">Start the demo (uses your camera)</button></div>
+            <p class="fineprint">It downloads the free face-tracking files (about 15 MB) when you press the button. Works best in Chrome or Edge on a computer with a webcam. Press <b>Stop camera</b> when you’re done. The optional voice demo uses your browser’s own speech service, which may send audio online; the Windows app’s voice is fully offline.</p>
           </div>
         </section>
 
@@ -257,11 +272,11 @@
             </article>
             <article class="step">
               <div class="step__intro"><p class="step__num">3</p></div>
-              <div><h3>Pick a click mode</h3><p><b>Long blink</b>: close both eyes for about half a second (normal blinks are ignored). <b>Open mouth</b>: open wide to click, keep it open about 2 seconds for a right click. <b>Dwell</b>: keep the cursor still for 1 second. A one-eye wink is a right click.</p></div>
+              <div><h3>Pick a click mode</h3><p><b>Long blink</b>: close both eyes for about half a second (normal blinks are ignored). Keep your eyes open for the first 2 seconds after Start so it can learn them; if blinks are missed, press <b>Calibrate blink</b> or move <b>Blink sensitivity</b> up. The ring in the preview fills while your eyes are closed. <b>Open mouth</b>: open wide to click, keep it open about 2 seconds for a right click. <b>Dwell</b>: keep the cursor still for 1 second. A one-eye wink is a right click.</p></div>
             </article>
             <article class="step">
               <div class="step__intro"><p class="step__num">4</p></div>
-              <div><h3>Pause any time</h3><p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> or say “pause” to stop the face mouse, and “start” to bring it back. Voice keeps listening.</p></div>
+              <div><h3>Pause any time</h3><p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> or say “pause” to stop the face mouse, and “start” to bring it back. Voice keeps listening. Just grabbing the real mouse or touchpad also pauses it; it comes back after the mouse rests for 1.5 seconds (change it with <b>Mouse rest</b>).</p></div>
             </article>
           </div>
         </section>
@@ -269,22 +284,27 @@
         <section class="section" id="voice" data-nav="Voice commands">
           <div class="head">
             <h2>Say it, and it happens.</h2>
-            <p class="head__sub">Voice works offline in English. New in 1.1: it listens only for its own command phrases, so “open Hark AI” is understood far more reliably, even with background noise. The “Heard” list shows what it heard and which command ran, and <b>Test voice</b> in the app lists every phrase.</p>
+            <p class="head__sub">Voice works offline in English. Say a whole command, and add “in Chrome”, “in Edge” or another app to aim it; the app opens first if it isn’t running. The “Heard” list shows what it heard and the steps it ran, like “open new tab in google chrome” → [focus Chrome] → [Ctrl+T]. <b>Test voice</b> in the app lists everything.</p>
           </div>
           <ul class="fv-cmds">
-            <li><code>open hark ai</code><span>opens Hark AI</span></li>
-            <li><code>close hark ai</code><span>closes Hark windows</span></li>
-            <li><code>open notepad</code><span>also calculator, chrome, edge, paint, word, excel, file explorer, settings</span></li>
-            <li><code>close notepad</code><span>politely closes that app’s windows</span></li>
-            <li><code>click</code><span>left click</span></li>
-            <li><code>right click</code><span>right click</span></li>
-            <li><code>double click</code><span>double click</span></li>
-            <li><code>scroll up / scroll down</code><span>scroll the page</span></li>
-            <li><code>type hello world</code><span>types the words after “type”</span></li>
-            <li><code>pause / start</code><span>face mouse off and on</span></li>
-            <li><code>recenter</code><span>sets the middle again</span></li>
+            <li><code>open new tab in google chrome</code><span>focuses Chrome, new tab</span></li>
+            <li><code>close this tab · reopen closed tab</code><span>also next tab, previous tab</span></li>
+            <li><code>go to youtube in edge</code><span>also gmail, google, hark, yathin looops</span></li>
+            <li><code>search for dinosaur facts</code><span>searches in the browser</span></li>
+            <li><code>open chrome and go to gmail</code><span>chain with “and” or “then”</span></li>
+            <li><code>open notepad and type hello world</code><span>waits for Notepad, then types</span></li>
+            <li><code>switch to notepad</code><span>brings that window to the front</span></li>
+            <li><code>scroll down in chrome · zoom in</code><span>also scroll to the bottom, refresh, go back</span></li>
+            <li><code>open incognito window in chrome</code><span>private window in Edge or Firefox too</span></li>
+            <li><code>copy · paste · undo · save · select all</code><span>also cut, redo, find</span></li>
+            <li><code>minimize this window · show desktop</code><span>also maximize, close this window</span></li>
+            <li><code>volume up · mute · play music</code><span>also next song, take a screenshot</span></li>
+            <li><code>open hark ai · close notepad</code><span>open or close apps</span></li>
+            <li><code>click · right click · double click</code><span>mouse clicks</span></li>
+            <li><code>pause · start · recenter</code><span>face mouse off, on, set the middle</span></li>
           </ul>
-          <p class="fineprint">Want your own phrases? Press <b>Edit commands</b> in the app. It opens a small list in Notepad where each phrase points to an action, like <code>"open music": "open:spotify"</code> or <code>"homework site": "url:https://example.com"</code>. Save it and press <b>Reload commands</b>.</p>
+          <div class="fv-note"><b>Typing mode:</b> double-tap <kbd>Alt</kbd> (or press <b>Typing mode</b>) and everything you say is typed where your cursor is. Say “period”, “comma”, “question mark”, “exclamation mark”, “new line” or “new paragraph”. “Um” and “uh” are left out. Say “stop typing” or double-tap <kbd>Alt</kbd> again to go back to commands.</div>
+          <p class="fineprint">Want your own phrases? Press <b>Edit commands</b> in the app. It opens a small list in Notepad where each phrase points to an action, like <code>"open music": "open:spotify"</code>, and a <code>"macros"</code> part where one phrase runs several steps, like <code>"start my day": ["open google chrome", "go to gmail", "new tab", "go to youtube"]</code>. Save it and press <b>Reload commands</b>.</p>
         </section>
       </main>
 
@@ -294,6 +314,24 @@
       </footer>
     </div>
     <script src="hark.js"></script>
+    <script type="module">
+      const root = document.getElementById("fvt-root");
+      const idle = root.innerHTML;
+      function wire() {
+        const go = document.getElementById("fvt-go");
+        if (!go) return;
+        go.addEventListener("click", async () => {
+          go.disabled = true; go.textContent = "Starting…";
+          try {
+            const m = await import("./try.js?v=1.2");
+            const api = await m.start(root);
+            if (!api) { const b = document.createElement("div"); b.className = "x-actions"; b.innerHTML = '<button class="x-btn x-btn--accent" type="button" id="fvt-go">Try again</button>'; root.append(b); wire(); }
+          } catch (e) { go.disabled = false; go.textContent = "Start the demo (uses your camera)"; console.error(e); }
+        });
+      }
+      root.addEventListener("fvt-stop", () => setTimeout(() => { root.innerHTML = idle; wire(); }, 1200));
+      wire();
+    </script>
     <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-facevoice/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("fv_seen")){localStorage.setItem("fv_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
   </body>
 </html>

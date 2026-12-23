@@ -15,6 +15,10 @@ on:
         description: "Also build the old .ova and time its import against the .zip (not uploaded)"
         type: boolean
         default: false
+      publish:
+        description: "Upload the .zip to the release (off = test run only)"
+        type: boolean
+        default: true
   release:
     types: [published]
   # The ISO workflow replaces every asset of the release when it rebuilds, so rebuild the .ova after it.
@@ -215,16 +219,25 @@ jobs:
       - name: VirtualBox boot test (best effort; needs the vboxdrv module)
         if: steps.vbox.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: |
           sudo modprobe -r kvm_intel kvm_amd kvm 2>/dev/null || true
           sudo /sbin/vboxconfig >/dev/null 2>&1 || true
-          VBoxManage startvm "Yathin OS" --type headless
-          sleep 20
-          VBoxManage controlvm "Yathin OS" screenshotpng $GITHUB_WORKSPACE/shots/virtualbox-20s-bootmenu.png
-          sleep 70
-          VBoxManage controlvm "Yathin OS" screenshotpng $GITHUB_WORKSPACE/shots/virtualbox-90s.png
-          VBoxManage controlvm "Yathin OS" poweroff || true
+          lsmod | grep -E '^vbox' || echo "no vbox kernel modules loaded"
+          boot() {  # $1 = VM name, $2 = screenshot prefix
+            if VBoxManage startvm "$1" --type headless; then
+              sleep 20; VBoxManage controlvm "$1" screenshotpng "$GITHUB_WORKSPACE/shots/$2-20s.png" || true
+              sleep 70; VBoxManage controlvm "$1" screenshotpng "$GITHUB_WORKSPACE/shots/$2-90s.png" || true
+              VBoxManage controlvm "$1" poweroff || true; sleep 3; return 0
+            fi
+            L=$(VBoxManage showvminfo "$1" --machinereadable | sed -n 's/^CfgFile="\(.*\)\/[^/]*"$/\1/p')/Logs/VBox.log
+            echo "--- $1: VBox.log errors"; grep -iE 'VERR_|error|failed|fatal' "$L" | grep -v 'VERR_NOT_FOUND' | tail -25 || true
+            cp "$L" "$GITHUB_WORKSPACE/shots/$2-VBox.log" 2>/dev/null || true
+            return 1
+          }
+          r=0; boot "Yathin OS" vbox-zip || r=1
+          if VBoxManage showvminfo "Yathin OS ova" >/dev/null 2>&1; then boot "Yathin OS ova" vbox-ova || echo "old .ova VM did not start either"; fi
+          exit $r
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -234,6 +247,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload the .zip to the release (replacing the old .ova and older zips)
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false'
         run: |
           cd $WORK/out
           for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '(\.ova|-virtualbox\.zip)(\.sha256)?$' || true); do

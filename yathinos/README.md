@@ -1,4 +1,4 @@
-# Yathin OS 0.2.4
+# Yathin OS 0.2.5
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -13,9 +13,29 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Yathin AI** | Built in as its own app window (opens <https://yathinlooops.pages.dev/yathinai/>). |
 | **Magic Cursor** | Press **Super+Shift+M**, draw a box around anything on screen, and Yathin AI explains it in a floating card. |
 | **Face Cursor** | Move the pointer with your head using the webcam. It works **fully offline**. |
-| **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About. |
+| **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About (with the opt-in anonymous usage count switch). |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
 | **Apps** | Prism (the browser; Firefox ESR if Prism is missing), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+
+## New in 0.2.5
+- **Opt-in anonymous usage count**: about 20 seconds after the first login, Yathin OS asks once: *"Help Yathin
+  count how many people use Yathin OS?"* (**Yes, count me** / **No thanks**). The default is not to send: "No
+  thanks", Enter or closing the question all mean no. If you say yes, it sends single GET requests to the free
+  [Abacus](https://jasoncameron.dev/abacus/) counter, namespace `praveenp-yathinos`, with nothing but the key:
+  `installs` once per installed system, `live-boots` once per live-USB boot (`boot=live` on the kernel command
+  line) and `active-days` at most once per calendar day per system. No name, account, hardware or ID is sent,
+  and we never receive or keep IP addresses. Quiet retries for a few minutes if offline (5 s timeout each), never
+  blocks the login, never shows an error. Kids accounts and the CI boot test (`yathinos.demo=1`) are never asked.
+  - Choice: `~/.config/yathinos/usage.json` (`{"send": true|false}`), read at every login.
+  - Change it: **Settings → About → Send anonymous usage count**, or
+    `/usr/lib/yathinos/usage-count --set yes|no` (`--status` shows the choice and markers, `--ask` asks again).
+  - "Already counted" markers, shared by all users of the PC: `/var/lib/yathinos/usage/` (sticky, 1777, made by
+    `/usr/lib/tmpfiles.d/yathinos-usage.conf`); `~/.config/yathinos/usage-*` if that folder can't be written.
+  - Read the totals: `https://abacus.jasoncameron.dev/get/praveenp-yathinos/installs`, `.../live-boots`,
+    `.../active-days` (404 until the first count).
+  - Code: `usr/lib/yathinos/usage_core.py` (logic), `usage_count.py` (question + CLI),
+    `etc/xdg/autostart/yathin-usage-count.desktop`; tests: `tests/test_usage_count.py`. Privacy page:
+    <https://yathinlooops.pages.dev/os/privacy>.
 
 ## New in 0.2.4
 - **Drivers for brand-new laptops**: Linux **7.x** from Debian 13's trixie-backports (signed by Debian) instead of

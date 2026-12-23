@@ -259,8 +259,8 @@ UI=$(id -u $U)
 E="XDG_RUNTIME_DIR=/run/user/$UI DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UI/bus $(ev DISPLAY) $(ev WAYLAND_DISPLAY) $(ev XAUTHORITY) $(ev XDG_SESSION_TYPE) $(ev XDG_CURRENT_DESKTOP)"
 asu() { runuser -u $U -- env $E "$@"; }
 o env $E
-# close the Welcome window (and the Mac keyboard notice) so the screenshots show the desktop
-pkill -u $U -f 'yathin_welcome|yathin-welcome' ; pkill -u $U -f 't2-notice' ; sleep 3
+# close the Welcome window (and the Mac keyboard notice, and the usage-count question: never answered here) so the screenshots show the desktop
+pkill -u $U -f 'yathin_welcome|yathin-welcome' ; pkill -u $U -f 't2-notice' ; pkill -u $U -f 'usage_count' ; sleep 3
 o welcome-open $(pgrep -u $U -f 'yathin_welcome|yathin-welcome' | wc -l)
 o clock-format $(asu gsettings get org.gnome.desktop.interface clock-format)
 o automatic-timezone $(asu gsettings get org.gnome.desktop.datetime automatic-timezone)

@@ -5,10 +5,10 @@ echo "== Yathin OS hook =="
 
 # ---- identity: os-release / issue / lsb ----
 cat > /usr/lib/os-release <<'OSR'
-PRETTY_NAME="Yathin OS 0.2.4"
+PRETTY_NAME="Yathin OS 0.2.5"
 NAME="Yathin OS"
-VERSION_ID="0.2.4"
-VERSION="0.2.4 (bookworm)"
+VERSION_ID="0.2.5"
+VERSION="0.2.5 (bookworm)"
 VERSION_CODENAME=bookworm
 ID=yathinos
 ID_LIKE=debian
@@ -18,13 +18,13 @@ BUG_REPORT_URL="https://github.com/yathinapps/yathin_apps/issues"
 LOGO=yathin-os
 OSR
 ln -sf ../usr/lib/os-release /etc/os-release
-echo 'Yathin OS 0.2.4 \n \l' > /etc/issue
-echo 'Yathin OS 0.2.4' > /etc/issue.net
+echo 'Yathin OS 0.2.5 \n \l' > /etc/issue
+echo 'Yathin OS 0.2.5' > /etc/issue.net
 cat > /etc/lsb-release <<'LSB'
 DISTRIB_ID=YathinOS
-DISTRIB_RELEASE=0.2.4
+DISTRIB_RELEASE=0.2.5
 DISTRIB_CODENAME=bookworm
-DISTRIB_DESCRIPTION="Yathin OS 0.2.4"
+DISTRIB_DESCRIPTION="Yathin OS 0.2.5"
 LSB
 
 # ---- adw-gtk3 theme (rounded libadwaita look for GTK3 apps), not packaged in bookworm ----
@@ -75,6 +75,12 @@ python3 -c 'import gi; gi.require_version("WebKit", "6.0"); from gi.repository i
 mkdir -p /etc/systemd/system/multi-user.target.wants
 ln -sf /etc/systemd/system/yathin-demo-serial.service /etc/systemd/system/multi-user.target.wants/
 chmod 755 /usr/lib/yathinos/demo-tour /usr/lib/yathinos/dev-install /usr/lib/yathinos/wine32-install /usr/lib/yathinos/qa-tour
+
+# ---- opt-in anonymous usage count (0.2.5): asked once at the first login, off unless the user says yes ----
+chmod 755 /usr/lib/yathinos/usage-count
+chmod 644 /etc/xdg/autostart/yathin-usage-count.desktop /usr/lib/tmpfiles.d/yathinos-usage.conf
+mkdir -p /var/lib/yathinos/usage && chmod 1777 /var/lib/yathinos/usage   # tmpfiles.d keeps it so at every boot
+rm -f /var/lib/yathinos/usage/*                                            # nothing counted at build time
 
 # ---- Plymouth boot splash ----
 plymouth-set-default-theme yathinos || true
@@ -144,10 +150,10 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i -e 's/^componentName:.*/componentName:   yathinos/' \
          -e 's/productName: .*/productName:         Yathin OS/' \
          -e 's/shortProductName: .*/shortProductName:    Yathin OS/' \
-         -e 's/  version: .*/  version:             0.2.4/' \
-         -e 's/shortVersion: .*/shortVersion:        0.2.4/' \
-         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.4/' \
-         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.4/' \
+         -e 's/  version: .*/  version:             0.2.5/' \
+         -e 's/shortVersion: .*/shortVersion:        0.2.5/' \
+         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.5/' \
+         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.5/' \
          -e 's/bootloaderEntryName: .*/bootloaderEntryName: Yathin OS/' \
          -e 's#productUrl: .*#productUrl:          https://yathinlooops.pages.dev/#' \
          -e 's#supportUrl: .*#supportUrl:          https://yathinlooops.pages.dev/#' \

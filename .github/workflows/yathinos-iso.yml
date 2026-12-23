@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.4-amd64.iso
+  ISO: yathinos-0.2.5-amd64.iso
 
 jobs:
   t2-driver:
@@ -88,6 +88,8 @@ jobs:
           for g in yathinos/config/includes.chroot/etc/grub.d/*; do sh -n "$g"; done
           sh -n yathinos/config/includes.chroot/etc/initramfs-tools/hooks/zz-yathin-live-slim
           desktop-file-validate yathinos/config/includes.chroot/etc/xdg/autostart/yathin-t2-notice.desktop
+          desktop-file-validate yathinos/config/includes.chroot/etc/xdg/autostart/yathin-usage-count.desktop
+          sh -n yathinos/config/includes.chroot/usr/lib/yathinos/usage-count
           python3 yathinos/config/includes.chroot/usr/lib/yathinos/scam_guard.py --check "test" >/dev/null
       - name: Headless screenshots
         run: |
@@ -327,9 +329,12 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.4 (amd64)"
+            echo "## Yathin OS 0.2.5 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
+            echo
+            echo "New in 0.2.5: an opt-in, anonymous usage count. At the first login Yathin OS asks once whether to add 1 to a public"
+            echo "counter (installs, live USB starts, active days). It sends nothing unless you say yes; change it in Settings > About."
             echo
             echo "New in 0.2.4: Linux kernel $(cat $WORK/out/kernel.txt 2>/dev/null || echo 7.x) from Debian 13 backports (Debian-signed, boots with Secure Boot on)"
             echo "and current firmware for 2024-2026 laptops (Intel Core Ultra Wi-Fi 7/Bluetooth/graphics/NPU/audio, AMD Ryzen AI,"
@@ -349,12 +354,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.4" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.5" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.4" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.5" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

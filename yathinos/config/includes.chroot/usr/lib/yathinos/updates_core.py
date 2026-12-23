@@ -28,7 +28,7 @@ def helper_cmd(mode, exists=os.path.exists):
     if mode == "install" and exists(SYSTEM_UPDATE):
         return ["pkexec", SYSTEM_UPDATE, "apply"]
     return ["pkexec", HELPER, mode]
-FALLBACK_VERSION = "0.2.4"
+FALLBACK_VERSION = "0.2.5"
 
 
 class Offline(Exception):

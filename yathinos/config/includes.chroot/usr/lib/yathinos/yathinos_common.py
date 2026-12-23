@@ -14,7 +14,7 @@ import traceback
 import urllib.error
 import urllib.request
 
-VERSION = "0.2.4"
+VERSION = "0.2.5"
 HOME_URL = "https://yathinlooops.pages.dev/"
 YATHIN_AI_URL = "https://yathinlooops.pages.dev/yathinai/"
 GAMES_URL = "https://yathinlooops.pages.dev/games/"

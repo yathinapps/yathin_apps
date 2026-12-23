@@ -1,0 +1,3 @@
+#!/bin/sh
+# Yathin OS opt-in anonymous usage count (see /usr/lib/yathinos/usage_count.py)
+exec /usr/bin/python3 /usr/lib/yathinos/usage_count.py "$@"

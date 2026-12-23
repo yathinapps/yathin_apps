@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Yathin OS usage count
+Comment=Asks once whether to count this PC anonymously; sends nothing unless you say yes
+Exec=/usr/lib/yathinos/usage-count
+Icon=yathin-os
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=20

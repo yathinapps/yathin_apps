@@ -6,7 +6,7 @@ set -euo pipefail
 SRC="$(cd "${1:-$(dirname "$0")}" && pwd)"
 WORK="${2:-/work}"
 OUT="${3:-$WORK/out}"
-VERSION=0.2.4
+VERSION=0.2.5
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -q

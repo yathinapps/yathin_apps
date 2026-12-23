@@ -40,6 +40,7 @@ snap 01c_settings_feedback 6 "$PY" "$LIB/yathin_settings.py" --page feedback
 snap 02_settings_magic 6 "$PY" "$LIB/yathin_settings.py" --page magic
 snap 02b_settings_face 6 "$PY" "$LIB/yathin_settings.py" --page face
 snap 02c_settings_about 6 "$PY" "$LIB/yathin_settings.py" --page about
+snap 02e_usage_count_dialog 6 "$PY" "$LIB/usage_count.py" --ask   # killed before any answer: sends nothing
 snap 02d_settings_ai 6 "$PY" "$LIB/yathin_settings.py" --page ai
 snap 10_yathin_ai 6 "$PY" "$LIB/yathin_ai.py"
 snap 12_yathin_dev 7 "$PY" "$LIB/yathin_dev.py"

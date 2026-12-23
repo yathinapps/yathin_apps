@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Yathin Settings: Wi-Fi & Internet, Personalize, Yathin Shield, Magic Cursor, Face Cursor, Yathin AI,
-Kids Mode, Feedback & Help and About Yathin OS.
+Kids Mode, Feedback & Help and About Yathin OS (with the opt-in anonymous usage count switch).
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
   yathin-settings [--page wifi|personalize|accounts|shield|magic|face|ai|kids|hardware|power|updates|feedback|about|account]
@@ -1171,6 +1171,12 @@ class SettingsWindow(Adw.ApplicationWindow):
         ar, _ = button_row("Your account", "%s · name, picture and login" % who, "Edit…", self.open_account)
         ag.add(ar)
         page.add(ag)
+        pg = Adw.PreferencesGroup(title="Privacy")
+        import usage_core
+        ur, _ = switch_row(usage_core.SETTING_TITLE, usage_core.SETTING_SUBTITLE,
+                           usage_core.load_choice() is True, self.on_usage_count)
+        pg.add(ur)
+        page.add(pg)
         d = Adw.PreferencesGroup(title="This laptop")
         for t, v in (("System", os_pretty()),
                      ("Based on", "Debian 12 (bookworm)"),
@@ -1185,6 +1191,23 @@ class SettingsWindow(Adw.ApplicationWindow):
             d.add(r)
         page.add(d)
         return page
+
+
+    def on_usage_count(self, on):
+        """Settings > About > Send anonymous usage count (off unless the user turns it on)."""
+        import usage_core
+        try:
+            usage_core.save_choice(on)
+        except OSError as e:
+            self.toast("Couldn't save: %s" % e)
+            return
+        if on:      # count this PC now (quietly, in the background, retries while offline)
+            try:
+                subprocess.Popen(["/usr/lib/yathinos/usage-count", "--send"], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
+        self.toast("Thanks! Yathin OS will count this PC" if on else "Usage count off: nothing is sent")
 
 
 class App(Adw.Application):

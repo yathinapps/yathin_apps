@@ -229,6 +229,13 @@ body.kz-on #kz{display:block}body.kz-on #wrap,body.kz-on .side,body.kz-on .foot,
 .kzFrame{width:100%;height:min(70vh,620px);border:0;border-radius:18px;background:#fff}
 .kzConf{position:fixed;inset:0;pointer-events:none;z-index:50}.kzConf i{position:absolute;top:-10px;width:10px;height:14px;border-radius:3px;animation:kzFall 1.8s ease-in forwards}@keyframes kzFall{to{transform:translateY(105vh) rotate(540deg)}}
 @media(max-width:700px){#kz{padding:96px 12px 70px}.kzCh{grid-template-columns:1fr}.kzTTT{grid-template-columns:repeat(3,84px)}.kzTTT button{height:84px}}
+#lvlRow{width:min(680px,92vw);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px;font:12.5px Geist,sans-serif;color:#555}
+.lvl{display:inline-flex;padding:3px;border-radius:999px;background:rgba(240,243,247,.85);box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.lvl button{border:0;background:none;padding:5px 12px;border-radius:999px;font:600 12.5px Geist,sans-serif;color:#555;cursor:pointer}
+.lvl button.on{background:#fff;color:#7c3aed;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+body[data-theme=night] #lvlRow{color:rgba(255,255,255,.75)}
+@media(min-width:901px){#lvlRow{width:min(680px,calc(100vw - 340px))}}
+#lpTxt{margin-top:8px;font-size:12px;line-height:1.45;color:#6e6e73}
 </style>
 <style>body:not(.plus) #themes .po{position:relative;opacity:.55}body:not(.plus) #themes .po::after{content:"🔒";position:absolute;right:-4px;bottom:-4px;font-size:11px}</style><style>body[data-theme=night] #prof,body[data-theme=night] #prof *:not(button):not(input):not(.plus>span){color:#374151!important}body[data-theme=night] #prof .sm,body[data-theme=night] #prof small,body[data-theme=night] #prof .row+div{color:#6b7280!important}</style><style>button{transition:box-shadow .15s,transform .12s}button:active:not(:disabled){transform:scale(1.06)}#rings{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#rings button{width:28px;height:28px;border-radius:50%;border:2px solid #fff;cursor:pointer;padding:0;position:relative}#rings button.on{outline:2px solid #111;outline-offset:2px}body:not(.plus) #rings .po{opacity:.55}body:not(.plus) #rings .po::after{content:"🔒";position:absolute;right:-6px;bottom:-6px;font-size:11px}</style><style>button{transition:box-shadow .15s}button:hover:not(:disabled){box-shadow:0 0 0 3px var(--ring,rgba(156,163,175,.75))!important}</style><style>#fbBtn{transition:box-shadow .15s}#fbBtn:hover{box-shadow:0 0 0 3px var(--ring,rgba(156,163,175,.75))}body[data-theme=night] #prof #fbBtn{color:#111!important}</style><style>.side button:hover:not(:disabled),.side .new:hover{box-shadow:inset 0 0 0 3px var(--ring,rgba(156,163,175,.75))!important;border-radius:14px}</style><style>header .home{display:flex;align-items:center;justify-content:center}</style><style>#chatsTg{display:none}
 @media(max-width:900px){#chatsTg{display:flex;align-items:center;justify-content:center;position:fixed;top:72px;left:18px;width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;z-index:31;padding:0}
@@ -302,10 +309,10 @@ body[data-theme=night].side-open .side{background:rgba(24,24,32,.96)}body[data-t
   <h3 id="pName">You</h3><div class="sm" id="planTxt">Yathin AI · Free plan</div>
   <input type="text" id="nameIn" placeholder="Your name">
   <label id="newsW" style="display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 2px;cursor:pointer"><input type="checkbox" id="newsIn" style="width:16px;height:16px;flex:none;margin:0;padding:0"> 📬 Email me Yathin AI news</label>
-  <div class="lim">💬 Chat today <small id="lc"></small><div class="bar"><i id="bc"></i></div></div>
-  <div class="lim">👨‍💻 Code today <small id="lk"></small><div class="bar"><i id="bk"></i></div></div>
-  <div class="lim">📅 This month <small id="lm"></small><div class="bar"><i id="bm"></i></div></div>
-  <div class="plus"><span>COMING SOON</span><b>Yathin AI+</b><br>Way smarter: a brain about 5 times bigger for chat, code, 3D and physics. <b style="color:#d99a00;font-weight:800">140</b> hours of chat and <b style="color:#d99a00;font-weight:800">130</b> hours of code a month. No daily limits.</div>
+  <div class="lim">⚡ Looops this week <small id="lw"></small><div class="bar"><i id="bw"></i></div></div>
+  <div class="lim">📅 Looops this month <small id="lm"></small><div class="bar"><i id="bm"></i></div></div>
+  <div id="lpTxt"></div>
+  <div class="plus"><span>COMING SOON</span><b>Yathin AI+</b><br>Way smarter: a brain about 5 times bigger for chat, code, 3D and physics. <b style="color:#d99a00;font-weight:800">19,990</b> Looops a week and <b style="color:#d99a00;font-weight:800">39,990</b> a month (Free: 3,000 a week, 5,555 a month). No daily limits.</div>
   <button class="btn2" onclick="yaiParent()" style="margin-top:12px;width:100%;padding:9px;border-radius:999px;border:1px solid #ddd;background:#fff;cursor:pointer;font:600 13px Geist,sans-serif">👪 Parent controls</button>
   <button id="plusSw" type="button" onclick="plusSwap()" style="display:none;width:100%;box-sizing:border-box;margin-top:12px;padding:9px;border-radius:999px;border:1px solid #ddd;background:#fff;cursor:pointer;font:600 13px Geist,sans-serif"></button><button id="admBtn2" type="button" style="display:none;width:100%;box-sizing:border-box;margin-top:12px;padding:9px;border-radius:999px;border:1px solid #e8c766;background:#fff8e1;cursor:pointer;font:600 13px Geist,sans-serif">🔑 Admin: try Yathin AI+</button><a id="fbBtn" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=praveenmarketing26@gmail.com&amp;su=Yathin%20AI%20feedback" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;color:#111;margin-top:12px;width:100%;box-sizing:border-box;padding:9px;border-radius:999px;border:1px solid #ddd;background:#fff;cursor:pointer;font:600 13px Geist,sans-serif">💬 Give feedback</a><button class="btn2" id="signOut" style="margin-top:12px;width:100%;padding:9px;border-radius:999px;border:1px solid #ddd;background:#fff;cursor:pointer;font:600 13px Geist,sans-serif">Sign out</button>
   <div class="lim">🎨 Theme</div>
@@ -337,6 +344,7 @@ body[data-theme=night].side-open .side{background:rgba(24,24,32,.96)}body[data-t
 
 <main id="wrap">
   <div id="chat"></div>
+  <div id="lvlRow"><div class="lvl" role="group" aria-label="Thinking level"><button type="button" data-l="light" title="Fast answers (x1)">Light</button><button type="button" data-l="medium" title="Thinks it through more (x2 Looops)">Medium</button><button type="button" data-l="complex" title="Biggest free brain, thinks hardest (x3 Looops)">Complex</button></div><span id="lvlHint"></span></div>
   <div class="ask glass">
     <div id="picChip"><img alt="Your picture"><button type="button" aria-label="Remove picture">✕</button></div>
     <textarea id="q" placeholder="Message Yathin AI" aria-label="Message Yathin AI"></textarea>
@@ -392,24 +400,37 @@ function ren(p,w){const i=document.createElement("input");i.className="rn";i.val
  const done=ok=>{if(ok&&i.value.trim()){p.title=i.value.trim().slice(0,60);p.renamed=1}saveP();drawSide()};
  i.onkeydown=e=>{if(e.key==="Enter")done(true);if(e.key==="Escape")done(false)};i.onblur=()=>done(true)}
 
-/* ---- daily limits ---- */
-const LIM={chat:20*3600,code:14*3600},lim=b=>b==="code"&&isKid()?(localStorage.getItem("yai-plus")==="1"?5:1)*3600:LIM[b],today=()=>new Date().toLocaleDateString("en-CA");
-function U(){let u=JSON.parse(localStorage.getItem("yai-use")||"{}");if(u.d!==today())u={d:today(),chat:0,code:0};return u}
-const bucket=m=>m==="code"||m==="model"?"code":"chat";
-/* only real chatting counts: typing in the message box (last 60 s) or the AI answering */
-let lastAct=0;$("#q").addEventListener("input",()=>lastAct=Date.now());
-setInterval(()=>{if(mode==="home"||document.hidden||(Date.now()-lastAct>60000&&!busy))return;const u=U();u[bucket(mode)]+=5;localStorage.setItem("yai-use",JSON.stringify(u));const um=UM();if(!um.hit){um.s+=5;if(um.s>=MH)um.hit=Date.now()}saveUM(um);drawLim()},5000);
-const hrs=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:`${m}m`};
-function drawLim(){const u=U();$("#lc").textContent=`${hrs(u.chat)} of 20 h`;$("#lk").textContent=`${hrs(u.code)} of ${lim("code")/3600} h`;$("#bc").style.width=Math.min(100,u.chat/LIM.chat*100)+"%";$("#bk").style.width=Math.min(100,u.code/lim("code")*100)+"%";const um=UM();$("#lm").textContent=um.hit?"4-day break":`${hrs(um.s)} of 50 h`;$("#bm").style.width=(um.hit?100:Math.min(100,um.s/MH*100))+"%"}
-/* monthly cap: 50 hours of active use per 30 days, then a 4-day break (the server enforces it too) */
-const MH=50*3600,MW=4*864e5;function UM(){let u=JSON.parse(localStorage.getItem("yai-usem")||"null");const n=Date.now();if(!u||(u.hit&&n>=u.hit+MW)||(!u.hit&&n-u.t>30*864e5))u={t:n,s:0,hit:0};return u}
-const saveUM=u=>localStorage.setItem("yai-usem",JSON.stringify(u)),monthLock=()=>{const u=UM();return u.hit?u.hit+MW:0};
-const over=()=>{if(monthLock())return true;const b=bucket(mode);return U()[b]>=lim(b)};
+/* ---- Looops: usage is measured in Looops (the server counts and enforces them; this mirrors it for the meter) ----
+   cost = active minutes x mode rate x level. Chat 20/min; web research, Shopping, 3D, Learn, Games 50/min; Code, Images, Physics, Photos and other tools 100/min.
+   Light x1, Medium x2, Complex x3. Free: 3,000 a week + 5,555 a month. Yathin AI+: 19,990 a week + 39,990 a month (both caps apply). */
+const LPC={free:{wk:3000,mo:5555},plus:{wk:19990,mo:39990}},LVX={light:1,medium:2,complex:3},LVN={light:"Light",medium:"Medium",complex:"Complex"};
+const isPlusC=()=>localStorage.getItem("yai-plus")==="1",lpKey=()=>"yai-lp-"+(isPlusC()?"plus":"free"),lpCap=()=>LPC[isPlusC()?"plus":"free"];
+const lvl=()=>{const l=localStorage.getItem("yai-lvl");return LVX[l]?l:"light"},nf=n=>Number(n||0).toLocaleString("en-US");
+const modeRate=m=>m==="chat"?20:["shop","learn","games","model"].includes(m)?50:100;
+const MODEN={chat:"Chat",code:"Code",model:"3D",physics:"Physics",shop:"Shopping",image:"Image",learn:"Learn",games:"Games",vision:"Photo"};
+function LP(){let u=JSON.parse(localStorage.getItem(lpKey())||"null")||{};const n=Date.now(),c=lpCap();u.week=u.week||{used:0,resetAt:0};u.month=u.month||{used:0,resetAt:0};if(u.week.resetAt&&n>=u.week.resetAt)u.week={used:0,resetAt:0};if(u.month.resetAt&&n>=u.month.resetAt)u.month={used:0,resetAt:0};u.week.cap=c.wk;u.month.cap=c.mo;return u}
+/* kids keep their extra daily code limit, now in Looops: 6,000 a day (1 hour of code), 30,000 with AI+ */
+const today=()=>new Date().toLocaleDateString("en-CA"),kidCodeCap=()=>isPlusC()?30000:6000;
+function KC(){let k=JSON.parse(localStorage.getItem("yai-kidcode")||"{}");if(k.d!==today())k={d:today(),n:0};return k}
+function gotLP(j,m){if(!j||!j.week||!j.month)return;localStorage.setItem(lpKey(),JSON.stringify({week:{used:j.week.used,resetAt:j.week.resetAt},month:{used:j.month.used,resetAt:j.month.resetAt}}));if(j.charged&&m==="code"&&isKid()){const k=KC();k.n+=j.charged;localStorage.setItem("yai-kidcode",JSON.stringify(k))}drawLim()}
+/* every Yathin AI brain answer (chat, photos, images, Kids zone, websites) carries the Looops it charged */
+{const of=window.fetch.bind(window);window.fetch=async(...a)=>{const r=await of(...a);try{if(String(a[0]).startsWith("https://yathin-ai.yathinlooops.workers.dev")&&a[1]&&typeof a[1].body==="string"){const m=(JSON.parse(a[1].body)||{}).mode||"chat";r.clone().text().then(t=>{let j=null;try{j=t.startsWith("data:")?JSON.parse(t.split("\n")[0].slice(5)):JSON.parse(t)}catch(e){}if(j)gotLP(j.looops||j,m)}).catch(()=>{})}}catch(e){}return r}}
+function syncLP(){if(localStorage.getItem("yai-cloud")==="0")return;fetch("https://yathin-ai.yathinlooops.workers.dev",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"usage",plus:isPlusC(),auth:typeof yaiSess==="function"?yaiSess():undefined})}).catch(()=>{})}
+const dShort=t=>new Date(t).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+function drawLim(){const u=LP(),wl=Math.max(0,u.week.cap-u.week.used),ml=Math.max(0,u.month.cap-u.month.used);
+ $("#lw").textContent=`${nf(wl)} of ${nf(u.week.cap)} left`;$("#lm").textContent=`${nf(ml)} of ${nf(u.month.cap)} left`;
+ $("#bw").style.width=Math.min(100,u.week.used/u.week.cap*100)+"%";$("#bm").style.width=Math.min(100,u.month.used/u.month.cap*100)+"%";
+ $("#lpTxt").innerHTML=`${nf(wl)} of ${nf(u.week.cap)} Looops left this week · ${nf(ml)} of ${nf(u.month.cap)} this month<br>`+(u.week.resetAt?`Week resets ${dShort(u.week.resetAt)} · month resets ${dShort(u.month.resetAt)}`:"Your week and month start with your next message.")+(isKid()?`<br>Kids code today: ${nf(KC().n)} of ${nf(kidCodeCap())} Looops`:"")}
+function lpMsg(which,resetAt){const c=lpCap(),wk=which!=="month",d=resetAt?new Date(resetAt).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}):"";return `You've used this ${wk?"week":"month"}'s ${nf(wk?c.wk:c.mo)} Looops. ${d?`They come back on ${d}.`:"They come back soon."}`+(isPlusC()?"":` Yathin AI+ gets ${wk?"19,990 a week":"39,990 a month"}.`)}
+function lpOut(){const u=LP();if(u.week.used>=u.week.cap)return lpMsg("week",u.week.resetAt);if(u.month.used>=u.month.cap)return lpMsg("month",u.month.resetAt);if(isKid()&&mode==="code"&&KC().n>=kidCodeCap())return `You've used today's ${nf(kidCodeCap())} Looops of code in Kids mode. More tomorrow! You can still chat.`;return ""}
+function drawLvl(){const l=lvl(),m=mode==="home"?"chat":mode;document.querySelectorAll(".lvl button").forEach(b=>b.classList.toggle("on",b.dataset.l===l));const h=$("#lvlHint");if(!h)return;
+ h.textContent=m==="image"?"Image: 100 Looops/min (the level doesn't change pictures)":`${MODEN[m]||"Chat"} · ${LVN[l]}: ${nf(modeRate(m)*LVX[l])} Looops/min`+(m==="chat"?` (${nf(50*LVX[l])} with web search)`:"")}
+document.querySelectorAll(".lvl button").forEach(b=>b.onclick=()=>{localStorage.setItem("yai-lvl",b.dataset.l);drawLvl()});
 
 /* ---- profile ---- */
 function drawName(){const n=localStorage.getItem("yai-name")||"";$("#pName").textContent=n||"You";$("#meBtn").textContent=(n[0]||"Y").toUpperCase();$("#nameIn").value=n}
 $("#nameIn").oninput=e=>{localStorage.setItem("yai-name",e.target.value.trim());drawName()};
-$("#meBtn").onclick=e=>{e.stopPropagation();$("#prof").classList.toggle("on")};
+$("#meBtn").onclick=e=>{e.stopPropagation();$("#prof").classList.toggle("on");if($("#prof").classList.contains("on")){drawLim();syncLP()}};
 document.addEventListener("click",e=>{if(!$("#prof").contains(e.target)&&e.target!==$("#meBtn"))$("#prof").classList.remove("on")});
 $("#useOl").checked=localStorage.getItem("yai-ol")==="1";$("#useCloud").checked=localStorage.getItem("yai-cloud")!=="0";$("#useCloud").onchange=e=>{localStorage.setItem("yai-cloud",e.target.checked?"1":"0");cloudFail=0};$("#useOl").onchange=e=>localStorage.setItem("yai-ol",e.target.checked?"1":"0");
 $("#olModel").value=localStorage.getItem("yai-olm")||"llama3.2";$("#olModel").oninput=e=>localStorage.setItem("yai-olm",e.target.value);
@@ -419,7 +440,7 @@ function esc(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">
 function fmt(t){return esc(t).replace(/```(\w*)\n?([\s\S]*?)(```|$)/g,(_,l,c)=>`<pre>${c}</pre>`).replace(/(^|\n)((?:[ \t]*\|.*\|[ \t]*(?:\n|$)){3,})/g,(a,p,k)=>{const L=k.trim().split("\n");if(!/^\s*\|?\s*:?-{2,}/.test(L[1]))return a;const r=x=>x.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());return p+`<table><thead><tr>${r(L[0]).map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${L.slice(2).map(x=>`<tr>${r(x).map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`}).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g,"$1<i>$2</i>")}
 function bubble(cls,t,x){const d=document.createElement("div");d.className="msg "+cls;d.innerHTML=cls==="a"?fmt(t):esc(t);if(cls==="u"&&window.YFix)YFix.decorate(d,t,sumAI,x&&x.sum,g=>{if(x){x.sum=g;saveP()}});$("#chat").append(d);$("#chat").scrollTop=1e9;return d}
 function setMode(m,keep){if(isKid()&&(m==="physics"||m==="shop"||m==="image"))m="chat";if((m==="shop"||m==="image")&&localStorage.getItem("yai-user")==="guest"){document.getElementById("signOut").click();document.getElementById("lErr").textContent=m==="image"?"Log in to make images.":"Log in to unlock Shopping.";return}if(!isKid()&&(m==="learn"||m==="games"))m="chat";document.body.classList.toggle("kz-on",m==="learn"||m==="games");if(m==="learn"||m==="games"){mode=m;document.body.classList.remove("home-on");document.querySelectorAll(".modes button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));window.KZ&&KZ.show(m);return}document.body.classList.toggle("home-on",m==="home");document.querySelectorAll(".modes button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));if(m==="home"){mode="home";drawHome();drawSide();return}mode=m;document.querySelectorAll(".modes button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));{const ob=document.querySelector(".modes button.on");if(ob&&ob.scrollIntoView&&innerWidth<=600)ob.scrollIntoView({block:"nearest",inline:"nearest"})}$("#q").placeholder={chat:"Message Yathin AI",code:"Describe a website, game or app",model:"Describe something to 3D print",physics:"Ask a physics question",shop:"What are you shopping for? Add a budget"}[m];if(!keep){cur=null;render()}else drawSide()}
-document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>{setMode(b.dataset.m);drawLvl()});
 function render(){const c=$("#chat");c.innerHTML="";
  if(!cur||!cur.msgs.length){c.innerHTML=`<div class="hello"><img src="yathinai_icon_256.webp" width="256" height="256" alt=""><h1>${{chat:"What's on your mind?",code:"What should we build?",model:localStorage.getItem("yai-plus")==="1"?"What should we build? 🏗️":"What should we 3D print?",physics:"Ask me any physics question",shop:"Smart shopping helper",image:"Describe your image"}[mode]}</h1><p>${cloudOn()?"Free. No key, no download.":"Free and private. Runs right in your browser."}</p><div class="ex"></div></div>`;
   (mode==="model"&&localStorage.getItem("yai-plus")==="1"?["🏠 A two-story house with a garage","🏰 A castle with 4 towers","🏛️ A Greek temple with columns","🌉 A stone arch bridge"]:EX[mode]).forEach(t=>{const b=document.createElement("button");b.className="glass";b.textContent=t;b.onclick=()=>{$("#q").value=t;send()};c.querySelector(".ex").append(b)})}
@@ -463,7 +484,7 @@ function yaiName(){let nm=(localStorage.getItem("yai-name")||"").trim();const u=
 function addName(msgs){const nm=yaiName();if(!nm||!Array.isArray(msgs)||msgs.json)return msgs;const note="\n\nThe user's name is "+nm+". Use it naturally now and then (like when greeting them), not in every message. If they ask what their name is, tell them.";if(msgs[0]&&msgs[0].role==="system"){if(msgs[0].content.includes(note))return msgs;return Object.assign([{role:"system",content:msgs[0].content+note},...msgs.slice(1)],{json:msgs.json})}return Object.assign([{role:"system",content:note.trim()},...msgs],{json:msgs.json})}
 async function cloudReq(msgs){
  msgs=addName(msgs);
- try{const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({messages:msgs,mode:mode,json:!!msgs.json,plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})});if(r.ok)return r;if(r.status===429){const j=await r.clone().json().catch(()=>({}));if(j.monthly&&j.resetAt){const u=UM();u.hit=j.resetAt-MW;saveUM(u)}}}catch(e){}
+ try{const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({messages:msgs,mode:mode,json:!!msgs.json,level:lvl(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})});if(r.ok)return r;if(r.status===429){const j=await r.clone().json().catch(()=>({}));if(j.looops){const x=new Error(lpMsg(j.which,j.resetAt));x.lp=1;throw x}}}catch(e){if(e&&e.lp)throw e}
  const pf=()=>fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({model:"openai",messages:msgs,stream:true,referrer:"yathinai"})});let pr=await pf().catch(()=>null);if(!pr||!pr.ok){await new Promise(r=>setTimeout(r,2500));pr=await pf()}return pr}
 async function* cloud(msgs){
  const r=await cloudReq(msgs);
@@ -476,10 +497,10 @@ async function* cloud(msgs){
 async function* stream(msgs){
  if(cloudOn()&&Date.now()>cloudFail){let got=false;
   try{for await(const t of cloud(msgs)){got=true;yield t}return}
-  catch(e){if(got)return;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
+  catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
  if($("#useOl").checked){
   const r=await fetch("http://localhost:11434/api/chat",{method:"POST",body:JSON.stringify({model:$("#olModel").value.trim()||"llama3.2",messages:addName(msgs),stream:true})}).catch(()=>null);
-  if(!r||!r.ok){if(localStorage.getItem("yai-cloud")!=="0"){let got=false;try{for await(const t of cloud(msgs)){got=true;yield t}return}catch(e){if(got)return;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
+  if(!r||!r.ok){if(localStorage.getItem("yai-cloud")!=="0"){let got=false;try{for await(const t of cloud(msgs)){got=true;yield t}return}catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
    throw new Error(r?"Ollama said no. Is the model pulled?":"Ollama isn't running on this computer. Start Ollama, or turn off \"Use my Ollama\" in your profile.")}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf("\n"))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(l.trim()){const j=JSON.parse(l);if(j.message)yield j.message.content}}}
@@ -489,7 +510,7 @@ async function* stream(msgs){
 }
 async function send(){
  let q=$("#q").value.trim();if(busy||(!q&&!pImg))return;if(!q)q="What's in this picture?";const pic=pImg;
- if(over()){if(!cur)render();const ml=monthLock();if(ml){const d=new Date(ml);bubble("a",`You've used your 50 free hours this month. Take a 4-day break: you're back on ${d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})} at ${d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}.`)}else bubble("a",`You've used today's ${bucket(mode)} time. It resets at midnight. Want more? Try Yathin AI+ free for 7 days from your profile.`);return}
+ {const lo=cloudOn()?lpOut():"";if(lo){if(!cur)render();bubble("a",lo);return}}
  if(!cur){cur={id:Date.now(),title:topic(q),mode,msgs:[]};P.unshift(cur);$("#chat").innerHTML="";aiTitle(cur,q)}
  busy=true;$("#send").disabled=true;$("#q").value="";
  {const um={role:"user",content:q};if(pic)um.pic=pic.small;const ub=bubble("u",q,um);if(pic)picTo(ub,pic.small);cur.msgs.push(um)}if(pic)clearPic();saveP();drawSide();
@@ -498,8 +519,9 @@ async function send(){
   if(isKid()&&KIDBAD.test(q)){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
   if(isKid()&&KIDBAD.test(q)){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
   if(pic){const M=[{role:"system",content:(SYS.chat||"")+(isKid()?KID:"")},...cur.msgs.slice(-7).map(m=>({role:m.role,content:m.content}))];
-   const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"vision",image:pic.big,messages:addName(M),kid:isKid(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})}).catch(()=>null);
-   if(!r||!r.ok)throw new Error(r&&r.status===429?"You've hit today's limit. Try again later.":"Yathin AI is very busy right now. Please try again in a few minutes.");
+   const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"vision",image:pic.big,messages:addName(M),kid:isKid(),level:lvl(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})}).catch(()=>null);
+   if(r&&r.status===429){const j=await r.clone().json().catch(()=>({}));const x=new Error(j.looops?lpMsg(j.which,j.resetAt):"You've sent a lot of messages for now. Try again later.");x.lp=1;throw x}
+   if(!r||!r.ok)throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.");
    const x=await r.text(),mm=x.match(/^data: (.*)$/m);let o="";try{o=JSON.parse(mm[1]).choices[0].delta.content||""}catch(e){}
    if(!o)throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.");
    if(isKid()&&window.KZ&&!KZ.safe(o))o="Let's talk about something else! 🌟 Want a fun fact about space or animals instead?";
@@ -514,7 +536,7 @@ async function send(){
   think(false);if(isKid()&&window.KZ&&!KZ.safe(out)){out="Let's talk about something else! 🌟 Want a fun fact about space or animals instead?";if(box)box.innerHTML=fmt(out)}if(!box)box=bubble("a",out);
   cur.msgs.push({role:"assistant",content:out});saveP();after(box,out,true);
   }
- catch(e){if(e!=="done"){think(false);{const m=String(e.message||e);bubble("a",/fetch|network|import|load/i.test(m)?"I couldn't reach my brain just now. Check your internet and try again in a moment.":(/busy/.test(m)?m:"Oops: "+m))}}}
+ catch(e){if(e!=="done"){think(false);{const m=String(e.message||e);bubble("a",e&&e.lp?m:/fetch|network|import|load/i.test(m)?"I couldn't reach my brain just now. Check your internet and try again in a moment.":(/busy/.test(m)?m:"Oops: "+m))}}}
  document.body.classList.remove("thinking");busy=false;$("#send").disabled=false;
 }
 window.YAI={ask:async(sys,user,as)=>{const was=mode;if(as)mode=as;try{await ensure();const M=[{role:"system",content:sys+KID}, {role:"user",content:user}];M.json=!as;let o="";for await(const t of stream(M))o+=t;return o}finally{mode=was}},getJson:o=>getJson(o),bad:q=>KIDBAD.test(q)};
@@ -546,7 +568,7 @@ async function makeImg(){
  const msgs=cur.msgs.slice(-6).map(m=>({role:m.role,content:m.content}));
  const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"image",messages:msgs,plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})});
  think(false);
- if(r.status===429){const j=await r.json().catch(()=>({}));const h=Math.max(1,Math.ceil(((+j.resetAt||Date.now())-Date.now())/36e5));bubble("a",j.all?`Today's free images are all used up. More in about ${h} hour${h>1?"s":""}.`:j.error==="img_limit"?`You've made today's ${j.limit} images. You can make more in about ${h} hour${h>1?"s":""}.`:"You've hit your limit for now. Try again later.");return}
+ if(r.status===429){const j=await r.json().catch(()=>({}));const h=Math.max(1,Math.ceil(((+j.resetAt||Date.now())-Date.now())/36e5));bubble("a",j.all?`Today's free images are all used up. More in about ${h} hour${h>1?"s":""}.`:j.error==="img_limit"?`You've made today's ${j.limit} images. You can make more in about ${h} hour${h>1?"s":""}.`:j.looops?lpMsg(j.which,j.resetAt):"You've hit your limit for now. Try again later.");return}
  if(!r.ok)throw new Error("The image maker is busy right now. Try again in a minute.");
  const j=JSON.parse((await r.text()).split("\n")[0].slice(5)),t=j.choices&&j.choices[0].delta.content||"";
  if(!j.image){bubble("a",t);cur.msgs.push({role:"assistant",content:t});saveP();return}
@@ -779,7 +801,7 @@ async function genPanel(what,btn){if(!what||busy)return;busy=true;btn.textConten
  catch(e){alert("Couldn't make that panel: "+(e.message||e))}
  mode=was;busy=false;drawHome()}
 
-drawName();drawLim();setMode("chat");
+drawName();drawLim();setMode("chat");drawLvl();syncLP();
 /* ---- AI+ button in other apps: wait for login, go grown-up without the age question, open the profile on AI+ ---- */
 (function(){if(sessionStorage.getItem("yai-goplus")!=="1")return;let n=0;
  const show=()=>{const pf=document.getElementById("prof"),c=pf&&pf.querySelector(".plus");if(!pf)return;pf.classList.add("on");

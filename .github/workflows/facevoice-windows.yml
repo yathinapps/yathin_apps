@@ -1,0 +1,51 @@
+name: Build FaceVoice Cursor for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["facevoice/**", "facevoice-windows/**", ".github/workflows/facevoice-windows.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: facevoice-windows
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packages
+        run: python -m pip install -U pyinstaller opencv-python mediapipe vosk sounddevice numpy pynput pillow
+      - name: Show versions
+        run: python -m pip list
+      - name: Download models
+        shell: bash
+        run: |
+          set -e
+          mkdir -p models
+          curl -fsSL -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+          curl -fsSL -o vosk.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          unzip -q vosk.zip -d models
+          ls -la models models/vosk-model-small-en-us-0.15
+      - name: Build exe
+        run: python -m PyInstaller --onefile --noconsole --noupx --name FaceVoiceCursor --icon facevoice-windows/FaceVoiceCursor.ico --add-data "facevoice-windows/FaceVoiceCursor.ico;." --add-data "models;models" --collect-all mediapipe --collect-all vosk --collect-all sounddevice --collect-binaries _sounddevice_data --collect-data _sounddevice_data --hidden-import pynput.keyboard._win32 --hidden-import pynput.mouse._win32 facevoice-windows/facevoice_cursor.pyw
+      - name: Self test
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "selftest.txt"
+          $p = Start-Process -FilePath "dist\FaceVoiceCursor.exe" -ArgumentList "--selftest", "`"$out`"" -Wait -PassThru
+          Write-Host "exit code $($p.ExitCode)"
+          if (Test-Path $out) { Get-Content $out } else { Write-Host "no selftest file"; exit 1 }
+          $first = (Get-Content $out -TotalCount 1).Trim()
+          if ($first -ne "OK") { exit 1 }
+          (Get-Item dist\FaceVoiceCursor.exe).Length
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete facevoice-windows --yes --cleanup-tag || true
+          gh release create facevoice-windows dist/FaceVoiceCursor.exe --title "FaceVoice Cursor for Windows" --notes "FaceVoice Cursor: move the mouse with your face, click with a long blink, and control your PC with offline voice commands. Free, works offline, no account. For Windows 10 and 11. Part of Yathin Looops. Created by Yathin Pedamallu." --latest=false

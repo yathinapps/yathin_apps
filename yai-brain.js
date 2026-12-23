@@ -33,12 +33,17 @@
     if (!j || !(j.limit || /limit/.test(typeof j.error === "string" ? j.error : "")) || document.getElementById("yai-lim")) return;
     var t = j.resetAt ? new Date(j.resetAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
     var img = j.error === "img_limit", d = document.createElement("div"); d.id = "yai-lim";
+    // Looops caps: a fixed wait from when the cap was hit; show a live countdown with seconds (server clock via j.now)
+    var cdUntil = !img && j.looops && j.resetAt ? +j.resetAt : 0, skew = j.now ? j.now - Date.now() : 0;
+    function cdFmt(ms) { var s = Math.max(0, Math.ceil(ms / 1e3)), dd = Math.floor(s / 86400); s -= dd * 86400; var h = Math.floor(s / 3600); s -= h * 3600; var m = Math.floor(s / 60); s -= m * 60; return (dd ? dd + "d " : "") + (dd || h ? h + "h " : "") + (dd || h || m ? m + "m " : "") + s + "s" }
+    if (cdUntil) t = "";
     d.style.cssText = "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:99999;max-width:min(460px,calc(100% - 24px));background:#111;color:#fff;border-radius:18px;padding:14px 16px;font:14px/1.5 Geist,Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3)";
-    d.innerHTML = "<b>" + (img ? "Picture limit reached" : "Yathin AI limit reached") + "</b><br>" + (t ? "It resets " + t + ". " : "") + "Remove limits with a one-time " + (plus() ? "$5.99" : "$15.99") + " unlock, " + (plus() ? "" : "get AI+, ") + "or switch to your own Gemini key." +
+    d.innerHTML = "<b>" + (img ? "Picture limit reached" : "Yathin AI limit reached") + "</b><br>" + (cdUntil ? 'Resets in <b class="yai-cd" style="font-variant-numeric:tabular-nums">' + cdFmt(cdUntil - Date.now() - skew) + "</b>" + (j.which === "month" ? " (week and month both start at zero)" : "") + ". " : "") + (t ? "It resets " + t + ". " : "") + "Remove limits with a one-time " + (plus() ? "$5.99" : "$15.99") + " unlock, " + (plus() ? "" : "get AI+, ") + "or switch to your own Gemini key." +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' + '<button data-a="u" style="all:unset;cursor:pointer;background:linear-gradient(90deg,#a855f7,#ec4899);color:#fff;font-weight:700;padding:7px 12px;border-radius:999px">♾️ No limits · ' + (plus() ? "$5.99" : "$15.99") + '</button>' + (plus() ? "" : '<button data-a="p" style="all:unset;cursor:pointer;background:#f5c518;color:#111;font-weight:700;padding:7px 12px;border-radius:999px">✨ AI+</button>') +
       '<button data-a="g" style="all:unset;cursor:pointer;background:#fff;color:#111;font-weight:600;padding:7px 12px;border-radius:999px">Use my Gemini key</button><button data-a="x" style="all:unset;cursor:pointer;padding:7px 10px;opacity:.7">Close</button></div>';
     d.onclick = function (e) { var a = e.target.getAttribute && e.target.getAttribute("data-a"); if (!a) return; d.remove(); if (a === "p") goPlus(); if (a === "u") unlimited(); if (a === "g") window.yaiBrain.set("gemini") };
     document.body.appendChild(d);
+    if (cdUntil) { var ce = d.querySelector(".yai-cd"), ti = setInterval(function () { if (!d.isConnected) { clearInterval(ti); return } var l = cdUntil - Date.now() - skew; ce.textContent = cdFmt(l); if (l <= 0) { clearInterval(ti); d.remove() } }, 1000) }
   }
 
   function bill(body) { return of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ v: 2, mode: "billing", auth: sess() }, body)) }).then(function (r) { return r.json() }) }

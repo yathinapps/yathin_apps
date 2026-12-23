@@ -516,7 +516,13 @@
   function sess() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
   function plus() { try { if (L.getItem("yai-plus") === "1") return true; var c = JSON.parse(L.getItem("yai-plus-st") || "null"); return !!(c && c.u === L.getItem("yai-user") && c.s && c.s.plus) } catch (e) { return false } }
   function AIError(msg, html) { var e = new Error(msg); e.html = html; return e }
+  function cdFmt(ms) { var s = Math.max(0, Math.ceil(ms / 1e3)), d = Math.floor(s / 86400); s -= d * 86400; var h = Math.floor(s / 3600); s -= h * 3600; var m = Math.floor(s / 60); s -= m * 60; return (d ? d + "d " : "") + (d || h ? h + "h " : "") + (d || h || m ? m + "m " : "") + s + "s" }
+  var cdSkew = 0; setInterval(function () { var a = document.querySelectorAll(".sc-cd[data-until]"); for (var i = 0; i < a.length; i++) { var l = +a[i].getAttribute("data-until") - Date.now() - cdSkew; a[i].textContent = cdFmt(l); if (l <= 0) a[i].removeAttribute("data-until") } }, 1000);
   function limitMsg(j) {
+    if (j && j.looops && j.resetAt) {   // Looops cap: fixed wait from when it was hit, shown as a live countdown with seconds
+      cdSkew = j.now ? j.now - Date.now() : 0; var left = cdFmt(+j.resetAt - Date.now() - cdSkew), wm = j.which === "month" ? " (week and month both start at zero)" : "";
+      return AIError("Yathin AI limit reached. It resets in " + left + wm + ".", "<b>Yathin AI limit reached.</b> It resets in <b class=\"sc-cd\" data-until=\"" + (+j.resetAt) + "\" style=\"font-variant-numeric:tabular-nums\">" + left + "</b>" + wm + '. Your board still works: you can keep organizing by hand. <a href="../yathinai/?plus=1" target="_blank" rel="noopener">Get Yathin AI+</a> for bigger limits and shorter waits.');
+    }
     var t = j && j.resetAt ? new Date(j.resetAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
     return AIError("Yathin AI limit reached." + (t ? " It resets " + t + "." : " Try again a bit later."), "<b>Yathin AI limit reached.</b> " + (t ? "It resets " + esc(t) + ". " : "Try again a bit later. ") + 'Your board still works: you can keep organizing by hand. <a href="../yathinai/?plus=1" target="_blank" rel="noopener">See AI+ options</a>');
   }

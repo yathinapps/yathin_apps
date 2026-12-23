@@ -17,7 +17,11 @@ const isKid = () => !!user() && getJ("yai-agefor", {})[user()] === 1;
 const plan = () => "free"; // Yathin AI+ is coming soon: there is no way to unlock it yet
 const WAIT = { free: 12 * 3600e3, plus: 2 * 864e5 };
 const GUEST_MAX = 15;
-const LIM = { chat: 20 * 3600, code: 14 * 3600 }; // existing Free usage limit (active seconds), now with a 12 h wait after it runs out
+/* Looops (counted on the server). Hitting a cap locks Yathin AI for a fixed wait from that moment, then that counter starts at zero
+   (owner's spec 2026-12-23). Free: 3,000 a week (wait 3d 5h 3m) + 5,555 a month (wait 9d 4h 30m). AI+: 19,990 (1 day) + 39,990 (4 days). */
+const cdFmt = ms => { let s = Math.max(0, Math.ceil(ms / 1e3)); const d = Math.floor(s / 86400); s -= d * 86400; const h = Math.floor(s / 3600); s -= h * 3600; const m = Math.floor(s / 60); s -= m * 60; return (d ? d + "d " : "") + (d || h ? h + "h " : "") + (d || h || m ? m + "m " : "") + s + "s" };
+const nf = n => Number(n || 0).toLocaleString("en-US");
+const lpNow = () => Date.now() + (+L.getItem("yai2-lp-skew") || 0);   // server clock
 
 const KID = " The user is a child in Kids Mode for Learning. Use simple words, short friendly answers and a warm tone. No scary, violent, adult, dating, drug, gambling or other grown-up topics: if asked, kindly say it is not a kids topic and suggest a fun related thing to learn instead. Never ask for personal info. Do not tell them to ask a parent in normal answers; only for real safety matters (health, danger, money, meeting people online) gently suggest a trusted grown-up.";
 const KIDBAD = /\b(sex\w*|porn\w*|nude|naked|suicide|self-harm|drugs?|weed|vape|vaping|alcohol|beer|vodka|cigarettes?|guns?|bombs?|gambl\w*|casino|dating|boyfriend|girlfriend)\b/i;
@@ -47,17 +51,19 @@ async function loadGuest() {
 function saveGuest() { setJ("yai2-guestlim", GL); idbSet("guestlim", GL) }
 /* limitHitAt per account (guest accounts are keyed by device id) */
 const acctKey = () => user() || ("guest:" + GL.id);
-function hitAt() { return getJ("yai2-limithit", {})[acctKey()] || (guest() ? GL.hit : 0) }
-function setHit(ts) { const m = getJ("yai2-limithit", {}); m[acctKey()] = ts; setJ("yai2-limithit", m); if (guest()) { GL.hit = ts; saveGuest() } }
+/* a lock = { until, which: "week"|"month"|"requests"|"guest", looops } from the server's 429 (guests: 15 messages, then 12 h) */
+function lockOf() { const l = getJ("yai2-lock", {})[acctKey()]; if (l) return l; return guest() && GL.hit ? { until: GL.hit + WAIT.free, which: "guest" } : null }
+function setLock(j) { const m = getJ("yai2-lock", {}); if (j.now) L.setItem("yai2-lp-skew", String(j.now - Date.now())); const l = { until: +j.resetAt || lpNow() + WAIT[plan()], which: j.looops ? (j.which || "week") : "requests", looops: !!j.looops, carried: !!j.carried }; m[acctKey()] = l; setJ("yai2-lock", m); return l.until }
+function setHit(ts) { if (guest()) { GL.hit = ts; saveGuest() } }
 function lockedUntil() {
-  const h = hitAt(); if (!h) return 0; const until = h + WAIT[plan()];
-  if (Date.now() >= until) { const m = getJ("yai2-limithit", {}); delete m[acctKey()]; setJ("yai2-limithit", m); if (guest()) { GL = { id: GL.id, n: 0, hit: 0 }; saveGuest() } else setJ(K("use"), { chat: 0, code: 0 }); return 0 }
-  return until;
+  const l = lockOf(); if (!l) return 0;
+  if (lpNow() >= l.until) { const m = getJ("yai2-lock", {}); delete m[acctKey()]; setJ("yai2-lock", m); if (guest() && l.which === "guest") { GL = { id: GL.id, n: 0, hit: 0 }; saveGuest() } return 0 }
+  return l.until;
 }
 const offlineOnly = () => SS.getItem("yai2-offnow") === "1" || L.getItem("yai2-offline") === "1" || L.getItem("yai2-online") === "0";
 /* Free usage time: only real activity counts (typing in the last 60 s, or the AI working) */
 const bucket = t => t === "code" || t === "3d" ? "code" : "chat";
-setInterval(() => { if (guest() || tab === "home" || document.hidden || (Date.now() - lastAct > 60000 && !busy) || lockedUntil()) return; const u = getJ(K("use"), { chat: 0, code: 0 }); const b = bucket(tab); u[b] = (u[b] || 0) + 5; setJ(K("use"), u); if (u[b] >= LIM[b]) setHit(Date.now()) }, 5000);
+/* usage is counted in Looops on the server; the page keeps no hour counter */
 
 /* ---------------- history + rolling cross-tab memory ---------------- */
 const hist = t => getJ(K("hist-" + t), []);
@@ -94,7 +100,7 @@ async function ask(mode, msgs, signal, extra) {
   let r;
   try { r = await fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body), signal }) }
   catch (e) { if (signal && signal.aborted) throw e; return fallback(sys, msgs, "I couldn't reach the online AI.") }
-  if (r.status === 429) { const j = await r.json().catch(() => ({})); const reset = +j.resetAt || Date.now() + WAIT[plan()]; setHit(reset - WAIT[plan()]); throw new LimitErr(reset) }
+  if (r.status === 429) { const j = await r.json().catch(() => ({})); throw new LimitErr(setLock(j)) }
   if (r.status === 403) { const j = await r.json().catch(() => ({})); if (j.error === "login_required") { openLogin(); throw new Error("Log in to unlock this mode.") } }
   if (!r.ok) return fallback(sys, msgs, "The online AI is busy right now.");
   const txt = await r.text(); let out = "";
@@ -136,8 +142,8 @@ const PLANS = () => `<section class="plans" id="plans"><h2>Choose Your Plan</h2>
   <li>Smart online AI mode on by default with offline browser fallback</li>
   <li>Access to Chat, Code, 3D, Physics, Learn, and Games once signed in</li>
   <li>Built-in Kids Mode for Learning with parent PIN protection</li>
-  <li>Generous daily use: 20 h of Chat and 14 h of Code · <span class="reset">Limits reset 12 hours after you run out</span></li>
-  <li>Up to 50 hours a month · <span class="reset">after 50 hours, a 4-day break, then a fresh month</span></li></ul></div>
+  <li>3,000 Looops a week · <span class="reset">hit it and Yathin AI pauses for 3d 5h 3m, then your week starts at zero</span></li>
+  <li>5,555 Looops a month · <span class="reset">hit it and Yathin AI pauses for 9d 4h 30m, then your week and month start at zero</span></li></ul></div>
  <div class="plan plus"><img src="yathinai_plus_logo.svg" alt=""><div style="position:absolute;top:22px;right:22px;display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="background:#fef3c7;color:#92400e;font-weight:800;font-size:14px;border-radius:999px;padding:4px 12px;border:1px solid #e9c46a">Save 56% off per month</span><span style="background:#fef3c7;color:#92400e;font-weight:800;font-size:14px;border-radius:999px;padding:4px 12px;border:1px solid #e9c46a">Save 80% off per year</span></div><h3>Yathin AI+</h3><span class="tag">Coming Soon</span>
   <p style="margin:10px 0 4px">Everything in Free, with a <b style="color:#d99a00;font-weight:800">better</b>, more <b style="color:#d99a00;font-weight:800">advanced</b> AI.</p>
   <div class="prices" style="display:flex;gap:22px;flex-wrap:wrap;margin:8px 0 2px">
@@ -148,7 +154,7 @@ const PLANS = () => `<section class="plans" id="plans"><h2>Choose Your Plan</h2>
   <li>Access to <b style="color:#d99a00;font-weight:800">better</b> Chat, Code, 3D, Physics, Learn, and Games once signed in</li>
   <li><b style="color:#d99a00;font-weight:800">Advanced</b> Kids Mode for Learning with parent PIN protection</li>
   <li>5x Larger, more <b style="color:#d99a00;font-weight:800">advanced</b> AI Brain</li>
-  <li>Huge Monthly Limits: <b style="color:#d99a00;font-weight:800">140</b> hours of Chat and <b style="color:#d99a00;font-weight:800">130</b> hours of Code every month with no daily caps · <span class="reset">Limits reset 2 days after you run out</span></li>
+  <li>Huge Limits: <b style="color:#d99a00;font-weight:800">19,990</b> Looops a week and <b style="color:#d99a00;font-weight:800">39,990</b> a month with no daily caps · <span class="reset">hit a cap and you wait only 1 day (week) or 4 days (month)</span></li>
   <li>Prompt-to-Scene 3D &amp; Physics Builder</li>
   <li>One-Click "Explain &amp; Spawn" Lessons</li>
   <li>Cloud Sync &amp; Project Exports (.zip / .stl)</li></ul>
@@ -208,13 +214,13 @@ let lockT = null;
 function lockCard(until) {
   $$(".lockc").forEach(x => x.remove()); clearInterval(lockT);
   const g = guest(); const c = el("div", { class: "lockc", role: "status" });
-  const mo = until - Date.now() > 13 * 36e5; /* longer than the 12-hour window = the monthly 50-hour cap */
-  c.innerHTML = `<img src="yathinai_logo.svg" alt="" style="width:52px;height:52px"><h3 style="margin:6px 0">${mo ? "You've used your 50 free hours this month" : (g ? "You've used your 15 free guest messages" : "You've reached your Free limit")}</h3><div class="cd"></div><p style="color:#6b6880;margin:0 0 12px">${g ? "Log in for more: signed-in Free accounts get much bigger limits and every mode." : "Take a break. Everything you made is saved on this device."}</p><div class="acts" style="justify-content:center"></div>`;
+  const lk = lockOf() || {}, lw = lk.looops ? lk.which : "", mo = lw === "month";
+  c.innerHTML = `<img src="yathinai_logo.svg" alt="" style="width:52px;height:52px"><h3 style="margin:6px 0">${lk.carried ? "Your free plan's Looops cap is still cooling down" : lw ? `You've used this ${mo ? "month's 5,555" : "week's 3,000"} Looops` : (g ? "You've used your 15 free guest messages" : "You've sent a lot of messages for now")}</h3><div class="cd"></div><p style="color:#6b6880;margin:0 0 12px">${g ? "Log in for more: signed-in Free accounts get much bigger limits and every mode." : "Take a break. Everything you made is saved on this device."}</p><div class="acts" style="justify-content:center"></div>`;
   const a = $(".acts", c);
   if (g) a.append(el("button", { class: "btn", onclick: () => openLogin() }, "Log in for more"));
   if (navigator.gpu) a.append(el("button", { class: "btn ghost", onclick: () => { SS.setItem("yai2-offnow", "1"); c.remove(); toast("Offline browser model on for this visit. It downloads once (about 1 GB).") } }, "Use offline browser model"));
   a.append(el("button", { class: "btn ghost", onclick: openPlans }, "See plans"));
-  const tick = () => { const left = until - Date.now(); if (left <= 0) { clearInterval(lockT); lockedUntil(); c.remove(); return } $(".cd", c).textContent = mo ? `Your 4-day break ends in ${fmtLeft(left)}` : `Your ${g ? "guest" : "free"} limit resets in ${fmtLeft(left)}` };
+  const tick = () => { const left = until - lpNow(); if (left <= 0) { clearInterval(lockT); lockedUntil(); c.remove(); return } $(".cd", c).textContent = lw ? `Resets in ${cdFmt(left)}` + (mo ? " (your week and month both start at zero)" : "") : `Your ${g ? "guest" : "free"} limit resets in ${cdFmt(left)}` };
   tick(); lockT = setInterval(tick, 1000); CL && CL.append(c); c.scrollIntoView({ block: "end" });
 }
 
@@ -262,7 +268,7 @@ async function makeImage(h) {
   try {
     const msgs = h.slice(-6).map(m => ({ role: m.role, content: m.content }));
     const r = await fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "image", signedIn: !guest(), auth: sessTok(), messages: msgs }), signal: ctrl.signal });
-    if (r.status === 429) { const j = await r.json().catch(() => ({})); if (j.error === "img_limit") { bubble("a", j.all ? `Today's free images are all used up. More in ${fmtLeft((+j.resetAt || Date.now()) - Date.now())}.` : `You've made today's ${j.limit} images. You can make more in ${fmtLeft((+j.resetAt || Date.now()) - Date.now())}.`); return } const reset = +j.resetAt || Date.now() + WAIT[plan()]; setHit(reset - WAIT[plan()]); throw new LimitErr(reset) }
+    if (r.status === 429) { const j = await r.json().catch(() => ({})); if (j.error === "img_limit") { bubble("a", j.all ? `Today's free images are all used up. More in ${fmtLeft((+j.resetAt || Date.now()) - Date.now())}.` : `You've made today's ${j.limit} images. You can make more in ${fmtLeft((+j.resetAt || Date.now()) - Date.now())}.`); return } throw new LimitErr(setLock(j)) }
     if (r.status === 403) { openLogin("Log in to make images."); throw new Error("Log in to make images.") }
     if (!r.ok) throw new Error("The image maker is busy right now. Try again in a minute.");
     const j = JSON.parse((await r.text()).split("\n")[0].slice(5)); const t = j.choices?.[0]?.delta?.content || "";
@@ -517,6 +523,21 @@ ${c.at ? `<div style="font-size:12px;opacity:.6;margin-top:8px">Last saved ${new
   };
   draw();
 }
+/* Looops meter in the account menu (read only; the countdown ticks every second) */
+let lpMT = null;
+async function lpMeter(box) {
+  clearInterval(lpMT);
+  let j = null; try { const r = await fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "usage", signedIn: !guest(), auth: sessTok() }) }); j = await r.json() } catch (e) { }
+  if (!j || !j.week) { box.textContent = "Looops: couldn't check right now."; return }
+  if (j.now) L.setItem("yai2-lp-skew", String(j.now - Date.now()));
+  const cd = j.cooldown, w = j.week, m = j.month, cap = j.caps || {};
+  const base = `${nf(w.cooldown ? 0 : Math.max(0, w.cap - w.used))} of ${nf(w.cap)} Looops left this week · ${nf(m.cooldown ? 0 : Math.max(0, m.cap - m.used))} of ${nf(m.cap)} this month`;
+  const rule = ` Hit a cap and Yathin AI pauses for ${cdFmt(cap.wcd || 0).replace(/( 0[smh])+$/, "")} (week) or ${cdFmt(cap.mcd || 0).replace(/( 0[smh])+$/, "")} (month), then that counter starts at zero.`;
+  if (cd && cd.resetAt) { const until = cd.resetAt; setLock({ resetAt: until, looops: true, which: cd.which, carried: cd.carried });
+    const draw = () => { const left = until - lpNow(); if (left <= 0) { clearInterval(lpMT); lockedUntil(); box.textContent = "Your Looops are back." + rule; return } box.textContent = `🔒 ${cd.which === "month" ? "Monthly" : "Weekly"} cap hit. Resets in ${cdFmt(left)}. ` + base + "." + rule };
+    draw(); lpMT = setInterval(() => { if (!box.isConnected) { clearInterval(lpMT); return } draw() }, 1000) }
+  else box.textContent = base + "." + rule;
+}
 /* account menu */
 $("#meBtn").onclick = e => { e.stopPropagation(); const a = $("#acct"); if (!a.classList.contains("hidden")) { a.classList.add("hidden"); return } drawAcct(); a.classList.remove("hidden") };
 document.addEventListener("click", e => { const a = $("#acct"); if (!a.classList.contains("hidden") && !a.contains(e.target)) a.classList.add("hidden") });
@@ -524,7 +545,7 @@ function drawAcct() {
   const a = $("#acct"); a.innerHTML = ""; const row = (label, fn, sw) => { const b = el("button", { class: "row", onclick: () => { fn(); if (sw == null) a.classList.add("hidden") } }, label); if (sw != null) b.append(el("span", { class: "sw" + (sw ? " on" : "") })); a.append(b) };
   if (guest()) { a.append(el("h4", {}, "Guest"), el("div", { class: "sub" }, `${Math.max(0, GUEST_MAX - GL.n)} of ${GUEST_MAX} free guest messages left`)); row("Log in / Sign up", () => openLogin()) }
   else { a.append(el("h4", {}, L.getItem("yai-name") || "You"), el("div", { class: "sub" }, user() + " · Free plan"));
-    const u = getJ(K("use"), { chat: 0, code: 0 }); a.append(el("div", { class: "sub" }, `Today: Chat ${Math.round(u.chat / 60)} min of 20 h · Code ${Math.round(u.code / 60)} min of 14 h`));
+    { const us = el("div", { class: "sub" }, "Looops: checking…"); a.append(us); lpMeter(us) }
     row("✏️ Change my name", () => { const n = prompt("What should Yathin AI call you?", L.getItem("yai-name") || ""); if (n != null && n.trim()) { L.setItem("yai-name", n.trim().slice(0, 40)); drawTabs(); toast("Got it, " + n.trim().slice(0, 40) + "!") } });
     row("🧒 Kids Mode for Learning", () => { if (isKid()) parentGate(() => setKid(false)); else if (pinOf()) parentGate(() => setKid(true)); else { setKid(true); setPinModal(true) } a.classList.add("hidden") }, isKid());
     if (!isKid()) { row("📬 Email me Yathin AI news", () => { const on = L.getItem("yai-news") !== "1"; L.setItem("yai-news", on ? "1" : "0"); newsSrv(on); drawAcct() }, L.getItem("yai-news") === "1"); if (!drawAcct.n) { drawAcct.n = 1; newsSrv().then(j => { L.setItem("yai-news", j.on ? "1" : "0") }) } }

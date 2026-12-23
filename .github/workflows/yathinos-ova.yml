@@ -202,6 +202,7 @@ jobs:
           grep -qi '^graphicscontroller="vmsvga"' info.txt
           grep -q '^vram=128' info.txt
           grep -qi '^nic1="nat"' info.txt
+          grep -qE '^macaddress1="080027[0-9A-F]{6}"' info.txt
           grep -q '^boot1="disk"' info.txt
           grep -q '^boot2="dvd"' info.txt
           grep -q "\"SATA-0-0\"=\"$U/Yathin OS/Yathin OS.vdi\"" info.txt

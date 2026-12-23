@@ -60,6 +60,9 @@ with open(vdi, "r+b") as f:
     f.seek(0x198); f.write(u_vdi_mod.bytes_le)    # uuidModify
     f.seek(0x1a8); f.write(b"\0" * 32)            # uuidLinkage + uuidParentModify: no parent
 B = lambda u: "{" + str(u) + "}"
+# A NAT adapter needs a MAC address or the VM fails to power on (VERR_MAIN_CONFIG_CONSTRUCTOR_COM_ERROR
+# in i_configNetworkCtrls). Import Appliance makes one up; a .vbox must carry it. 08:00:27 = VirtualBox OUI.
+mac = "080027" + os.urandom(3).hex().upper()
 
 DESC = (f"Yathin OS {a.version} (Debian 12 + GNOME) by Yathin Pedamallu. Part of Yathin Looops. "
         "Press Start: it boots the live system from the DVD (changes reset on reboot). "
@@ -112,7 +115,7 @@ vbox = f"""<?xml version="1.0"?>
         </Controllers>
       </USB>
       <Network>
-        <Adapter slot="0" enabled="true" type="82540EM">
+        <Adapter slot="0" enabled="true" MACAddress="{mac}" cable="true" type="82540EM">
           <NAT/>
         </Adapter>
       </Network>

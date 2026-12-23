@@ -1,13 +1,20 @@
 name: Yathin OS VirtualBox appliance
 
-# Turns the newest Yathin OS live ISO into a ready-made VirtualBox appliance (.ova)
-# and attaches it to the Yathin OS release. Guide: https://yathinlooops.pages.dev/os/virtualbox/
+# Turns the newest Yathin OS live ISO into a ready-to-run VirtualBox machine (.zip with a .vbox,
+# the unchanged ISO as its DVD and an empty 25 GB VDI) and attaches it to the Yathin OS release.
+# No "Import Appliance": the user unzips and double-clicks the .vbox. The old .ova made VirtualBox
+# inflate the whole ISO into a new disk first (minutes at 0 % on slow or scanned disks).
+# Guide: https://yathinlooops.pages.dev/os/virtualbox/
 on:
   workflow_dispatch:
     inputs:
       tag:
         description: "Release to read the ISO from and upload the .ova to"
         default: yathinos-v0.1
+      ova_compare:
+        description: "Also build the old .ova and time its import against the .zip (not uploaded)"
+        type: boolean
+        default: false
   release:
     types: [published]
   # The ISO workflow replaces every asset of the release when it rebuilds, so rebuild the .ova after it.
@@ -25,7 +32,7 @@ concurrency:
 
 jobs:
   ova:
-    name: Build, test and publish the .ova
+    name: Build, test and publish the VirtualBox .zip
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'yathinos-v')) ||
@@ -77,29 +84,45 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-            qemu-utils qemu-system-x86 ovmf python3-pil libxml2-utils >/dev/null
+            qemu-utils qemu-system-x86 ovmf python3-pil libxml2-utils unzip >/dev/null
           qemu-img --version | head -1
 
-      - name: Build the .ova (ISO → VirtualBox-layout streamOptimized VMDK + empty 25 GB disk + OVF + manifest)
+      - name: Build the VirtualBox machine .zip (.vbox + unchanged ISO as DVD + empty 25 GB VDI)
         run: |
-          python3 .github/yathinos-ova/make_ova.py "$WORK/$ISO" "$VERSION" "$WORK/out" | tee $WORK/make.json
-          OVA="yathinos-$VERSION-virtualbox.ova"
-          echo "OVA=$OVA" >> $GITHUB_ENV
+          python3 .github/yathinos-ova/make_vbox_zip.py "$WORK/$ISO" "$VERSION" "$WORK/out"
+          ZIP="yathinos-$VERSION-virtualbox.zip"
+          echo "ZIP=$ZIP" >> $GITHUB_ENV
           ls -la $WORK/out
+          # how much a general compressor could still save on the ISO (it is xz squashfs already)
+          echo "ISO $(stat -c %s "$WORK/$ISO") bytes; gzip -1 of it: $(gzip -1 -c "$WORK/$ISO" | wc -c) bytes" | tee $WORK/compress.txt
 
-      - name: Check the OVF structure, manifest and sizes
+      - name: Check the .zip (layout, ISO byte-identical, VDI, .vbox XML)
         run: |
+          set -e
           cd $WORK/out
-          xmllint --noout yathinos-$VERSION-virtualbox.ovf
-          python3 $GITHUB_WORKSPACE/.github/yathinos-ova/check_ova.py "$OVA"
-          qemu-img compare -f raw -F vmdk "$WORK/$ISO" "yathinos-$VERSION-virtualbox-disk1.vmdk"
-          # qemu must agree on both capacities (OVF ovf:capacity = ISO size and 25 GiB)
-          [ "$(qemu-img info --output=json yathinos-$VERSION-virtualbox-disk1.vmdk | python3 -c 'import json,sys;print(json.load(sys.stdin)["virtual-size"])')" = "$(stat -c %s "$WORK/$ISO")" ]
-          [ "$(qemu-img info --output=json yathinos-$VERSION-virtualbox-disk2.vmdk | python3 -c 'import json,sys;print(json.load(sys.stdin)["virtual-size"])')" = "26843545600" ]
-          SIZE=$(stat -c %s "$OVA"); echo "OVA size: $SIZE bytes"
-          [ "$SIZE" -lt 2000000000 ] || { echo "::error::$OVA is over GitHub's 2 GB asset limit"; exit 1; }
+          rm -rf stage
+          unzip -lv "$ZIP"
+          unzip -tq "$ZIP"
+          mkdir -p chk && cd chk && unzip -q ../"$ZIP"
+          D="Yathin OS"
+          [ "$(ls "$D" | sort | tr '\n' '|')" = "README.txt|Yathin OS.vbox|Yathin OS.vdi|$ISO|" ] || { ls -la "$D"; echo "::error::unexpected files in the zip"; exit 1; }
+          cmp "$D/$ISO" "$WORK/$ISO" && echo "ISO in the zip is byte-identical"
+          xmllint --noout "$D/Yathin OS.vbox"
+          grep -q "location=\"$ISO\"" "$D/Yathin OS.vbox"
+          qemu-img check -f vdi "$D/Yathin OS.vdi"
+          [ "$(qemu-img info --output=json "$D/Yathin OS.vdi" | python3 -c 'import json,sys;print(json.load(sys.stdin)["virtual-size"])')" = "26843545600" ]
+          SIZE=$(stat -c %s ../"$ZIP"); echo "ZIP size: $SIZE bytes"
+          [ "$SIZE" -lt 2000000000 ] || { echo "::error::$ZIP is over GitHub's 2 GB asset limit"; exit 1; }
+          echo "UNZIPPED=$WORK/out/chk" >> $GITHUB_ENV
 
-      - name: Boot test the VMDK in QEMU (~90 s) and take screenshots
+      - name: Old .ova for comparison (only when ova_compare is set; not uploaded)
+        if: github.event.inputs.ova_compare == 'true'
+        run: |
+          python3 .github/yathinos-ova/make_ova.py "$WORK/$ISO" "$VERSION" "$WORK/ova" > $WORK/ova.json
+          ls -la $WORK/ova
+          echo "OVA=$WORK/ova/yathinos-$VERSION-virtualbox.ova" >> $GITHUB_ENV
+
+      - name: Boot test in QEMU the way VirtualBox will (empty disk first, then the ISO as DVD)
         timeout-minutes: 10
         run: |
           ACCEL="-accel tcg"
@@ -111,11 +134,10 @@ jobs:
           fi
           echo "accel: $ACCEL"
           mkdir -p shots
-          D=$WORK/out/yathinos-$VERSION-virtualbox
-          # same as -hda disk1 (-hdb disk2), but snapshot=on so the streamOptimized files are never written
-          qemu-system-x86_64 $ACCEL -m 4096 -smp 2 -vga std -display none \
-            -drive file=$D-disk1.vmdk,format=vmdk,if=ide,index=0,media=disk,snapshot=on \
-            -drive file=$D-disk2.vmdk,format=vmdk,if=ide,index=1,media=disk,snapshot=on \
+          D="$UNZIPPED/Yathin OS"
+          qemu-system-x86_64 $ACCEL -m 4096 -smp 2 -vga std -display none -boot order=cd \
+            -drive "file=$D/Yathin OS.vdi,format=vdi,if=ide,index=0,media=disk,snapshot=on" \
+            -drive "file=$D/$ISO,format=raw,if=ide,index=2,media=cdrom,readonly=on" \
             -monitor unix:/tmp/qmon,server,nowait -netdev user,id=n0 -device e1000,netdev=n0 &
           QPID=$!
           mon() { echo "$1" | python3 -c "
@@ -126,51 +148,69 @@ jobs:
           shot qemu-00-bootmenu; mon "sendkey ret"
           sleep 33; shot qemu-45s
           sleep 45; shot qemu-90s
-          sleep 30; shot qemu-120s
           kill -0 $QPID || { echo "::error::QEMU died during boot"; exit 1; }
           kill $QPID || true
-          python3 - <<'EOF'
+          python3 - <<'PY'
           from PIL import Image
-          im = Image.open("shots/qemu-90s.png").convert("RGB").resize((160, 100))
+          im = Image.open("shots/qemu-00-bootmenu.png").convert("RGB").resize((160, 100))
           colors = len(set(im.getdata()))
-          print(f"90 s screenshot: {colors} distinct colours in a 160x100 thumbnail")
-          if colors < 8:
-              print("::warning::the 90 s screenshot looks blank")
-          EOF
+          print(f"boot menu screenshot: {colors} distinct colours")
+          if colors < 4:
+              raise SystemExit("::error::no boot menu: the empty disk did not fall through to the DVD")
+          PY
           ls -la shots
 
-      - name: Install VirtualBox (headless) for an import test
+      - name: Install VirtualBox (headless) for a register/import test
         id: vbox
         continue-on-error: true
         timeout-minutes: 15
         run: |
-          wget -qO- https://www.virtualbox.org/download/oracle_vbox_2016.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/oracle-virtualbox-2016.gpg
-          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/oracle-virtualbox-2016.gpg] https://download.virtualbox.org/virtualbox/debian $(. /etc/os-release; echo $VERSION_CODENAME) contrib" \
-            | sudo tee /etc/apt/sources.list.d/virtualbox.list >/dev/null
-          sudo apt-get update -q
+          ok=
+          for i in 1 2 3; do
+            if curl -fsSL --retry 3 https://www.virtualbox.org/download/oracle_vbox_2016.asc -o /tmp/vbox.asc && grep -q 'BEGIN PGP' /tmp/vbox.asc; then ok=1; break; fi
+            sleep 10
+          done
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q "linux-headers-$(uname -r)" >/dev/null || true
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q virtualbox-7.1 >/dev/null || \
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q virtualbox >/dev/null || true
+          if [ -n "$ok" ]; then
+            sudo gpg --dearmor --yes -o /usr/share/keyrings/oracle-virtualbox-2016.gpg /tmp/vbox.asc
+            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/oracle-virtualbox-2016.gpg] https://download.virtualbox.org/virtualbox/debian $(. /etc/os-release; echo $VERSION_CODENAME) contrib" \
+              | sudo tee /etc/apt/sources.list.d/virtualbox.list >/dev/null
+            sudo apt-get update -q
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q virtualbox-7.1 >/dev/null || true
+          fi
+          # fallback: Ubuntu's own VirtualBox 7.0 (multiverse)
+          command -v VBoxManage >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q virtualbox >/dev/null || true
           VBoxManage --version
 
-      - name: VirtualBox import test (dry run, then a real import)
+      - name: VirtualBox test — unzip + register (new) vs Import Appliance (old), timed
         if: steps.vbox.outcome == 'success'
         run: |
           set -o pipefail
-          cd $WORK/out
-          VBoxManage import "$OVA" --dry-run 2>&1 | tee dry.txt
-          grep -q 'Yathin OS' dry.txt
-          mkdir -p $WORK/vbx
-          VBoxManage import "$OVA" --vsys 0 --vmname "Yathin OS test" --basefolder $WORK/vbx 2>&1 | tee import.txt
-          VBoxManage showvminfo "Yathin OS test" --machinereadable > info.txt
-          grep -E '^(ostype|memory|cpus|graphicscontroller|vram|audio|audio_out|nic1|storagecontrollername0|"SATA-[01]-0")=' info.txt
+          ms() { date +%s%3N; }
+          U=$WORK/user; rm -rf $U; mkdir -p $U
+          t0=$(ms); unzip -q "$WORK/out/$ZIP" -d $U; t1=$(ms)
+          VBoxManage registervm "$U/Yathin OS/Yathin OS.vbox"; t2=$(ms)
+          echo "unzip: $((t1-t0)) ms   registervm: $((t2-t1)) ms" | tee $WORK/timing.txt
+          VBoxManage showvminfo "Yathin OS" --machinereadable > info.txt
+          grep -E '^(ostype|memory|cpus|graphicscontroller|vram|audio|nic1|boot1|boot2|"SATA-[01]-0")=' info.txt
           grep -q '^memory=4096' info.txt
           grep -q '^cpus=2' info.txt
           grep -qi '^graphicscontroller="vmsvga"' info.txt
           grep -q '^vram=128' info.txt
           grep -qi '^nic1="nat"' info.txt
-          grep -q '"SATA-1-0"=' info.txt
-          cp dry.txt import.txt info.txt $GITHUB_WORKSPACE/shots/ 2>/dev/null || true
+          grep -q '^boot1="disk"' info.txt
+          grep -q '^boot2="dvd"' info.txt
+          grep -q "\"SATA-0-0\"=\"$U/Yathin OS/Yathin OS.vdi\"" info.txt
+          grep -q "\"SATA-1-0\"=\"$U/Yathin OS/$ISO\"" info.txt
+          VBoxManage showmediuminfo disk "$U/Yathin OS/Yathin OS.vdi" | grep -E 'UUID|Format|Capacity|State|In use'
+          VBoxManage showmediuminfo disk "$U/Yathin OS/Yathin OS.vdi" | grep -qi 'State:.*created'
+          if [ -n "$OVA" ]; then
+            t3=$(ms)
+            VBoxManage import "$OVA" --vsys 0 --vmname "Yathin OS ova" --basefolder $WORK/vbx 2>&1 | tail -2
+            t4=$(ms)
+            echo "old .ova Import Appliance: $((t4-t3)) ms" | tee -a $WORK/timing.txt
+          fi
+          mkdir -p shots; cp info.txt $WORK/timing.txt $WORK/compress.txt shots/
 
       - name: VirtualBox boot test (best effort; needs the vboxdrv module)
         if: steps.vbox.outcome == 'success'
@@ -179,30 +219,34 @@ jobs:
         run: |
           sudo modprobe -r kvm_intel kvm_amd kvm 2>/dev/null || true
           sudo /sbin/vboxconfig >/dev/null 2>&1 || true
-          VBoxManage startvm "Yathin OS test" --type headless
-          sleep 90
-          VBoxManage controlvm "Yathin OS test" screenshotpng $GITHUB_WORKSPACE/shots/virtualbox-90s.png
-          VBoxManage controlvm "Yathin OS test" poweroff || true
+          VBoxManage startvm "Yathin OS" --type headless
+          sleep 20
+          VBoxManage controlvm "Yathin OS" screenshotpng $GITHUB_WORKSPACE/shots/virtualbox-20s-bootmenu.png
+          sleep 70
+          VBoxManage controlvm "Yathin OS" screenshotpng $GITHUB_WORKSPACE/shots/virtualbox-90s.png
+          VBoxManage controlvm "Yathin OS" poweroff || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ova-boot-shots
+          name: vbox-boot-shots
           path: shots/
           if-no-files-found: ignore
 
-      - name: Upload the .ova to the release (replacing any older one)
+      - name: Upload the .zip to the release (replacing the old .ova and older zips)
         run: |
           cd $WORK/out
-          for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '\.ova(\.sha256)?$' || true); do
-            if [ "$a" != "$OVA" ] && [ "$a" != "$OVA.sha256" ]; then gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y; fi
+          for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '(\.ova|-virtualbox\.zip)(\.sha256)?$' || true); do
+            if [ "$a" != "$ZIP" ] && [ "$a" != "$ZIP.sha256" ]; then gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y; fi
           done
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$OVA" "$OVA.sha256" --clobber
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$ZIP" "$ZIP.sha256" --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets \
-            -q '.assets[] | select(.name|test("\\.ova")) | .name + "  " + (.size|tostring) + "  " + .url'
+            -q '.assets[] | select(.name|test("virtualbox")) | .name + "  " + (.size|tostring) + "  " + .url'
           {
-            echo "### Yathin OS VirtualBox appliance"
+            echo "### Yathin OS VirtualBox machine"
             echo "- ISO: \`$ISO\`"
-            echo "- OVA: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$OVA ($(stat -c %s "$OVA") bytes)"
-            echo "- SHA-256: \`$(cut -d' ' -f1 "$OVA.sha256")\`"
+            echo "- ZIP: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ZIP ($(stat -c %s "$ZIP") bytes)"
+            echo "- SHA-256: \`$(cut -d' ' -f1 "$ZIP.sha256")\`"
+            [ -f $WORK/timing.txt ] && sed 's/^/- /' $WORK/timing.txt
+            sed 's/^/- /' $WORK/compress.txt
           } >> $GITHUB_STEP_SUMMARY

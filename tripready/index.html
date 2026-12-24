@@ -132,7 +132,7 @@ li:before{content:"";position:absolute;left:6px;top:16px;width:8px;height:8px;bo
 
   <section class="card search" id="guide">
     <div class="srow">
-      <input id="place" class="inp" placeholder="Where are you going? e.g. Bali, Paris, Goa, Yosemite" autocomplete="off">
+      <input id="place" class="inp" maxlength="200" placeholder="Where are you going? e.g. Bali, Paris, Goa, Yosemite" autocomplete="off">
       <button id="go" class="btn" type="button">Get my guide ✈️</button>
       <button id="here" class="btn here" type="button">📍 I'm here</button>
     </div>
@@ -158,7 +158,7 @@ li:before{content:"";position:absolute;left:6px;top:16px;width:8px;height:8px;bo
       <button>Plan 3 days here</button>
     </div>
     <div class="srow" style="margin-top:10px">
-      <input id="q" class="inp" placeholder="Ask anything about travel…" autocomplete="off">
+      <input id="q" class="inp" maxlength="1000" placeholder="Ask anything about travel…" autocomplete="off">
       <button id="send" class="btn" type="button">Send</button>
     </div>
   </section>
@@ -178,8 +178,10 @@ var MODELS=["gemini-flash-latest","gemini-flash-lite-latest","gemini-3.8-flash",
 async function gem(contents,json){var key=getKey();var body={contents:contents,generationConfig:{maxOutputTokens:json?4096:1500,thinkingConfig:{thinkingLevel:"minimal"}}};if(json)body.generationConfig.responseMimeType="application/json";var last="";
  for(var i=0;i<MODELS.length;i++){try{var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},45000);
   var r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+MODELS[i]+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl.signal});clearTimeout(tm);
-  var j=await r.json().catch(function(){return{}});if(r.ok){var c=((j.candidates||[])[0]||{}).content;var t=c&&c.parts?c.parts.map(function(p){return p.text||""}).join(""):"";if(t)return t;last="Empty answer";continue}
-  last=(j.error&&j.error.message)||j.error||("Error "+r.status);if(r.status===403||(r.status===400&&/key/i.test(last)))throw Object.assign(new Error(last),{fatal:1})}catch(e){if(e.fatal)throw e;last=e.name==="AbortError"?"Timed out":(e.message||"Network error")}}
+  var j=await r.json().catch(function(){return{}});if(r.ok){var c=((j.candidates||[])[0]||{}).content;var t=c&&c.parts?c.parts.map(function(p){return p.text||""}).join(""):"";if(t)return t;last="The AI didn't answer that one. Try asking another way.";continue}
+  // a usage limit is the same for every backup model: stop instead of trying 4 more
+  if(r.status===429)throw Object.assign(new Error("Yathin AI's limit is reached for now. Try again later (see the note on screen)."),{fatal:1});
+  last=r.status>=500?"The AI is busy right now. Try again in a minute.":String((j.error&&j.error.message)||j.error||("Error "+r.status));if(r.status===403||(r.status===400&&/key/i.test(last)))throw Object.assign(new Error(last),{fatal:1})}catch(e){if(e.fatal)throw e;if(e instanceof TypeError)throw Object.assign(new Error("couldn't reach the internet. Check your connection and try again."),{fatal:1});last=e.name==="AbortError"?"Timed out":(e.message||"Network error")}}
  throw new Error(last||"The AI is busy. Try again in a minute.")}
 var WX={0:["☀️","Clear"],1:["🌤️","Mostly clear"],2:["⛅","Partly cloudy"],3:["☁️","Cloudy"],45:["🌫️","Fog"],48:["🌫️","Fog"],51:["🌦️","Drizzle"],53:["🌦️","Drizzle"],55:["🌦️","Drizzle"],61:["🌧️","Rain"],63:["🌧️","Rain"],65:["🌧️","Heavy rain"],66:["🌧️","Freezing rain"],67:["🌧️","Freezing rain"],71:["🌨️","Snow"],73:["🌨️","Snow"],75:["❄️","Heavy snow"],77:["🌨️","Snow"],80:["🌦️","Showers"],81:["🌧️","Showers"],82:["⛈️","Heavy showers"],85:["🌨️","Snow showers"],86:["❄️","Snow showers"],95:["⛈️","Thunderstorm"],96:["⛈️","Thunderstorm"],99:["⛈️","Thunderstorm"]};
 async function geocode(name){try{var r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&addressdetails=1&q="+encodeURIComponent(name));var j=await r.json();var g=j[0];if(g){var ad=g.address||{};return {name:g.name||name,label:g.display_name.split(", ").length>4?[g.name,ad.state!==g.name?ad.state:"",ad.country].filter(Boolean).join(", "):g.display_name,lat:+g.lat,lon:+g.lon,country:ad.country}}}catch(e){}
@@ -237,20 +239,20 @@ function render(p,w,d,start,days){var html='<div class="toprow"><div class="card
 async function guide(p){showErr("");if(needKey())return showErr("Pick Yathin AI or add a Gemini key at the top first.");
  var start=$("when").value||new Date().toISOString().slice(0,10),days=+$("days").value||3;
  $("go").disabled=$("here").disabled=true;
- try{if(p.lat==null){status("Finding "+p.name+"…");p=await geocode(p.name)}PLACE=p;status("Checking the weather in "+p.label+"…");var w=await weather(p);
+ try{if(p.lat==null){status("Finding "+p.name+"…");p=await geocode(p.name);if(!p)throw new Error("couldn't find that place. Check the spelling or try a nearby city.")}PLACE=p;status("Checking the weather in "+p.label+"…");var w=await weather(p);
   status("Building your guide for "+p.label+"… ✈️");var wx=wxSummary(w,start,days);var rr=await Promise.all([part(p,wx,start,days,1),part(p,wx,start,days,2),part(p,wx,start,days,3).catch(function(){return{}})]);var d=Object.assign({},rr[0],rr[1],rr[2]);if(!d.carry&&!d.sights)throw new Error("The AI's answer was not readable. Press the button again.");render(p,w,d,start,days);status("");try{localStorage.setItem("tr-last",JSON.stringify({p:p,d:d,start:start,days:days}))}catch(e){}}
  catch(e){status("");showErr("Couldn't build the guide: "+e.message)}finally{$("go").disabled=$("here").disabled=false}}
-$("go").onclick=function(){var v=$("place").value.trim();if(!v)return showErr("Type a place first, or tap I'm here.");guide({name:v})};
+$("go").onclick=function(){if($("go").disabled)return;var v=$("place").value.trim().slice(0,200);if(!v)return showErr("Type a place first, or tap I'm here.");guide({name:v})};
 $("place").addEventListener("keydown",function(e){if(e.key==="Enter")$("go").click()});
 function locate(){showErr("");if(!navigator.geolocation)return showErr("This device can't share its location. Type the place instead.");status("Finding where you are… 📍");
  navigator.geolocation.getCurrentPosition(async function(pos){try{var p=await reverse(pos.coords.latitude,pos.coords.longitude);$("place").value=p.label;guide(p)}catch(e){status("");showErr("Couldn't name this place. Type it instead.")}},function(){status("");showErr("Location is blocked. Allow it in your browser, or type the place.")},{enableHighAccuracy:false,timeout:15000,maximumAge:600000})}
 $("here").onclick=locate;
 $("auto").checked=localStorage.getItem("tr-auto")==="1";$("auto").onchange=function(){localStorage.setItem("tr-auto",this.checked?"1":"0");if(this.checked)locate()};
 $("when").value=new Date().toISOString().slice(0,10);
-(function(){if(localStorage.getItem("tr-auto")==="1"){locate();return}try{var l=JSON.parse(localStorage.getItem("tr-last")||"null");if(l&&l.p&&typeof l.p==="object"&&l.p.label&&l.d&&typeof l.d==="object"){PLACE=l.p;$("place").value=l.p.label;weather(l.p).then(function(w){render(l.p,w,l.d,new Date().toISOString().slice(0,10)>l.start?new Date().toISOString().slice(0,10):l.start,l.days);window.scrollTo(0,0);if(getKey().length>=20){var st=new Date().toISOString().slice(0,10)>l.start?new Date().toISOString().slice(0,10):l.start,wx_=wxSummary(w,st,l.days),fix=function(x,keep){if(!x)return;keep.forEach(function(k){if(x[k])l.d[k]=x[k]});localStorage.setItem("tr-last",JSON.stringify(l));window.__q=1;render(l.p,w,l.d,st,l.days);window.__q=0};if(!l.d.modes&&!l.d.emergency)part(l.p,wx_,st,l.days,3).then(function(x){fix(x,["airport","around","modes","emergency","websites","travel_apps","food_apps","extra"])}).catch(function(){});if(!l.d.explore)part(l.p,wx_,st,l.days,1).then(function(x){fix(x,["explore"])}).catch(function(){})}})}}catch(e){}})();
+(function(){if(localStorage.getItem("tr-auto")==="1"){locate();return}try{var l=JSON.parse(localStorage.getItem("tr-last")||"null");if(l&&l.p&&typeof l.p==="object"&&typeof l.p.label==="string"&&isFinite(l.p.lat)&&isFinite(l.p.lon)&&l.d&&typeof l.d==="object"&&/^\d{4}-\d{2}-\d{2}$/.test(l.start)&&!isNaN(new Date(l.start))&&(l.days=Math.min(30,Math.max(1,parseInt(l.days)||3)))){l.p.lat=+l.p.lat;l.p.lon=+l.p.lon;PLACE=l.p;$("place").value=l.p.label;weather(l.p).then(function(w){render(l.p,w,l.d,new Date().toISOString().slice(0,10)>l.start?new Date().toISOString().slice(0,10):l.start,l.days);window.scrollTo(0,0);if(getKey().length>=20){var st=new Date().toISOString().slice(0,10)>l.start?new Date().toISOString().slice(0,10):l.start,wx_=wxSummary(w,st,l.days),fix=function(x,keep){if(!x)return;keep.forEach(function(k){if(x[k])l.d[k]=x[k]});localStorage.setItem("tr-last",JSON.stringify(l));window.__q=1;render(l.p,w,l.d,st,l.days);window.__q=0};if(!l.d.modes&&!l.d.emergency)part(l.p,wx_,st,l.days,3).then(function(x){fix(x,["airport","around","modes","emergency","websites","travel_apps","food_apps","extra"])}).catch(function(){});if(!l.d.explore)part(l.p,wx_,st,l.days,1).then(function(x){fix(x,["explore"])}).catch(function(){})}})}}catch(e){}})();
 /* chat */
 function addMsg(who,t){var d=document.createElement("div");d.className="msg "+who;d.textContent=t;$("log").appendChild(d);$("log").scrollTop=1e9;return d}
-async function send(q){q=(q||$("q").value).trim();if(!q)return;$("q").value="";if(needKey()){addMsg("ai","Pick Yathin AI or add a Gemini key at the top first.");return}
+async function send(q){if($("send").disabled)return;q=String(q||$("q").value).trim().slice(0,1000);if(!q)return;$("q").value="";if(needKey()){addMsg("ai","Pick Yathin AI or add a Gemini key at the top first.");return}
  addMsg("me",q);CHAT.push({role:"user",parts:[{text:q}]});var w=addMsg("ai","Thinking… ✈️");$("send").disabled=true;
  var sys="You are Trip Ready's friendly travel expert. Help the user decide where to go and plan trips anywhere in the world. Be specific, practical and brief (under 150 words), plain text, no markdown symbols."+(PLACE?" The user is looking at "+PLACE.label+".":"");
  try{var t=await gem([{role:"user",parts:[{text:sys}]},{role:"model",parts:[{text:"Got it."}]}].concat(CHAT.slice(-12)),false);t=t.replace(/\*\*|##+ ?/g,"").trim();w.textContent=t;CHAT.push({role:"model",parts:[{text:t}]})}

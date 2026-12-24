@@ -1,4 +1,4 @@
-# Yathin OS 0.2.5
+# Yathin OS 0.2.6
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -16,6 +16,23 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About (with the opt-in anonymous usage count switch). |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
 | **Apps** | Prism (the browser; Firefox ESR if Prism is missing), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+
+## New in 0.2.6
+- **Free 3-day Yathin AI+ trial for saying yes to the usage count** (separate from the 7-day AI+ trial; once per
+  Yathin AI account, 18+ only, Kids accounts are never asked). The question now also says: *"Say yes and get a free
+  3-day Yathin AI+ trial (separate from the 7-day trial). Sign in to Yathin AI to use it — you have 90 days."*
+  "No thanks" is still the default.
+  - Signed in to Yathin AI on this account when you say yes: the trial starts right away
+    (`POST /plus/os-trial {auth, consent:true}` to the Yathin AI worker).
+  - Not signed in: Yathin OS gets a single-use claim (`POST /plus/os-claim {consent:true}`), keeps it in
+    `~/.config/yathinos/ai-trial.json` (0600) and, once you sign in to Yathin AI within 90 days, redeems it
+    (`POST /plus/os-trial {auth, claim}`) and shows *"Your 3-day AI+ trial is on"*. After 90 days it's dropped silently.
+  - The Yathin AI sign-in is read (read only, never logged) from the browser that holds it: the
+    `yai-user`/`yai2-sess` localStorage of yathinlooops.pages.dev in Chrome/Chromium (the Yathin AI web window) or
+    Cue Prism, using a small built-in LevelDB reader (`usr/lib/yathinos/yai_session.py`). Checked at every login and
+    once a minute while logged in (only after the browser's storage changes).
+  - Answers become short notifications (already used, already AI+, 18+ only, offer ended, try again later);
+    nothing ever blocks the desktop. Code: `os_trial.py`; tests: `tests/test_os_trial.py`.
 
 ## New in 0.2.5
 - **Opt-in anonymous usage count**: about 20 seconds after the first login, Yathin OS asks once: *"Help Yathin

@@ -33,7 +33,7 @@
 <main>
   <a class="top" href="./"><img src="yathinos_icon.svg" alt="">Yathin OS</a>
   <h1>Privacy</h1>
-  <p class="muted">Effective December 22, 2026 · Yathin OS 0.2.5 and newer</p>
+  <p class="muted">Effective December 23, 2026 · Yathin OS 0.2.6 and newer (the usage count started in 0.2.5)</p>
 
   <p>Yathin OS is a free operating system created by Yathin Pedamallu, part of Yathin Looops. It has no ads and no tracking, and we don't sell or share any data.</p>
 
@@ -46,6 +46,14 @@
   </ul>
   <p>Each one is a single web request with nothing in it but the counter's name (for example <code>https://abacus.jasoncameron.dev/hit/praveenp-yathinos/installs</code>). It carries no name, account, email, hardware details, ID or anything you've typed. The counter is run by the free <a href="https://jasoncameron.dev/abacus/" target="_blank" rel="noopener">Abacus</a> service; like any website it sees the request come in, but we never receive or save your IP address. All we ever see is the totals.</p>
   <p>You can change your answer any time in <strong>Yathin Settings → About → Send anonymous usage count</strong>, or in the Terminal with <code>/usr/lib/yathinos/usage-count --set no</code> (or <code>--set yes</code>). Kids accounts are never asked.</p>
+
+  <h2 id="ai-plus-trial">Free 3-day Yathin AI+ trial for saying yes</h2>
+  <p>Since Yathin OS 0.2.6 the question also says: <em>“Say yes and get a free 3-day Yathin AI+ trial (separate from the 7-day trial). Sign in to Yathin AI to use it — you have 90 days.”</em> <strong>No thanks</strong> is still the default, and saying no changes nothing else. The trial is only for people signed in to Yathin AI, once per Yathin AI account, and only for people 18 and older.</p>
+  <ul>
+    <li><strong>Already signed in to Yathin AI</strong> on Yathin OS: the trial starts right away. Yathin OS sends your Yathin AI sign-in to the Yathin AI server once, the same way the Yathin AI website does, so the server knows which account gets the trial.</li>
+    <li><strong>Not signed in yet</strong>: Yathin OS asks the Yathin AI server for a one-time “claim” code (nothing about you is sent) and keeps it on your computer for 90 days. When you sign in to Yathin AI on Yathin OS within those 90 days, it uses the code and tells you “Your 3-day AI+ trial is on”. After 90 days the code is simply deleted.</li>
+  </ul>
+  <p>To find your sign-in, Yathin OS only reads the Yathin AI sign-in that your browser (Prism, Chrome or Chromium) already keeps for yathinlooops.pages.dev, on your own computer. It doesn't read anything else, and it never saves or shows the sign-in. The trial is separate from the anonymous usage count: the counter still gets nothing but +1.</p>
 
   <h2>Other things that use the internet</h2>
   <p>Some parts of Yathin OS go online only when you use them: Yathin AI sends your question to answer it, Feedback &amp; Help sends what you write when you press send, and Updates checks GitHub for a new version. The Scam Guard in Yathin Shield works offline on your computer.</p>

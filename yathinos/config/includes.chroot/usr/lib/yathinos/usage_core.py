@@ -36,7 +36,9 @@ KIDS_LIST = os.environ.get("YATHIN_KIDS_LIST", "/var/lib/yathinos/kids-users")
 
 DIALOG_TITLE = "Help Yathin count how many people use Yathin OS?"
 DIALOG_BODY = ("It sends one anonymous \u201chello\u201d with no name, no IP saved by us, nothing about you. "
-               "You can change this in Yathin Settings.")
+               "You can change this in Yathin Settings.\n\n"
+               "Say yes and get a free 3-day Yathin AI+ trial (separate from the 7-day trial). "
+               "Sign in to Yathin AI to use it \u2014 you have 90 days.")
 YES_LABEL = "Yes, count me"
 NO_LABEL = "No thanks"
 SETTING_TITLE = "Send anonymous usage count"

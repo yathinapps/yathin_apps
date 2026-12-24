@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.5-amd64.iso
+  ISO: yathinos-0.2.6-amd64.iso
 
 jobs:
   t2-driver:
@@ -61,7 +61,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
             python3 python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-4.0 gir1.2-gtk-3.0 gir1.2-adw-1 python3-pil python3-evdev \
             xvfb x11-apps imagemagick fonts-roboto papirus-icon-theme adwaita-icon-theme librsvg2-common dbus-x11 \
-            gir1.2-webkit-6.0 desktop-file-utils
+            gir1.2-webkit-6.0 desktop-file-utils chromium
       - name: Compile + unit tests
         run: |
           python3 -m py_compile yathinos/config/includes.chroot/usr/lib/yathinos/*.py yathinos/art/gen_art.py yathinos/tests/*.py
@@ -329,9 +329,12 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.5 (amd64)"
+            echo "## Yathin OS 0.2.6 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
+            echo
+            echo "New in 0.2.6: say yes to the anonymous usage count and get a free 3-day Yathin AI+ trial (separate from the"
+            echo "7-day trial; 18+; sign in to Yathin AI on Yathin OS within 90 days to use it). \"No thanks\" is still the default."
             echo
             echo "New in 0.2.5: an opt-in, anonymous usage count. At the first login Yathin OS asks once whether to add 1 to a public"
             echo "counter (installs, live USB starts, active days). It sends nothing unless you say yes; change it in Settings > About."
@@ -354,12 +357,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.5" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.6" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.5" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.6" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

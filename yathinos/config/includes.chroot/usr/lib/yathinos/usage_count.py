@@ -7,6 +7,9 @@
   usage-count --set yes|no
   usage-count --status   print the choice, the markers and the read-only URLs
 
+0.2.6: saying yes in the dialog also starts the free 3-day Yathin AI+ trial (os_trial.py): right away when
+Yathin AI is signed in, else when it gets signed in on this account within 90 days.
+
 Never blocks the login (autostart runs it in the background), shows no errors, sends nothing unless
 the user said yes. The logic is in usage_core.py.
 """
@@ -15,6 +18,35 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import usage_core as uc  # noqa: E402
+
+
+def toast(title, body=""):
+    """One short desktop notification (never a dialog, never blocks)."""
+    import shutil
+    import subprocess
+    if shutil.which("notify-send"):
+        try:
+            subprocess.Popen(["notify-send", "-a", "Yathin OS", "-i", "yathin-ai", title, body],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+
+def trial(said_yes_now=False, keep_watching=False):
+    """The 3-day AI+ trial: start it (or get a claim) after a fresh yes; at later logins try a waiting
+    claim again, and with keep_watching keep checking (once a minute) for a Yathin AI sign-in."""
+    try:
+        import os_trial
+        if uc.is_kid():
+            return                        # Kids accounts: no trial (the server refuses under-18 too)
+        if said_yes_now:
+            os_trial.said_yes(notify=toast)
+        elif not keep_watching:
+            os_trial.step(notify=toast)
+        if keep_watching and os_trial.pending(os_trial.load()):
+            os_trial.watch(notify=toast)
+    except Exception:
+        pass
 
 
 def ask():
@@ -78,8 +110,14 @@ def main(argv):
                 return 0                  # no display: ask next login
             uc.save_choice(v)
             choice = v
+            if v is True:
+                trial(said_yes_now=True)
+        elif choice is True and "--send" not in argv:
+            trial()                       # a later login: a waiting claim may be redeemable now
         if choice is True:
             uc.send_due()
+            if "--send" not in argv:
+                trial(keep_watching=True)
     except Exception:
         pass                              # never show errors, never bother the login
     return 0

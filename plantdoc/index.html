@@ -347,11 +347,12 @@
 {"species":"best guess common name (scientific name)","score":0-100 integer health score,"status":"one of Thriving, Good, Needs care, Struggling, Critical","summary":"one sentence on how the plant is doing","issues":["short issue names, e.g. Yellow leaves, Overwatering, Pests, Sunburn, Root rot, Underwatering; empty if none"],"care":{"water":"one or two sentences","light":"one or two sentences","soil":"one or two sentences","next":"the most important next steps"},"recheck_days":integer days until the next check}
 Scores: 85-100 Thriving, 70-84 Good, 50-69 Needs care, 25-49 Struggling, 0-24 Critical. If there is no plant in the photo, set species to "No plant found", score 0 and explain in summary. If there are several plants, check only the biggest one nearest the middle and still return one JSON object, not a list.`;
 
+        const txt = (v) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : Array.isArray(v) ? v.filter((x) => typeof x === "string").join(" ") : "");
         function normalize(o) {
           const score = Math.round(Math.max(0, Math.min(100, +o.score || 0)));
           const status = STATUSES.includes(o.status) ? o.status : score >= 85 ? "Thriving" : score >= 70 ? "Good" : score >= 50 ? "Needs care" : score >= 25 ? "Struggling" : "Critical";
           const c = o.care || {};
-          return { species: String(o.species || "Unknown plant"), score, status, summary: String(o.summary || ""), issues: (Array.isArray(o.issues) ? o.issues : []).map(String).slice(0, 8), care: { water: c.water || "", light: c.light || "", soil: c.soil || "", next: c.next || "" }, recheck: Math.max(13, Math.round(+o.recheck_days || 13)), date: Date.now() };
+          return { species: String(o.species || "Unknown plant"), score, status, summary: String(o.summary || ""), issues: (Array.isArray(o.issues) ? o.issues : typeof o.issues === "string" && o.issues.trim() ? [o.issues] : []).map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? txt(x.name || x.issue || x.title) : "")).filter(Boolean).slice(0, 8), care: { water: txt(c.water), light: txt(c.light), soil: txt(c.soil), next: txt(c.next) }, recheck: Math.max(13, Math.round(+o.recheck_days || 13)), date: Date.now() };
         }
 
         async function check() {
@@ -380,6 +381,8 @@ Scores: 85-100 Thriving, 70-84 Good, 50-69 Needs care, 25-49 Struggling, 0-24 Cr
             // a photo with several plants can come back as a list: check the first one instead of showing "Unknown plant, 0, Critical"
             if (Array.isArray(out)) out = out.find((o) => o && typeof o === "object") || {};
             if (!out || typeof out !== "object") throw new Error("Gemini sent back something unexpected. Try again with a clearer photo.");
+            // an answer with no plant name and no score (blocked, cut off or off-topic) is not a diagnosis: don't show it as "Unknown plant, 0, Critical"
+            if (!(typeof out.species === "string" && out.species.trim()) && !Number.isFinite(parseFloat(out.score))) throw new Error("Gemini couldn't check this plant. Try again with a clearer photo of one plant.");
             show(normalize(out), state.thumb);
           } catch (err) {
             fail(err instanceof TypeError ? "Couldn't reach Gemini. Check your connection and try again." : err.message);

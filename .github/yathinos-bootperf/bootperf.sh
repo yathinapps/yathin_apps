@@ -144,6 +144,11 @@ mkprobe_iso() {   # ISO -> $1 (the ISO + /live/zz-yb.squashfs with the probe)
   R=$W/yqa-root; mkdir -p $R/usr/local/sbin $R/etc/systemd/system/multi-user.target.wants
   cp "$W/yb-probe" $R/usr/local/sbin/; cp "$W/yb-probe.service" $R/etc/systemd/system/
   ln -s ../yb-probe.service $R/etc/systemd/system/multi-user.target.wants/yb-probe.service
+  if [ "${BOOTPERF_FIX:-}" = 1 ]; then   # try the 0.2.7 graphics fix on an older ISO (same file vm-graphics writes)
+    mkdir -p $R/etc/X11/xorg.conf.d
+    printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' > $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf
+    say "probe ISO: with the DRI2-off fix (BOOTPERF_FIX=1)"
+  fi
   mksquashfs $R "$W/zz-yb.squashfs" -noappend -quiet -all-root
   MOD=$(xorriso -indev "$ISO" -ls /live/ 2>/dev/null | tr -d "'" | tr ' ' '\n' | grep -c 'filesystem.module' || true)
   EXTRA=()
@@ -194,6 +199,11 @@ sudo mkdir -p $R/var/lib/yathinos && sudo touch $R/var/lib/yathinos/login-policy
 sudo sed -i -e 's/^#*\s*AutomaticLoginEnable\s*=.*/AutomaticLoginEnable = true/' \
             -e 's/^#*\s*AutomaticLogin\s*=.*/AutomaticLogin = yathin/' $R/etc/gdm3/daemon.conf
 grep -q '^AutomaticLogin = yathin' $R/etc/gdm3/daemon.conf || sudo sed -i 's/^\[daemon\]/[daemon]\nAutomaticLoginEnable = true\nAutomaticLogin = yathin/' $R/etc/gdm3/daemon.conf
+if [ "${BOOTPERF_FIX:-}" = 1 ]; then
+  sudo mkdir -p $R/etc/X11/xorg.conf.d
+  printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' | sudo tee $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf >/dev/null
+  say "installed disk: with the DRI2-off fix (BOOTPERF_FIX=1)"
+fi
 sudo install -m755 "$W/yb-probe" $R/usr/local/sbin/yb-probe
 sudo install -m644 "$W/yb-probe.service" $R/etc/systemd/system/yb-probe.service
 sudo ln -sf ../yb-probe.service $R/etc/systemd/system/multi-user.target.wants/yb-probe.service

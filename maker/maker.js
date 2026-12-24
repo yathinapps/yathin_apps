@@ -170,7 +170,8 @@
   cv.on("object:modified", changed); cv.on("object:added", function () { if (!MUTE) changed() }); cv.on("object:removed", function () { if (!MUTE) changed() });
   cv.on("text:changed", function () { clearTimeout(svT); svT = setTimeout(changed, 500) });
 
-  function list() { try { return JSON.parse(L.getItem("mk-list") || "[]") } catch (e) { return [] } }
+  /* saved list can be damaged (old versions, edits): keep only real entries so My designs still opens */
+  function list() { try { var l = JSON.parse(L.getItem("mk-list") || "[]"); return Array.isArray(l) ? l.filter(function (x) { return x && typeof x === "object" && x.id != null }).map(function (x) { return { id: String(x.id), name: String(x.name || "Untitled design"), w: +x.w || 1080, h: +x.h || 1080, at: +x.at || 0, th: typeof x.th === "string" && /^data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+$/.test(x.th) ? x.th : "" } }) : [] } catch (e) { return [] } }
   function save() {
     if (!D) return; D.name = $("dname").value || "Untitled design";
     D.pages[D.pi] = snap(); try { L.setItem("mk-d-" + D.id, JSON.stringify({ w: D.w, h: D.h, name: D.name, pages: D.pages, json: D.pages[0] })) } catch (e) { toast("Your device storage is full. Download your design to keep it.", 4000); return }
@@ -181,7 +182,7 @@
   }
   function mineRender() {
     var ls = list(); $("mnone").style.display = ls.length ? "none" : "block";
-    $("mgrid").innerHTML = ls.map(function (d) { return '<div class="dz"><button class="tcard" data-id="' + d.id + '" type="button"><img src="' + (d.th || "maker_icon.png") + '" alt=""><b>' + esc(d.name) + '</b><small>' + d.w + " × " + d.h + '</small></button><button class="x" data-del="' + d.id + '" title="Delete" type="button">✕</button></div>' }).join("");
+    $("mgrid").innerHTML = ls.map(function (d) { return '<div class="dz"><button class="tcard" data-id="' + esc(d.id) + '" type="button"><img src="' + (d.th || "maker_icon.png") + '" alt=""><b>' + esc(d.name) + '</b><small>' + d.w + " × " + d.h + '</small></button><button class="x" data-del="' + esc(d.id) + '" title="Delete" type="button">✕</button></div>' }).join("");
     $("mgrid").querySelectorAll("[data-id]").forEach(function (b) { b.onclick = function () { openDesign(b.dataset.id) } });
     $("mgrid").querySelectorAll("[data-del]").forEach(function (b) { b.onclick = function () { if (!confirm("Delete this design?")) return; L.removeItem("mk-d-" + b.dataset.del); L.setItem("mk-list", JSON.stringify(list().filter(function (x) { return x.id !== b.dataset.del }))); mineRender() } });
   }
@@ -198,8 +199,8 @@
     MUTE--; cv.requestRenderAll(); changed(); fontsFix();
   }
   function openDesign(id) {
-    var d; try { d = JSON.parse(L.getItem("mk-d-" + id) || "null") } catch (e) { } if (!d) return toast("That design is gone.");
-    D = { id: id, w: d.w, h: d.h, name: d.name, pages: d.pages && d.pages.length ? d.pages : [d.json], pi: 0 }; $("dname").value = d.name; HIST = []; HI = -1; enter();
+    var d; try { d = JSON.parse(L.getItem("mk-d-" + id) || "null") } catch (e) { } if (!d || typeof d !== "object") return toast("That design is gone.");
+    D = { id: id, w: d.w, h: d.h, name: d.name, pages: Array.isArray(d.pages) && d.pages.length ? d.pages : [d.json || ""], pi: 0 }; $("dname").value = d.name; HIST = []; HI = -1; enter();
     MUTE++; cv.loadFromJSON(D.pages[0], function () { cv.getObjects().forEach(fixObj); MUTE--; cv.requestRenderAll(); changed(); fontsFix() });
   }
 
@@ -394,7 +395,7 @@
   var TXS = [["Add a heading", { s: .09, weight: 800, font: "Montserrat" }], ["Add a subheading", { s: .055, weight: 700, font: "Poppins" }], ["Add a little body text", { s: .035, font: "Poppins" }]];
   var COMBOS = [["SALE", { font: "Anton", s: .16, color: "#ef4444", fx: "outline" }], ["Hello!", { font: "Pacifico", s: .12, color: "#8b5cf6", fx: "lift" }], ["NEON", { font: "Bebas Neue", s: .16, color: "#ec4899", fx: "neon" }], ["Glitch", { font: "Anton", s: .14, color: "#111111", fx: "glitch" }], ["Gradient", { font: "Montserrat", weight: 800, s: .11, fx: "gradient" }], ["Retro", { font: "Bebas Neue", s: .15, color: "#ef4444", fx: "splice" }], ["Thank you", { font: "Dancing Script", s: .11, color: "#be185d" }], ["Marker", { font: "Permanent Marker", s: .1, color: "#111827", fx: "highlight" }]];
   function addText(t, o) { var x = new fabric.Textbox(t, { width: Math.min(D.w * .8, Math.max(200, t.length * (o.s || .06) * D.h * .62)), fontSize: (o.s || .06) * Math.min(D.h, D.w * 1.2), fontFamily: o.font || "Poppins", fontWeight: o.weight || 400, fill: o.color || "#111111", textAlign: "center", nm: "Text" }); if (o.fx) applyFx(x, o.fx); put(x); fontsFix() }
-  var UPS = []; try { UPS = JSON.parse(L.getItem("mk-ups") || "[]") } catch (e) { }
+  var UPS = []; try { UPS = JSON.parse(L.getItem("mk-ups") || "[]") } catch (e) { } if (!Array.isArray(UPS)) UPS = []; UPS = UPS.filter(function (u) { return typeof u === "string" && /^(data:image\/|https:\/\/)/.test(u) && !/["'<>\s]/.test(u) });
   var PH = { q: "", items: [] };
   function panel(p) {
     curP = p; document.querySelectorAll("#rail button").forEach(function (b) { b.classList.toggle("on", b.dataset.p === p) }); var P = $("panel"); P.classList.add("open"); var h = "";
@@ -657,7 +658,7 @@
     var body = { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: max || 3000, thinkingConfig: { thinkingLevel: "minimal" } } }; if (json) body.generationConfig.responseMimeType = "application/json";
     var last = "";
     for (var m of ["gemini-flash-latest", "gemini-flash-lite-latest"]) {
-      var r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(getKey()), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      var r; try { r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(getKey()), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) } catch (e) { throw new Error(navigator.onLine === false ? "you're offline. Connect to the internet and try again." : "couldn't reach the AI. Check your internet and try again.") }
       var j = await r.json().catch(function () { return {} }); if (r.ok) { var c = ((j.candidates || [])[0] || {}).content; var t = c && c.parts ? c.parts.map(function (p) { return p.text || "" }).join("") : ""; if (t) return t }
       last = (j.error && j.error.message) || ("Error " + r.status); if (r.status === 429 || r.status === 403) break;
     } throw new Error(last || "The AI is busy. Try again.");
@@ -679,7 +680,7 @@
       aiStat("Done! Click anything to change it."); return true;
     } catch (e) { aiStat("Couldn't design: " + e.message); return false } finally { if (b) b.disabled = false }
   }
-  $("mgo").onclick = async function () { var q = $("mq").value.trim(); if (!q) { $("mst").textContent = "Describe your design first."; return } if (needKey()) return; $("mgo").disabled = true; $("mst").textContent = "Designing… 🪄"; D = null; var ok = await magicDesign(q, +$("msz").value); $("mgo").disabled = false; if (ok) $("mst").textContent = "" };
+  $("mgo").onclick = async function () { var q = $("mq").value.trim(); if (!q) { $("mst").textContent = "Describe your design first."; return } if (!loggedIn()) { gate(function () { })(); return } if (needKey()) return; $("mgo").disabled = true; $("mst").textContent = "Designing… 🪄"; D = null; var ok = await magicDesign(q, +$("msz").value); $("mgo").disabled = false; if (ok) $("mst").textContent = "" };
   function sessTok() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
   async function aiImage() {
     var q = ($("aiiq").value || "").trim(); if (!q) return aiStat("Describe the image first."); if (needKey()) return;

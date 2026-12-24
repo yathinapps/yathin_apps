@@ -39,10 +39,12 @@
 
   /* ---------------- boards + storage ---------------- */
   var IDX = "sc-boards", B = null, sel = new Set(), selLink = null;
-  function list() { try { var a = JSON.parse(L.getItem(IDX) || "[]"); return Array.isArray(a) ? a : [] } catch (e) { return [] } }
+  function list() { try { var a = JSON.parse(L.getItem(IDX) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x === "object" && x.id != null }) : [] } catch (e) { return [] } }
   function setList(a) { try { L.setItem(IDX, JSON.stringify(a)) } catch (e) { } }
   function newBoard(name) { return { id: uid(), name: name || "My board", items: [], links: [], view: { x: 0, y: 0, z: 1 }, updated: Date.now(), v: 1 } }
-  function loadBoard(id) { try { var b = JSON.parse(L.getItem("sc-board-" + id) || "null"); if (b && Array.isArray(b.items)) { b.links = b.links || []; b.view = b.view || { x: 0, y: 0, z: 1 }; return b } } catch (e) { } return null }
+  function cleanItems(a) { return (Array.isArray(a) ? a : []).filter(function (o) { return o && typeof o === "object" && typeof o.type === "string" && o.id != null && isFinite(o.x) && isFinite(o.y) }) }
+  function cleanLinks(a) { return (Array.isArray(a) ? a : []).filter(function (l) { return l && typeof l === "object" && l.from != null && l.to != null }).map(function (l) { l.id = String(l.id || uid()); if (l.w != null) l.w = num(l.w, 2.5); return l }) }
+  function loadBoard(id) { try { var b = JSON.parse(L.getItem("sc-board-" + id) || "null"); if (b && typeof b === "object" && Array.isArray(b.items)) { b.items = cleanItems(b.items); b.links = cleanLinks(b.links); b.view = b.view && typeof b.view === "object" && isFinite(b.view.x) && isFinite(b.view.y) && +b.view.z > 0 ? b.view : { x: 0, y: 0, z: 1 }; b.name = String(b.name || "My board"); return b } } catch (e) { } return null }
   var saveT = 0, quotaWarned = false;
   function save(now) { clearTimeout(saveT); if (now) return doSave(); saveT = setTimeout(doSave, 350) }
   function doSave() {
@@ -110,11 +112,12 @@
   }
 
   function creditText(o) { var c = o.credit || {}; return [o.text, c.by && c.by !== c.source ? "by " + c.by : "", c.lic, c.source].filter(Boolean).join(" · ") + (c.url ? "\nSource: " + c.url : "") }
+  /* numbers that go into style="" must really be numbers (board files can be shared and edited): num() is defined at the top */
   function itemHTML(o) {
     var t = o.type, h = "";
-    if (t === "note") h = '<div class="card" style="background:' + esc(o.color || "#fef08a") + (o.tilt ? ";transform:rotate(" + o.tilt + "deg)" : "") + '"><div class="tx">' + esc(o.text) + "</div></div>";
-    else if (t === "text") h = '<div class="card"><div class="tx" style="font-size:' + (o.fs || 28) + "px" + (o.color ? ";color:" + esc(o.color) : "") + '">' + esc(o.text) + "</div></div>";
-    else if (t === "shape") { var f = o.color || "#8b5cf6"; h = '<div class="card k-' + esc(o.kind || "round") + '" style="background:' + esc(f) + ";color:" + inkOn(f) + (o.fs ? ";font-size:" + o.fs + "px" : "") + '"><div class="tx">' + esc(o.text) + "</div></div>" }
+    if (t === "note") h = '<div class="card" style="background:' + esc(o.color || "#fef08a") + (o.tilt ? ";transform:rotate(" + num(o.tilt, 0) + "deg)" : "") + '"><div class="tx">' + esc(o.text) + "</div></div>";
+    else if (t === "text") h = '<div class="card"><div class="tx" style="font-size:' + num(o.fs, 28) + "px" + (o.color ? ";color:" + esc(o.color) : "") + '">' + esc(o.text) + "</div></div>";
+    else if (t === "shape") { var f = o.color || "#8b5cf6"; h = '<div class="card k-' + esc(o.kind || "round") + '" style="background:' + esc(f) + ";color:" + inkOn(f) + (o.fs ? ";font-size:" + num(o.fs, 16) + "px" : "") + '"><div class="tx">' + esc(o.text) + "</div></div>" }
     else if (t === "frame") h = '<div class="card" style="--fc:' + esc(o.color || "#8b5cf6") + '"></div><div class="ft tx" style="--fc:' + esc(o.color || "#8b5cf6") + '">' + esc(o.text || "Frame") + "</div>";
     else if (t === "link") {
       var d = domain(o.url);
@@ -165,8 +168,8 @@
     var gs = [], mn = { x: 1e9, y: 1e9 }, mx = { x: -1e9, y: -1e9 };
     B.links.forEach(function (l) {
       var g = geom(l); if (!g) return; [g.p1, g.p2, g.c1, g.c2].forEach(function (p) { mn.x = Math.min(mn.x, p.x); mn.y = Math.min(mn.y, p.y); mx.x = Math.max(mx.x, p.x); mx.y = Math.max(mx.y, p.y) });
-      var c = l.color || "#64748b", w = l.w || 2.5;
-      gs.push('<g data-l="' + l.id + '"' + (selLink === l.id ? ' class="sel"' : "") + '><path class="hit" stroke-width="16" d="' + g.d + '"/><path class="wire" stroke="' + esc(c) + '" stroke-width="' + w + '"' + (l.dash ? ' stroke-dasharray="7 6"' : "") + ' d="' + g.d + '"/>' +
+      var c = l.color || "#64748b", w = num(l.w, 0) || 2.5;
+      gs.push('<g data-l="' + esc(l.id) + '"' + (selLink === l.id ? ' class="sel"' : "") + '><path class="hit" stroke-width="16" d="' + g.d + '"/><path class="wire" stroke="' + esc(c) + '" stroke-width="' + w + '"' + (l.dash ? ' stroke-dasharray="7 6"' : "") + ' d="' + g.d + '"/>' +
         (l.arrow === false ? "" : '<path fill="' + esc(c) + '" d="M' + g.head.map(function (p) { return p.x + " " + p.y }).join(" L") + 'Z"/>') +
         (l.label ? '<text x="' + g.mid.x + '" y="' + (g.mid.y - 6) + '" text-anchor="middle" fill="' + esc(c) + '">' + esc(l.label) + "</text>" : "") + "</g>");
     });
@@ -482,7 +485,7 @@
   document.addEventListener("paste", async function (e) {
     if (!boardActive || typing(e.target)) return; var cd = e.clipboardData; if (!cd) return; e.preventDefault(); closeWelcome();
     var p = lastPt || viewCenter(), mine = cd.getData("application/x-smartcanvas");
-    if (mine) { try { var j = JSON.parse(mine), map = {}; sel.clear(); j.items.forEach(function (o) { var c = Object.assign({}, o, { id: uid(), x: o.x + 40, y: o.y + 40 }); delete c.gen; map[o.id] = c.id; add(c); sel.add(c.id) }); (j.links || []).forEach(function (l) { link(map[l.from], map[l.to], { color: l.color, label: l.label, w: l.w, arrow: l.arrow }) }); renderAll(); commit(); return } catch (er) { } }
+    if (mine) { try { var j = JSON.parse(mine), map = {}; sel.clear(); cleanItems(j.items).forEach(function (o) { var c = Object.assign({}, o, { id: uid(), x: +o.x + 40, y: +o.y + 40 }); delete c.gen; map[o.id] = c.id; add(c); sel.add(c.id) }); (j.links || []).forEach(function (l) { link(map[l.from], map[l.to], { color: l.color, label: l.label, w: l.w, arrow: l.arrow }) }); renderAll(); commit(); return } catch (er) { } }
     var files = Array.from(cd.files || []).filter(function (f) { return /^image\//.test(f.type) });
     if (files.length) { for (var i = 0; i < files.length; i++) await addImageFile(files[i], p.x + i * 40, p.y + i * 40); renderWires(); commit(); return }
     var t = cd.getData("text/plain"); if (t) { var made = addText(t, p.x, p.y); sel = new Set(made.map(function (o) { return o.id })); markSel(); commit() }
@@ -924,11 +927,12 @@
   }
   function loadFonts() { if (fontsLoaded) return; fontsLoaded = true; var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Fredoka:wght@400;700&family=Montserrat:wght@400;800&family=Pacifico&family=Playfair+Display:wght@800&family=Poppins:wght@400;700&display=swap"; document.head.appendChild(l) }
   function posterHTML(t, w, h) {
-    if (!t || !t.W) return ""; loadFonts(); var W = t.W, H = t.H, M = Math.min(W, H), s = Math.min(w / W, h / H), bg = t.bg || ["#fff", "#fff", 180];
+    if (!t || !t.W) return ""; loadFonts(); var W = num(t.W, 0), H = num(t.H, 0); if (!W || !H) return ""; var M = Math.min(W, H), s = Math.min(w / W, h / H), bg0 = Array.isArray(t.bg) ? t.bg : ["#fff", "#fff", 180], bg = [esc(bg0[0] || "#fff"), esc(bg0[1] || bg0[0] || "#fff"), num(bg0[2], 180)];
     var out = '<div class="pst" style="width:' + W + "px;height:" + H + "px;transform:scale(" + s + ");background:" + (bg[0] === bg[1] ? bg[0] : "linear-gradient(" + bg[2] + "deg," + bg[0] + "," + bg[1] + ")") + '">';
-    (t.el || []).forEach(function (e) {
-      var op = e.op == null ? "" : ";opacity:" + e.op;
-      if (e.t === "text") { var sh = e.fx === "lift" || e.fx === "shadow" ? ";text-shadow:0 " + (e.s * H * .08) + "px " + (e.s * H * .25) + "px rgba(0,0,0,.35)" : e.fx === "neon" ? ";color:#fff;text-shadow:0 0 " + (e.s * H * .3) + "px " + (e.color || "#ec4899") : e.fx === "outline" ? ";-webkit-text-stroke:" + Math.max(2, e.s * H * .035) + "px #111;paint-order:stroke fill" : ""; out += '<div class="pt" style="left:' + e.x * W + "px;top:" + e.y * H + "px;width:" + (e.w || .8) * W + "px;font-size:" + (e.s || .06) * H + "px;font-family:'" + esc(e.font || "Poppins") + "',sans-serif;font-weight:" + (e.weight || 400) + ";color:" + esc(e.color || "#111") + ";text-align:" + (e.align || "left") + sh + '">' + esc(e.text) + "</div>" }
+    (Array.isArray(t.el) ? t.el : []).forEach(function (e) {
+      if (!e || typeof e !== "object") return;
+      var op = e.op == null ? "" : ";opacity:" + num(e.op, 1);
+      if (e.t === "text") { var sh = e.fx === "lift" || e.fx === "shadow" ? ";text-shadow:0 " + (e.s * H * .08) + "px " + (e.s * H * .25) + "px rgba(0,0,0,.35)" : e.fx === "neon" ? ";color:#fff;text-shadow:0 0 " + (e.s * H * .3) + "px " + esc(e.color || "#ec4899") : e.fx === "outline" ? ";-webkit-text-stroke:" + Math.max(2, e.s * H * .035) + "px #111;paint-order:stroke fill" : ""; out += '<div class="pt" style="left:' + e.x * W + "px;top:" + e.y * H + "px;width:" + (e.w || .8) * W + "px;font-size:" + (e.s || .06) * H + "px;font-family:'" + esc(e.font || "Poppins") + "',sans-serif;font-weight:" + num(e.weight, 400) + ";color:" + esc(e.color || "#111") + ";text-align:" + (e.align === "center" ? "center" : e.align === "right" ? "right" : "left") + sh + '">' + esc(e.text) + "</div>" }
       else if (e.t === "rect") out += '<div style="left:' + e.x * W + "px;top:" + e.y * H + "px;width:" + e.w * W + "px;height:" + e.h * H + "px;background:" + esc(e.fill) + ";border-radius:" + (e.r || 0) * M + "px" + op + '"></div>';
       else if (e.t === "circle") out += '<div style="left:' + e.x * W + "px;top:" + e.y * H + "px;width:" + 2 * (e.r || .1) * M + "px;height:" + 2 * (e.r || .1) * M + "px;background:" + esc(e.fill) + ";border-radius:50%" + op + '"></div>';
       else if (e.t === "emoji") out += '<div style="left:' + e.x * W + "px;top:" + e.y * H + "px;font-size:" + (e.s || .12) * M + 'px;line-height:1.1">' + esc(e.text) + "</div>";
@@ -973,7 +977,7 @@
   function paneBoards() {
     if (tab !== "boards") return; var p = $("sc-pane"), a = list();
     p.innerHTML = '<div class="sc-row" style="margin-bottom:10px"><button class="sc-btn" type="button" data-bd="new" style="flex:1">＋ New board</button><button class="sc-btn alt" type="button" data-bd="sample">Sample</button></div><div class="sc-boards">' +
-      a.map(function (b) { return '<div class="sc-board' + (B && b.id === B.id ? " on" : "") + '"><div data-open="' + b.id + '"><b>' + esc(b.name) + "</b><small>" + (b.n || 0) + " items · " + new Date(b.updated).toLocaleDateString([], { month: "short", day: "numeric" }) + '</small></div><button type="button" data-ren="' + b.id + '" title="Rename">✏️</button><button type="button" data-copy="' + b.id + '" title="Duplicate">⧉</button><button type="button" data-del="' + b.id + '" title="Delete">🗑️</button></div>' }).join("") +
+      a.map(function (b) { return '<div class="sc-board' + (B && b.id === B.id ? " on" : "") + '"><div data-open="' + esc(b.id) + '"><b>' + esc(b.name) + "</b><small>" + num(b.n, 0) + " items · " + new Date(b.updated).toLocaleDateString([], { month: "short", day: "numeric" }) + '</small></div><button type="button" data-ren="' + esc(b.id) + '" title="Rename">✏️</button><button type="button" data-copy="' + esc(b.id) + '" title="Duplicate">⧉</button><button type="button" data-del="' + esc(b.id) + '" title="Delete">🗑️</button></div>' }).join("") +
       '</div><p class="sc-note">Boards are saved in this browser only. Use Export → JSON to back one up or move it to another device.</p>';
   }
   $("sc-pane").addEventListener("click", function (e) {
@@ -1058,7 +1062,7 @@
     var fr = new FileReader(); fr.onload = function () {
       try {
         var j = JSON.parse(fr.result), b = j.board || j; if (!b || !Array.isArray(b.items)) throw 0;
-        var nb = newBoard((b.name || "Imported board") + ""); nb.items = b.items.filter(function (o) { return o && o.type && isFinite(o.x) }); nb.links = Array.isArray(b.links) ? b.links : [];
+        var nb = newBoard((b.name || "Imported board") + ""); nb.items = cleanItems(b.items.map(function (o) { if (o && typeof o === "object" && o.id == null) o.id = uid(); return o })); nb.links = cleanLinks(b.links);
         try { L.setItem("sc-board-" + nb.id, JSON.stringify(nb)) } catch (e) { toast("Storage is full."); return } open(nb.id); setTimeout(function () { fit(true) }, 50); toast("Imported “" + nb.name + "”.");
       } catch (e) { toast("That file isn't a Smart Canvas board.") }
     }; fr.readAsText(f);

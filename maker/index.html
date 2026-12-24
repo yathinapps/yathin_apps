@@ -41,7 +41,7 @@ h2{margin:0 0 14px;font-size:22px}
 .tcard{border:0;padding:0;background:none;cursor:pointer;text-align:left}
 .tcard img{width:100%;aspect-ratio:1;object-fit:contain;background:#f0f0f3;border-radius:16px;display:block;transition:transform .15s}
 .tcard:hover img{transform:scale(1.03)}.tcard b{display:block;font-size:13px;margin-top:6px}.tcard small{color:var(--mut);font-size:12px}
-.dz{position:relative}.dz .x{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer;display:none}.dz:hover .x{display:block}
+.dz{position:relative}.dz .x{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer;display:none}.dz:hover .x{display:block}.dz:focus-within .x{display:block}@media(hover:none){.dz .x{display:block}}
 .muted{color:var(--mut);font-size:14px}
 .btn{border:0;border-radius:999px;padding:11px 18px;font:700 14px Geist,sans-serif;cursor:pointer;color:#fff;background:linear-gradient(90deg,var(--a1),var(--a2));white-space:nowrap}
 .btn.ghost{background:#efeff3;color:var(--tx)}.btn:disabled{opacity:.55;cursor:wait}
@@ -53,6 +53,8 @@ body.editing{overflow:hidden}body.editing #ed{display:flex}body.editing .yab.fl{
 .etop{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:8px;padding:0 12px;background:linear-gradient(90deg,#0e7490,#6d28d9,#be185d);color:#fff}
 .etop button,.etop select{border:0;background:rgba(255,255,255,.14);color:#fff;font:600 13px Geist,sans-serif;padding:8px 12px;border-radius:10px;cursor:pointer}
 .etop button:hover{background:rgba(255,255,255,.26)}.etop .go{background:#fff;color:#4c1d95}
+/* phones: the top bar scrolls sideways and Download stays next to the name, so it is never pushed off screen */
+@media(max-width:640px){.etop{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:6px;padding:0 8px}.etop::-webkit-scrollbar{display:none}.etop>*{flex-shrink:0;order:2}.etop>#home,.etop>#dname{order:0}.etop>#dlb{order:1}.etop>.sp{display:none}}
 .etop img{width:30px;height:30px}.etop input{background:transparent;border:1px solid transparent;color:#fff;font:600 15px Geist,sans-serif;padding:6px 8px;border-radius:8px;width:200px}.etop input:hover,.etop input:focus{border-color:rgba(255,255,255,.5);outline:0}
 .etop .sp{flex:1}
 .ebody{flex:1;display:flex;min-height:0}
@@ -164,7 +166,7 @@ textarea.inp{min-height:80px;resize:vertical}
 <script src="templates-more.js?v=2"></script>
 <script src="anims.js?v=1"></script>
 <script src="websearch.js?v=1"></script>
-<script src="maker.js?v=11"></script>
+<script src="maker.js?v=13"></script>
 <script src="mk3.js?v=4"></script>
 <script src="web.js?v=9"></script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-maker/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("mk_seen")){localStorage.setItem("mk_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>

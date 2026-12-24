@@ -750,7 +750,7 @@ Bring a calculator</textarea>
             else showStatus("Done. Edit below if needed, then copy.", "ok");
           } catch (e) {
             progress(null);
-            var msg = (e && e.message) || "Something went wrong.";
+            var msg = e instanceof TypeError && /fetch|network|load failed/i.test(e.message || "") ? "Couldn't reach the internet. Check your connection." : (e && e.message) || "Something went wrong.";
             showStatus(state.mode === "gemini" ? msg + " Try Free mode instead." : msg, "error");
           } finally {
             state.busy = false;

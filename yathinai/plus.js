@@ -56,6 +56,7 @@
   const trialOk = () => ST ? (ST.trialAvailable !== undefined ? !!ST.trialAvailable : !ST.hadTrial) : true;
   const paid = () => !!(ST && ST.plus && (!ST.src || ST.src === "purchase"));
   const TRIALN = "Free trial: 7 days of AI+, no card needed (once per Google account). ";
+  const OSN = "💻 Have Yathin OS? Say yes to its usage question there to claim an extra 3-day AI+ trial (separate from the 7-day one). ";
   const FRN = () => ST && ST.friend && ST.friend.available ? "🎁 Your friend's invite: 25% off your first payment, added at checkout. " : "";
 
   async function go(op, plan, btn, trial) {
@@ -153,7 +154,7 @@
       picker(box, () => { card.dataset.k = ""; renderProf() });
       if (trial) b("Start 7-day free trial", ["checkout", PLAN, true], true);
       b("Buy now · " + PR[PLAN], ["checkout", PLAN, false], !trial);
-      const n = document.createElement("div"); n.style.cssText = "margin-top:6px;font-size:11.5px;opacity:.7"; n.textContent = FRN() + (trial ? TRIALN : "") + "Cancel anytime. Payments by Stripe."; box.appendChild(n);
+      const n = document.createElement("div"); n.style.cssText = "margin-top:6px;font-size:11.5px;opacity:.7"; n.textContent = FRN() + (trial ? TRIALN : "") + OSN + "Cancel anytime. Payments by Stripe."; box.appendChild(n);
     }
     unlBox(box); invBox(box);
   }
@@ -220,7 +221,7 @@
         picker(box, () => { box.dataset.k = ""; render() });
         if (trial) b("Start 7-day free trial", x => go("checkout", PLAN, x, true));
         b("Buy now · " + PR[PLAN], x => go("checkout", PLAN, x, false), trial);
-        const n = document.createElement("p"); n.style.cssText = "margin:8px 0 0;font-size:13px;opacity:.75"; n.textContent = FRN() + (trial ? TRIALN : "") + "Cancel anytime in Manage plan. Payments by Stripe."; box.appendChild(n);
+        const n = document.createElement("p"); n.style.cssText = "margin:8px 0 0;font-size:13px;opacity:.75"; n.textContent = FRN() + (trial ? TRIALN : "") + OSN + "Cancel anytime in Manage plan. Payments by Stripe."; box.appendChild(n);
       }
     });
   }

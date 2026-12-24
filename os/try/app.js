@@ -32,7 +32,9 @@
     wifi: { on: true, connected: null, connecting: null, known: {} },
     shield: { firewall: true, updates: true, safe: true, block: true, copy: true, remote: true }
   };
-  if (!YWall.DESIGNS[S.wall]) S.wall = "yathin";
+  if (typeof S.wall !== "string" || !Object.prototype.hasOwnProperty.call(YWall.DESIGNS, S.wall)) S.wall = "yathin";
+  if (typeof S.accent !== "string" || !/^#[0-9a-f]{6}$/i.test(S.accent)) S.accent = "#6750a4";
+  S.dark = S.dark === true; S.animate = S.animate !== false;
   var small = function () { return window.innerWidth < 760 || window.innerHeight < 520; };
   document.body.classList.toggle("small", small() || matchMedia("(pointer: coarse)").matches);
 
@@ -86,7 +88,7 @@
   } };
   function fsGet(path) {
     var node = FS;
-    for (var i = 0; i < path.length; i++) { if (!node.kids || !node.kids[path[i]]) return null; node = node.kids[path[i]]; }
+    for (var i = 0; i < path.length; i++) { if (!node.kids || !Object.prototype.hasOwnProperty.call(node.kids, path[i])) return null; node = node.kids[path[i]]; }
     return node;
   }
   function fsResolve(cwd, arg) {
@@ -207,8 +209,16 @@
     var top = topWin(); WM.focused = top; $("#tbApp").textContent = top ? top.app.name : "";
     renderDock();
   }
+  function keepOnScreen(w) {
+    var a = area(); if (!a.width) return;
+    var W = Math.min(w.el.offsetWidth, a.width), H = Math.min(w.el.offsetHeight, Math.max(180, a.height - dockH()));
+    if (W !== w.el.offsetWidth) w.el.style.width = W + "px";
+    if (H !== w.el.offsetHeight) w.el.style.height = H + "px";
+    var x = Math.min(Math.max(w.el.offsetLeft, -W + 80), a.width - 80), y = Math.min(Math.max(w.el.offsetTop, 0), a.height - 50);
+    w.el.style.left = x + "px"; w.el.style.top = y + "px";
+  }
   window.addEventListener("resize", function () {
-    Object.keys(WM.wins).forEach(function (k) { var w = WM.wins[k]; if (w.max) toggleMax(w, true); });
+    Object.keys(WM.wins).forEach(function (k) { var w = WM.wins[k]; if (w.max) toggleMax(w, true); else keepOnScreen(w); });
   });
   function startDrag(e, move) {
     document.body.classList.add("dragging");
@@ -241,10 +251,10 @@
       e.preventDefault(); e.stopPropagation();
       var d = r.dataset.d, sx = e.clientX, sy = e.clientY, ox = w.el.offsetLeft, ow = w.el.offsetWidth, oh = w.el.offsetHeight;
       startDrag(e, function (ev) {
-        var dx = ev.clientX - sx, dy = ev.clientY - sy;
-        if (d.indexOf("e") >= 0) w.el.style.width = Math.max(280, ow + dx) + "px";
-        if (d.indexOf("s") >= 0) w.el.style.height = Math.max(180, oh + dy) + "px";
-        if (d.indexOf("w") >= 0) { var nw = Math.max(280, ow - dx); w.el.style.width = nw + "px"; w.el.style.left = (ox + ow - nw) + "px"; }
+        var dx = ev.clientX - sx, dy = ev.clientY - sy, a = area(), oy = w.el.offsetTop;
+        if (d.indexOf("e") >= 0) w.el.style.width = Math.max(280, Math.min(ow + dx, a.width - ox)) + "px";
+        if (d.indexOf("s") >= 0) w.el.style.height = Math.max(180, Math.min(oh + dy, a.height - dockH() - oy)) + "px";
+        if (d.indexOf("w") >= 0) { var nw = Math.max(280, Math.min(ow - dx, ox + ow)); w.el.style.width = nw + "px"; w.el.style.left = (ox + ow - nw) + "px"; }
       });
     });
   }
@@ -283,7 +293,7 @@
       if (q && (app.name + " " + (app.alias || "")).toLowerCase().indexOf(q) < 0) return;
       box.appendChild(h("button", { class: "ga", "data-app": id, onclick: function () { openApp(id); } }, [h("img", { src: app.icon, alt: "" }), app.name]));
     });
-    if (!box.children.length) box.appendChild(h("div", { style: "color:#fff;opacity:.8;grid-column:1/-1;text-align:center", text: "No apps match “" + q + "”" }));
+    if (!box.children.length) box.appendChild(h("div", { style: "color:#fff;opacity:.8;grid-column:1/-1;text-align:center;overflow-wrap:anywhere", text: "No apps match “" + (q.length > 40 ? q.slice(0, 40) + "…" : q) + "”" }));
   }
   function closeOverlays() {
     $("#grid").classList.add("hidden"); $("#actBtn").classList.remove("on");
@@ -353,7 +363,7 @@
       h("button", { "aria-label": "Yathin AI", html: SVG.spark, title: "Yathin AI sidebar", onclick: function () { openApp("ai"); } }),
       h("button", { "aria-label": "Apps", html: SVG.apps, title: "Apps", onclick: function () { toggleGrid(true); } })]);
     var marks = h("div", { class: "p-marks" });
-    [["Y", "Yathin Looops", "/"], ["Y", "Yathin AI", "/yathinai/"], ["G", "Game Center", "/games/"], ["D", "Destin Time", "/destin/"], ["S", "Store", "/store/"]].forEach(function (m) {
+    [["Y", "Yathin Looops", "/"], ["Y", "Yathin AI", "/yathinai/"], ["G", "Game Center", "/games/"], ["D", "Destin Time", "/destin/"], ["S", "Store", "/#apps"]].forEach(function (m) {
       marks.appendChild(h("button", { onclick: function () { go(cur, m[2]); } }, [h("i", { text: m[0] }), m[1]]));
     });
     var view = h("div", { class: "p-view" });
@@ -371,24 +381,34 @@
       var s = String(input || "").trim();
       if (!s) return { kind: "ntp" };
       if (s === "prism://newtab" || s === "about:blank") return { kind: "ntp" };
-      if (s.charAt(0) === "/") return { kind: "page", path: s };
+      if (s.charAt(0) === "/" || s.charAt(0) === "\\") return pageOf(s);
       var hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(s);
       if (!hasScheme && (/\s/.test(s) || s.indexOf(".") < 0) && !/^localhost(:\d+)?(\/|$)/.test(s)) return { kind: "search", q: s };
       var u; try { u = new URL(hasScheme ? s : "https://" + s); } catch (e) { return { kind: "search", q: s }; }
       if (u.protocol !== "http:" && u.protocol !== "https:") return { kind: "ext", url: s };
-      if (SITE_HOSTS.indexOf(u.host) >= 0) return { kind: "page", path: u.pathname + u.search + u.hash };
+      if (SITE_HOSTS.indexOf(u.host) >= 0 && !u.username && !u.password) return pageOf(u.pathname.replace(/^[\/\\]+/, "/") + u.search + u.hash);
       return { kind: "ext", url: u.href };
+    }
+    // A path is only framed when it resolves to this site: "//evil.com", "/\\evil.com" or "https://yathinlooops.pages.dev//evil.com" must never put another site
+    // inside Prism under a yathinlooops.pages.dev address. The demo itself is not opened inside itself either.
+    function pageOf(s) {
+      var u; try { u = new URL(s, location.origin); } catch (e) { return { kind: "search", q: s }; }
+      if (u.origin !== location.origin) return { kind: "ext", url: u.href };
+      if (/^\/os\/try(\/|$)/i.test(u.pathname)) return { kind: "self" };
+      return { kind: "page", path: u.pathname + u.search + u.hash };
     }
     function display(e) {
       if (!e || e.kind === "ntp") return "";
       if (e.kind === "page") return SITE + e.path;
       if (e.kind === "search") return e.q;
+      if (e.kind === "self") return SITE + "/os/try/";
       return e.url;
     }
     function titleOf(e) {
       if (e.kind === "ntp") return "New Tab";
       if (e.kind === "page") return e.title || (SITE.replace("https://", "") + e.path);
       if (e.kind === "search") return e.q + " - Search";
+      if (e.kind === "self") return "Yathin OS demo";
       try { return new URL(e.url).host; } catch (x) { return e.url; }
     }
     function addTab(input, bg) {
@@ -427,6 +447,7 @@
       if (t.pane) t.pane.remove(); t.frame = null;
       var pane;
       if (e.kind === "ntp") pane = ntp(t);
+      else if (e.kind === "self") pane = selfCard();
       else if (e.kind === "page") {
         pane = h("div"); var f = h("iframe", { src: e.path, title: "Prism page" });
         f.addEventListener("load", function () { onFrameLoad(t, f); });
@@ -441,9 +462,13 @@
       try {
         var w = f.contentWindow, doc = f.contentDocument, loc = w.location;
         var path = loc.pathname + loc.search + loc.hash;
-        if (path !== e.path && loc.href !== "about:blank") {   // navigated inside the page
-          t.hist = t.hist.slice(0, t.idx + 1); e = { kind: "page", path: path }; t.hist.push(e); t.idx++;
+        if (loc.href !== "about:blank" && loc.origin !== location.origin) throw 0;
+        if (/^\/os\/try(\/|$)/i.test(loc.pathname)) { t.hist[t.idx] = { kind: "self" }; render(t); return; }
+        if (path !== e.path && loc.href !== "about:blank") {
+          if (!f.__loaded) e.path = path;      // redirect on the first load (e.g. /games -> /games/): same entry, Forward stays
+          else { t.hist = t.hist.slice(0, t.idx + 1); e = { kind: "page", path: path }; t.hist.push(e); t.idx++; }   // navigated inside the page
         }
+        f.__loaded = true;
         e.title = doc.title || null;
         // links to the rest of the web open in Prism tabs (and get the "download" card)
         doc.addEventListener("click", function (ev) {
@@ -459,7 +484,7 @@
       var inp = h("input", { type: "text", placeholder: "Search the web or type a URL", "aria-label": "Search", spellcheck: "false" });
       inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") go(t, inp.value); });
       var tiles = h("div", { class: "ntp-tiles" });
-      [["Yathin Looops", "/", "/looops_logo.png"], ["Yathin AI", "/yathinai/", A + "yathin-ai.svg"], ["Game Center", "/games/", A + "yathin-game-center.svg"], ["Destin Time", "/destin/", A + "destin.webp"], ["Store", "/store/", null]].forEach(function (s) {
+      [["Yathin Looops", "/", "/looops_logo.png"], ["Yathin AI", "/yathinai/", A + "yathin-ai.svg"], ["Game Center", "/games/", A + "yathin-game-center.svg"], ["Destin Time", "/destin/", A + "destin.webp"], ["Store", "/#apps", null]].forEach(function (s) {
         var ic = s[2] ? h("img", { src: s[2], alt: "" }) : h("span", { style: "font-size:24px;color:#fff", text: "▣" });
         tiles.appendChild(h("button", { onclick: function () { go(t, s[1]); } }, [h("span", { class: "ic", style: s[2] ? "" : "background:#ff5722" }, [ic]), s[0]]));
       });
@@ -470,6 +495,15 @@
         S.kids ? h("p", { class: "chip", style: "margin-top:20px", text: "Kids Mode is on: only kid-friendly Yathin Looops pages" }) : null,
         h("div", { class: "ntp-foot", html: "Made by Yathin Pedamallu · Part of Yathin Looops<br>In this demo Prism opens Yathin Looops pages. The real one browses the whole web." })
       ]);
+    }
+    function selfCard() {
+      return h("div", { class: "p-card" }, [h("div", { class: "card" }, [
+        h("img", { src: A + "yathin-os.svg", alt: "" }),
+        h("h2", { text: "You're already in the Yathin OS demo" }),
+        h("p", { text: "Opening the demo inside its own browser would just make a tiny desktop inside this one. Try a Yathin Looops page instead, or get Yathin OS for your laptop." }),
+        h("div", { class: "acts" }, [h("a", { class: "btn primary", href: "../", target: "_top", text: "Download Yathin OS" }),
+          h("button", { class: "btn", text: "Open Yathin Looops", onclick: function () { go(cur, "/"); } })])
+      ])]);
     }
     function extCard(e) {
       var what = e.kind === "search" ? "Searching for “" + esc(e.q) + "”" : "<code>" + esc(e.url) + "</code>";

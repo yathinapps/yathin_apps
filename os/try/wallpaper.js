@@ -27,7 +27,7 @@
   function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   function Scene(id, dark) {
-    var d = DESIGNS[id] || DESIGNS.yathin, pal = dark ? d.dark : d.light;
+    var d = (Object.prototype.hasOwnProperty.call(DESIGNS, id) && DESIGNS[id]) || DESIGNS.yathin, pal = dark ? d.dark : d.light;
     this.id = id; this.style = d.style; this.dark = dark;
     this.top = pal[0]; this.bottom = pal[1]; this.cols = pal[2].map(hex);
     var s = 0; for (var i = 0; i < id.length; i++) s += id.charCodeAt(i);

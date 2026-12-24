@@ -210,7 +210,8 @@ a.btn.primary { color: var(--accent-fg); }
 /* Prism */
 .prism { display: flex; flex-direction: column; height: 100%; background: #fdfcff; color: #1d1b20; }
 :root[data-theme="dark"] .prism { background: #1d1b20; color: #e6e0e9; }
-.p-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 8px 0; background: #e5e1ec; height: 40px; flex: none; user-select: none; }
+.p-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 8px 0; background: #e5e1ec; height: 40px; flex: none; user-select: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.p-tabs::-webkit-scrollbar { display: none; }
 :root[data-theme="dark"] .p-tabs { background: #141218; }
 .p-tab { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px; border-radius: 10px 10px 0 0; width: 200px; min-width: 70px; flex: 0 1 200px; font-size: 13px; cursor: default; }
 .p-tab:hover { background: rgba(255,255,255,.4); }
@@ -220,7 +221,7 @@ a.btn.primary { color: var(--accent-fg); }
 .p-tab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .p-tab .x { border: 0; background: none; width: 20px; height: 20px; border-radius: 50%; padding: 0; font-size: 14px; line-height: 20px; flex: none; }
 .p-tab .x:hover { background: rgba(0,0,0,.1); }
-.p-new { border: 0; background: none; width: 30px; height: 30px; border-radius: 50%; font-size: 20px; margin-bottom: 2px; }
+.p-new { position: sticky; right: 0; flex: none; border: 0; background: none; width: 30px; height: 30px; border-radius: 50%; font-size: 20px; margin-bottom: 2px; }
 .p-new:hover { background: rgba(0,0,0,.08); }
 .p-bar { display: flex; align-items: center; gap: 4px; padding: 6px 10px; flex: none; background: #fdfcff; }
 :root[data-theme="dark"] .p-bar { background: #2b2930; }

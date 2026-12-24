@@ -101,7 +101,7 @@ body.dark{--bg:#111114;--card:#1c1c21;--tx:#f4f4f5;--mut:#a1a1aa;--line:#2e2e35}
   <section class="card make" id="make">
     <div class="tabs"><button class="on" data-m="learn" type="button">📚 Learn</button><button data-m="story" type="button">📖 Story</button></div>
     <label class="l" id="qlab" for="q">What do you want to learn?</label>
-    <textarea class="inp" id="q" placeholder="e.g. How volcanoes work"></textarea>
+    <textarea class="inp" id="q" maxlength="600" placeholder="e.g. How volcanoes work"></textarea>
     <div class="sugg" id="sugg"></div>
     <div class="row">
       <div><label class="l" for="lvl">Level</label><select class="inp" id="lvl"><option>Little kids (5-7)</option><option selected>Kids (8-10)</option><option>Middle school</option><option>High school</option><option>Adults</option></select></div>
@@ -154,8 +154,8 @@ function getKey(){try{return (window.yaKey&&yaKey.get())||localStorage.getItem("
 function needKey(){if(getKey().length>=20)return false;if(window.yaiBrain){if(confirm("No Gemini key yet. Use Yathin AI instead? It's free and needs no key.\n\nPress Cancel to paste a Gemini key.")){yaiBrain.set("yathin",true);try{if(!localStorage.getItem("ya-gemini-key"))localStorage.setItem("ya-gemini-key","yathin-ai-brain-no-key-needed")}catch(e){}return false}}var b=$("ya-key-btn");if(b)b.click();return getKey().length<20}
 async function gem(prompt,json,max){var body={contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:max||6000,thinkingConfig:{thinkingLevel:"minimal"}}};if(json)body.generationConfig.responseMimeType="application/json";var last="";
  for(var m of["gemini-flash-latest","gemini-flash-lite-latest"]){try{var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},120000);var r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent?key="+encodeURIComponent(getKey()),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl.signal});clearTimeout(tm);
-  var j=await r.json().catch(function(){return{}});if(r.ok){var c=((j.candidates||[])[0]||{}).content;var t=c&&c.parts?c.parts.map(function(p){return p.text||""}).join(""):"";if(t)return t;last="Empty answer";continue}
-  last=(j.error&&j.error.message)||("Error "+r.status);if(r.status===429||r.status===403)break}catch(e){last=e.name==="AbortError"?"Timed out":e.message}}
+  var j=await r.json().catch(function(){return{}});if(r.ok){var c=((j.candidates||[])[0]||{}).content;var t=c&&c.parts?c.parts.map(function(p){return p.text||""}).join(""):"";if(t)return t;last="The AI didn't answer that one. Try again, or try another topic.";continue}
+  last=r.status===429?"Yathin AI's limit is reached for now. Try again later (see the note on screen).":r.status>=500?"The AI is busy right now. Wait a moment and try again.":(j.error&&j.error.message)||("Error "+r.status);if(r.status===429||r.status===403)break}catch(e){last=e.name==="AbortError"?"Timed out":e.message}}
  throw new Error(last||"The AI is busy. Try again.")}
 function pj(t){t=String(t||"").replace(/```(json)?/g,"");var a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
 var WPM=150, MODE="learn", MIN=5, CUR=null;
@@ -171,7 +171,7 @@ mode("learn");
 function wc(t){return (String(t).match(/\S+/g)||[]).length}
 
 /* make */
-async function make(extra){var q=$("q").value.trim();if(!q&&!extra){$("err").textContent="Type a topic or story idea first.";$("err").style.display="block";return}$("err").style.display="none";if(needKey())return;
+async function make(extra){var q=$("q").value.trim().slice(0,600);if(!q&&!extra){$("err").textContent="Type a topic or story idea first.";$("err").style.display="block";return}$("err").style.display="none";if(needKey())return;
  stop();$("go").disabled=true;$("more").disabled=true;var words=MIN*WPM,parts=Math.ceil(words/1100),per=Math.round(words/parts);
  var base=extra?CUR:{id:"s"+Date.now().toString(36),mode:MODE,q:q,lvl:$("lvl").value,sty:$("sty").value,lang:$("lang").value,min:MIN,title:"",secs:[],kw:[],quiz:[],at:Date.now()};
  try{
@@ -263,7 +263,7 @@ setInterval(function(){if(PLAY&&synth&&!synth.speaking&&!synth.pending)say(uttN)
 
 /* library */
 /* saved library can be damaged (old versions, edits): only keep real lessons/stories so the page still starts */
-function lib(){try{var l=JSON.parse(localStorage.getItem("sb-lib")||"[]");return Array.isArray(l)?l.filter(function(x){return x&&typeof x==="object"&&x.id!=null&&Array.isArray(x.secs)}).map(function(x){x.id=String(x.id);x.secs=x.secs.filter(function(s){return s&&Array.isArray(s.p)});if(!Array.isArray(x.kw))delete x.kw;if(!Array.isArray(x.quiz))delete x.quiz;return x}):[]}catch(e){return[]}}
+function lib(){try{var l=JSON.parse(localStorage.getItem("sb-lib")||"[]");return Array.isArray(l)?l.filter(function(x){return x&&typeof x==="object"&&x.id!=null&&Array.isArray(x.secs)}).map(function(x){x.id=String(x.id);x.secs=x.secs.filter(function(s){return s&&Array.isArray(s.p)}).map(function(s){s.p=s.p.filter(function(t){return typeof t==="string"});if(typeof s.h!=="string")s.h="";return s});if(typeof x.title!=="string")x.title=String(x.q||"Lesson");if(!Array.isArray(x.kw))delete x.kw;else x.kw=x.kw.filter(function(k){return k&&typeof k.w==="string"});if(!Array.isArray(x.quiz))delete x.quiz;else x.quiz=x.quiz.filter(function(q){return q&&typeof q.q==="string"&&Array.isArray(q.o)}).map(function(q){q.o=q.o.map(String);q.a=+q.a||0;return q});return x}):[]}catch(e){return[]}}
 function save(){if(!CUR)return;var l=lib().filter(function(x){return x.id!==CUR.id});l.unshift(CUR);try{localStorage.setItem("sb-lib",JSON.stringify(l.slice(0,40)))}catch(e){try{localStorage.setItem("sb-lib",JSON.stringify(l.slice(0,10)))}catch(e2){}}libR()}
 function libR(){var l=lib();$("libnone").style.display=l.length?"none":"block";$("lib").innerHTML=l.map(function(x){return'<div class="it" data-id="'+esc(x.id)+'"><button class="x" data-del="'+esc(x.id)+'" title="Delete" type="button">✕</button><b>'+(x.mode==="learn"?"📚 ":"📖 ")+esc(x.title||x.q)+'</b><small>'+(x.words||0).toLocaleString()+" words · "+mins((x.words||0)/WPM*60)+'</small></div>'}).join("");
  $("lib").querySelectorAll(".it").forEach(function(d){d.onclick=function(e){if(e.target.dataset.del){if(confirm("Delete this?")){localStorage.setItem("sb-lib",JSON.stringify(lib().filter(function(x){return x.id!==e.target.dataset.del})));libR()}return}stop();CUR=lib().find(function(x){return x.id===d.dataset.id});IDX=0;render();loadV();$("doc").scrollIntoView({behavior:"smooth"})}})}

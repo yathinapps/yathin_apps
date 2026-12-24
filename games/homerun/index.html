@@ -84,7 +84,8 @@ const PER_ROUND=8;
 let state="menu",round=1,strikes=0,pitchN=0,runs=0,hrs=0,hits=0,streak=0;
 let phase="idle",phT=0,pitch=null,swing=null,ball=null,flight=null,popups=[],parts=[],excite=0,shake=0,time=0,lastResultT=0;
 function speedMult(){return Math.min(1.85,1+0.11*(round-1));}
-function newGame(){round=1;strikes=0;pitchN=0;runs=0;hrs=0;hits=0;streak=0;popups=[];parts=[];state="play";$("start").classList.add("hidden");$("end").classList.add("hidden");startWindup(1.0);}
+let gen=0;
+function newGame(){gen++;round=1;strikes=0;pitchN=0;runs=0;hrs=0;hits=0;streak=0;popups=[];parts=[];state="play";$("start").classList.add("hidden");$("end").classList.add("hidden");startWindup(1.0);}
 function startWindup(delay){phase="windup";phT=-(delay||0);swing=null;ball=null;flight=null;
   const keys=["fastball","curve","changeup"];let k=keys[Math.floor(Math.random()*3)];if(round===1&&pitchN<2)k="fastball";
   const P=PITCHES[k],m=speedMult();pitch={k,P,T:P.T/m,mph:Math.round(P.mph*(0.9+m*0.1)+Math.random()*3),t:0};}
@@ -139,7 +140,7 @@ function nextPitch(){
 }
 function gameOver(){state="over";sfx.out();
   let nb=false;if(runs>st.best){st.best=runs;nb=true;}st.bestHR=Math.max(st.bestHR,hrs);save();
-  setTimeout(()=>{$("endScore").textContent=runs+" runs";$("endSub").textContent=`Round ${round} · ${hrs} home run${hrs===1?"":"s"} · ${hits} hit${hits===1?"":"s"}`;
+  const g=gen;setTimeout(()=>{if(g!==gen)return;$("endScore").textContent=runs+" runs";$("endSub").textContent=`Round ${round} · ${hrs} home run${hrs===1?"":"s"} · ${hits} hit${hits===1?"":"s"}`;
     $("endBest").textContent=nb?"🏆 New best score!":"Best: "+st.best+" runs";$("endEmoji").textContent=nb?"🏆":"🧢";$("end").classList.remove("hidden");},900);}
 
 function update(dt){

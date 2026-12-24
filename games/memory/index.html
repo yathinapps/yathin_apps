@@ -116,7 +116,9 @@ function fit(){
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function starsFor(m,pairs){if(m<=Math.ceil(pairs*1.5))return 3;if(m<=pairs*2.2)return 2;return 1;}
 function starStr(n){return "★".repeat(n)+'<span class="dim">'+"★".repeat(3-n)+"</span>";}
+let gen=0; // bumps on every new game so timers from the last game do nothing
 function newGame(){
+  gen++;
   size=SIZES.find(s=>s.id===st.size);const pairs=size.c*size.r/2;
   const faces=shuffle(EMOJI.slice()).slice(0,pairs);
   cards=shuffle(faces.concat(faces)).map((f,i)=>({f,i,done:false}));
@@ -131,14 +133,14 @@ function flip(c){
   if(!started){started=true;t0=performance.now();timer=setInterval(()=>{elapsed=(performance.now()-t0)/1000;$("time").textContent=fmt(elapsed);},250);}
   c.el.classList.add("up");beep(520,.06,"triangle",.05);
   if(!first){first=c;return;}
-  second=c;moves++;hud();
+  second=c;moves++;hud();const g=gen;
   if(first.f===second.f){
     const a=first,b=second;first=second=null;
-    setTimeout(()=>{a.done=b.done=true;a.el.classList.add("done");b.el.classList.add("done");beep(660,.1,"triangle",.07);setTimeout(()=>beep(880,.12,"triangle",.07),90);matched++;if(matched===cards.length/2)win();},300);
+    setTimeout(()=>{if(g!==gen)return;a.done=b.done=true;a.el.classList.add("done");b.el.classList.add("done");beep(660,.1,"triangle",.07);setTimeout(()=>beep(880,.12,"triangle",.07),90);matched++;if(matched===cards.length/2)win();},300);
   }else{
     lock=true;const a=first,b=second;
-    setTimeout(()=>{a.el.classList.add("bad");b.el.classList.add("bad");beep(200,.12,"sawtooth",.03);},450);
-    setTimeout(()=>{a.el.classList.remove("up","bad");b.el.classList.remove("up","bad");first=second=null;lock=false;},950);
+    setTimeout(()=>{if(g!==gen)return;a.el.classList.add("bad");b.el.classList.add("bad");beep(200,.12,"sawtooth",.03);},450);
+    setTimeout(()=>{if(g!==gen)return;a.el.classList.remove("up","bad");b.el.classList.remove("up","bad");first=second=null;lock=false;},950);
   }
 }
 function win(){
@@ -149,7 +151,7 @@ function win(){
   $("endStars").innerHTML=starStr(s);$("endSub").textContent=`${moves} moves in ${fmt(elapsed)} on ${st.size.replace("x","×")}`;
   $("endBest").textContent=nb?"🏅 New best!":"Best: "+bestText(st.size);
   [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>beep(f,.2,"triangle",.08),i*100));
-  confetti();setTimeout(()=>$("end").classList.remove("hidden"),700);
+  const g=gen;confetti();setTimeout(()=>{if(g===gen)$("end").classList.remove("hidden")},700);
 }
 // confetti
 const cv=$("confetti"),cx=cv.getContext("2d");let parts=[],raf=0;

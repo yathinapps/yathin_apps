@@ -146,7 +146,9 @@ function layout(){
 addEventListener('resize',resize);
 
 /* ---------- game ---------- */
+let gen=0; // bumps on every new game so the last game's end screen can't pop up over a new one
 function newGame(){
+  gen++;
   const d=DIFF[diff];cols=d.c;rows=d.r;nm=d.m;
   if(H>W*1.15&&cols>rows){[cols,rows]=[rows,cols];}
   const N=cols*rows;
@@ -206,7 +208,7 @@ function checkWin(){
   flagsLeft=0;$('flags').textContent=0;
   const b=bestOf(diff);const nb=!b||elapsed<b;if(nb)LS.setItem('mines_best_'+diff,Math.max(1,elapsed));
   for(let k=0;k<8;k++)setTimeout(()=>{confetti(Math.random()*W,H*.3);beep(520+k*90,.12,'triangle',.06);},k*140);
-  setTimeout(()=>showOver(true,nb),1500);
+  const g=gen;setTimeout(()=>{if(g===gen)showOver(true,nb)},1500);
 }
 function confetti(x,y){for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,s=200+Math.random()*400;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-250,g:600,s:4+Math.random()*5,rot:Math.random()*6,vr:(Math.random()-.5)*16,life:0,max:1.4+Math.random(),c:MINEC[i%8],kind:'conf'});}}
 function lose(i){
@@ -217,7 +219,7 @@ function lose(i){
   const gap=Math.max(.035,Math.min(.16,2.4/ms.length));
   ms.forEach((k,j)=>{mineAnim[k]=now+(k===i?0:.25+j*gap);});
   beep(140,.5,'sawtooth',.07,40);
-  setTimeout(()=>showOver(false),(250+ms.length*gap*1000)+900);
+  const g=gen;setTimeout(()=>{if(g===gen)showOver(false)},(250+ms.length*gap*1000)+900);
 }
 function showOver(won,nb){
   $('overTitle').textContent=won?'You win! 🎉':'Boom! Game over';

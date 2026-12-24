@@ -177,8 +177,9 @@ function syncSeg(){
 function renderScore(){const s=sc();$("sY").textContent=s.a;$("sA").textContent=s.b;$("sT").textContent=s.t;
   $("lY").textContent=S.mode==="pvp"?"X":"You";$("lA").textContent=S.mode==="pvp"?"O":"AI";}
 
-let b,turn,over,busy,human,ai,starter="X";
+let b,turn,over,busy,human,ai,starter="X",gid=0;
 function startGame(){
+  gid++;
   $("start").classList.add("hidden");$("end").classList.add("hidden");
   b=Array(9).fill(null);over=false;busy=false;
   cells.forEach(c=>{c.innerHTML="";c.classList.remove("filled","win");});wl.innerHTML="";
@@ -203,7 +204,7 @@ function humanClick(i){
   if(S.mode==="ai"&&turn!==human)return;
   if(!place(i,turn)&&S.mode==="ai")aiTurn();
 }
-function aiTurn(){busy=true;updateStatus();setTimeout(()=>{if(over)return;const m=aiMove(b,ai,S.diff);busy=false;place(m,ai);},420);}
+function aiTurn(){busy=true;updateStatus();const g=gid;setTimeout(()=>{if(over||g!==gid)return;const m=aiMove(b,ai,S.diff);busy=false;place(m,ai);},420);}
 function finish(w){
   over=true;const s=sc();
   if(w.line){
@@ -221,7 +222,7 @@ function finish(w){
   if(S.mode==="ai"&&w.p==="T")sub=`Best streak: ${s.bestStreak}`;
   save();renderScore();
   $("status").textContent=title;
-  setTimeout(()=>{$("endTitle").textContent=title;$("endEmoji").textContent=emoji;$("endSub").textContent=sub;$("end").classList.remove("hidden");},1100);
+  const g=gid;setTimeout(()=>{if(g!==gid||!$("start").classList.contains("hidden"))return;$("endTitle").textContent=title;$("endEmoji").textContent=emoji;$("endSub").textContent=sub;$("end").classList.remove("hidden");},1100);
 }
 $("playBtn").onclick=startGame;$("againBtn").onclick=startGame;
 $("menuBtn").onclick=()=>{syncSeg();$("end").classList.add("hidden");$("start").classList.remove("hidden");};

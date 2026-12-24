@@ -407,6 +407,8 @@
         // Each piece is its own draggable group; dpos holds its anchor [x, y] in its room, saved as "finkoDecor".
         let dpos = {};
         try { dpos = JSON.parse(store.get("finkoDecor") || "{}") || {}; } catch (e) { dpos = {}; }
+        // a damaged or edited save must not push pieces off screen or break the drag: keep only real [x, y] pairs, inside the room
+        { const ok = {}; if (dpos && typeof dpos === "object" && !Array.isArray(dpos)) for (const k of Object.keys(dpos)) { const v = dpos[k]; if (/^\d+$/.test(k) && Array.isArray(v) && v.length === 2 && Number.isFinite(+v[0]) && Number.isFinite(+v[1])) ok[k] = [Math.max(60, Math.min(1540, +v[0])), Math.max(300, Math.min(860, +v[1]))]; } dpos = ok; }
         const placeDeco = (g) => { const i = g.dataset.i, d = DECOR[i], p = dpos[i]; if (p) g.setAttribute("transform", `translate(${(p[0] - d[1]).toFixed(1)} ${(p[1] - d[2]).toFixed(1)})`); else g.removeAttribute("transform"); };
         const deco = (k) => `<g class="x-deco">${DECOR.map((d, i) => [d, i]).filter(([d]) => d[0] === k).map(([[, x, y, t, s], i]) => `<g class="x-piece" data-i="${i}" style="cursor:grab;touch-action:none">${SHAPE[t] ? SHAPE[t](x, y, s) : `<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle">${t}</text>`}</g>`).join("")}</g>`;
         try {

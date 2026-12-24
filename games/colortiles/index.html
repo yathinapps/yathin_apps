@@ -141,8 +141,8 @@ function tap(x,y){
  fx.push({kind:'txt',x,y,t:1,T:1,txt:'+'+pts,col:'#7a5cff',size:.62});
  if(combo>1)fx.push({kind:'txt',x,y:y-.8,t:1.1,T:1.1,txt:'Combo x'+combo+'!',col:'#ff5fa2',size:.5});
  sPop(m.length);updHud();
- if(cleared>=total){score+=Math.ceil(timeLeft)*20;updHud();setTimeout(()=>endGame('clear'),600);return;}
- if(!findMove())setTimeout(()=>endGame('stuck'),600);
+ const g=gen;if(cleared>=total){score+=Math.ceil(timeLeft)*20;updHud();setTimeout(()=>{if(g===gen)endGame('clear')},600);return;}
+ if(!findMove())setTimeout(()=>{if(g===gen)endGame('stuck')},600);
 }
 function updHud(){
  document.getElementById('sc').textContent=score;document.getElementById('bs').textContent=Math.max(best,score);
@@ -157,9 +157,10 @@ function endGame(why){
  document.getElementById('escore').textContent='Score: '+score;
  document.getElementById('edet').textContent=`Tiles cleared: ${cleared} / ${total}`+(why==='clear'?' · time bonus added!':'');
  document.getElementById('ebest').textContent=(nb?'🏆 New best! ':'Best: ')+best;
- setTimeout(()=>document.getElementById('end').classList.remove('hide'),400);updHud();
+ const g=gen;setTimeout(()=>{if(g===gen)document.getElementById('end').classList.remove('hide')},400);updHud();
 }
-function start(){document.getElementById('start').classList.add('hide');document.getElementById('end').classList.add('hide');resize();generate();score=0;timeLeft=120;combo=0;lastOk=-9;fx=[];parts=[];rays=[];hintCell=null;running=true;updHud();tone(660,.1);setTimeout(()=>tone(880,.12),100);}
+let gen=0;
+function start(){gen++;document.getElementById('start').classList.add('hide');document.getElementById('end').classList.add('hide');resize();generate();score=0;timeLeft=120;combo=0;lastOk=-9;fx=[];parts=[];rays=[];hintCell=null;running=true;updHud();tone(660,.1);setTimeout(()=>tone(880,.12),100);}
 document.getElementById('play').onclick=start;document.getElementById('again').onclick=start;
 document.getElementById('hint').onclick=()=>{if(!running)return;const m=findMove();if(m){hintCell=m;timeLeft=Math.max(1,timeLeft-5);fx.push({kind:'txt',x:m[0],y:m[1],t:.9,T:.9,txt:'−5s',col:'#ffa94d',size:.5});tone(990,.08);updHud();}};
 cv.addEventListener('pointerdown',e=>{e.preventDefault();const r=cv.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/cell),y=Math.floor((e.clientY-r.top-cell*.2)/cell);tap(x,y);});

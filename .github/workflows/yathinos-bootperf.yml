@@ -1,0 +1,173 @@
+name: Yathin OS boot time
+
+# Measures how long Yathin OS takes to start, over several boots in a row, the way people run it:
+#  - QEMU/KVM, VirtualBox-like machine (BIOS, SATA, e1000, 2 CPU, 4 GB): the live DVD 3x, and an installed disk
+#    booted 3x in a row (does start-up get longer each time?), with systemd-analyze blame/critical-chain per boot
+#  - real VirtualBox on Linux (hardware virtualization) and on Windows (the runner has Hyper-V on, so VirtualBox runs
+#    on Windows' hypervisor = the slow "turtle" mode many home PCs with Memory integrity / WSL 2 get), using the
+#    machine settings from make_vbox_zip.py
+# A probe on the serial port reports when the desktop is up (see .github/yathinos-bootperf/bootperf.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      iso:
+        description: "ISO asset on the release (empty = newest yathinos-*-amd64.iso)"
+        default: ""
+      tag:
+        description: "Release"
+        default: yathinos-v0.1
+      boots:
+        description: "Boots in a row"
+        default: "3"
+      vbox:
+        description: "Also time real VirtualBox (Linux + Windows/Hyper-V)"
+        type: boolean
+        default: true
+  workflow_run:
+    workflows: ["Yathin OS ISO"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: yathinos-bootperf
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  TAG: ${{ github.event.inputs.tag || 'yathinos-v0.1' }}
+  BOOTS: ${{ github.event.inputs.boots || '3' }}
+
+jobs:
+  probe-iso:
+    name: ISO + probe ISO
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      iso: ${{ steps.dl.outputs.iso }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: Download the ISO
+        id: dl
+        run: |
+          mkdir -p /mnt/bp 2>/dev/null || sudo mkdir -p /mnt/bp; sudo chown $(id -u) /mnt/bp; cd /mnt/bp
+          ISO="${{ github.event.inputs.iso }}"
+          if [ -z "$ISO" ]; then
+            ISO=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -oE '^yathinos-[0-9][0-9A-Za-z.+~-]*-amd64\.iso$' | sort -uV | tail -1)
+          fi
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$ISO" -D .
+          echo "iso=$ISO" >> $GITHUB_OUTPUT; ls -la
+      - name: Add the boot probe (tiny extra squashfs) for the VirtualBox runs
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q squashfs-tools xorriso >/dev/null
+          bash .github/yathinos-bootperf/bootperf.sh probeiso /mnt/bp/${{ steps.dl.outputs.iso }} /mnt/bp
+          xorriso -indev /mnt/bp/probe.iso -ls /live/ 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_run' || github.event.inputs.vbox == 'true'
+        with:
+          name: probe-iso
+          path: /mnt/bp/probe.iso
+          retention-days: 1
+          compression-level: 0
+
+  qemu:
+    name: QEMU ${{ matrix.mode }}
+    needs: probe-iso
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [live, installed]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: Tools + ISO
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils python3-pil xorriso squashfs-tools parted e2fsprogs >/dev/null
+          sudo mkdir -p /mnt/bp && sudo chown $(id -u) /mnt/bp
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "${{ needs.probe-iso.outputs.iso }}" -D /mnt/bp
+      - name: Boot ${{ env.BOOTS }}x and time it
+        run: |
+          sudo -E bash .github/yathinos-bootperf/bootperf.sh ${{ matrix.mode }} /mnt/bp/${{ needs.probe-iso.outputs.iso }} out-${{ matrix.mode }} $BOOTS std
+          sudo chown -R $(id -u) out-${{ matrix.mode }}
+          cat out-${{ matrix.mode }}/summary.txt >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bootperf-qemu-${{ matrix.mode }}
+          path: out-${{ matrix.mode }}/
+
+  vbox-linux:
+    name: VirtualBox on Linux (hardware virtualization)
+    needs: probe-iso
+    if: github.event_name == 'workflow_run' || github.event.inputs.vbox == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v4
+        with:
+          name: probe-iso
+          path: /tmp/bp
+      - name: Install VirtualBox
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q "linux-headers-$(uname -r)" virtualbox qemu-utils python3-pil >/dev/null || true
+          sudo modprobe -r kvm_intel kvm_amd kvm 2>/dev/null || true
+          sudo /sbin/vboxconfig >/dev/null 2>&1 || sudo modprobe vboxdrv || true
+          lsmod | grep -E '^vbox' ; VBoxManage --version
+      - name: Boot ${{ env.BOOTS }}x per machine setting and time it
+        run: python3 .github/yathinos-bootperf/vbox_bootperf.py /tmp/bp/probe.iso out-vbox-linux $BOOTS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bootperf-vbox-linux
+          path: out-vbox-linux/
+
+  vbox-windows:
+    name: VirtualBox on Windows (Hyper-V on = turtle mode)
+    needs: probe-iso
+    if: github.event_name == 'workflow_run' || github.event.inputs.vbox == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v4
+        with:
+          name: probe-iso
+          path: C:\bp
+      - name: Install VirtualBox
+        shell: pwsh
+        run: |
+          $base = "https://download.virtualbox.org/virtualbox/"
+          $ver = (Invoke-WebRequest "$base/LATEST-STABLE.TXT" -UseBasicParsing).Content.Trim()
+          $list = (Invoke-WebRequest "$base/$ver/" -UseBasicParsing).Content
+          $exe = [regex]::Match($list, "VirtualBox-$([regex]::Escape($ver))-\d+-Win\.exe").Value
+          Invoke-WebRequest "$base/$ver/$exe" -OutFile C:\vbox.exe -UseBasicParsing
+          $p = Start-Process C:\vbox.exe -ArgumentList "--silent","--ignore-reboot" -Wait -PassThru
+          "installer exit $($p.ExitCode)"
+          & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" --version
+          Get-CimInstance Win32_ComputerSystem | Select-Object NumberOfLogicalProcessors, TotalPhysicalMemory, HypervisorPresent | Format-List
+          bcdedit /enum "{current}" | Select-String hypervisorlaunchtype
+      - name: Boot ${{ env.BOOTS }}x per machine setting and time it
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Program Files\Oracle\VirtualBox;$env:PATH"
+          python .github/yathinos-bootperf/vbox_bootperf.py C:\bp\probe.iso out-vbox-windows $env:BOOTS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bootperf-vbox-windows
+          path: out-vbox-windows/

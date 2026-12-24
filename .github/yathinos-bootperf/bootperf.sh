@@ -28,6 +28,7 @@ say "== bootperf $MODE $(basename "$ISO") boots=$BOOTS vga=$VGA accel=[$ACCEL] $
 cat > "$W/yb-probe" <<'P'
 #!/bin/sh
 # Yathin OS boot-time probe (CI only)
+set -f
 o() { echo "YB $*" > /dev/ttyS0; }
 up() { cut -d' ' -f1 /proc/uptime; }
 o start $(up) kernel $(uname -r) live=$([ -d /run/live/medium ] && echo yes || echo no) boot=$(cat /var/lib/yb-bootno 2>/dev/null || echo 0)
@@ -67,6 +68,13 @@ o timers $(systemctl list-timers --all --no-legend 2>/dev/null | awk '{print $(N
 o user-procs $(ps -eo user=,comm= | awk '$1!="root" && $1!="Debian-gdm"{print $2}' | sort | uniq -c | sort -rn | head -25 | awk '{print $2"x"$1}' | tr '\n' ' ')
 journalctl -b -p warning --no-pager -o cat 2>/dev/null | grep -v '^$' | tail -25 | while read -r l; do o warn $(echo "$l" | cut -c1-200); done
 journalctl -b --no-pager -o short-monotonic 2>/dev/null | grep -iE 'timed out|timeout|waiting|A start job|dependency failed|retry' | tail -20 | while read -r l; do o wait $(echo "$l" | cut -c1-220); done
+o sessions $(loginctl list-sessions --no-legend 2>/dev/null | wc -l) logins-this-boot $(journalctl -b -o cat 2>/dev/null | grep -c 'New session') xorg-aborts $(journalctl -b -o cat 2>/dev/null | grep -c 'Caught signal 6') gdm-type $(grep -h '^WaylandEnable' /etc/gdm3/daemon.conf 2>/dev/null)
+journalctl -b -o cat --no-pager 2>/dev/null | grep -m1 -B4 -A22 'Backtrace:' | while read -r l; do o xbt "$(echo "$l" | cut -c1-200)"; done
+set +f; XL=$(ls /var/lib/gdm3/.local/share/xorg/Xorg.0.log /home/*/.local/share/xorg/Xorg.0.log 2>/dev/null); set -f
+for f in $XL; do
+  [ -f "$f" ] && grep -E '\(EE\)|\(WW\)|glamor|DRI|Loading.*drv|modeset\(0\): (Driver|Using)' "$f" | head -40 | while read -r l; do o xlog "$(echo "$l" | cut -c1-200)"; done && break
+done
+o gpu $(lspci -nn 2>/dev/null | grep -iE 'vga|display' | cut -c1-120) drm $(ls /sys/class/drm 2>/dev/null | tr '\n' ' ') renderer $(grep -h -m1 -i 'renderer' /var/lib/gdm3/.local/share/xorg/Xorg.0.log 2>/dev/null | cut -c1-120)
 n=$(cat /var/lib/yb-bootno 2>/dev/null || echo 0); echo $((n + 1)) > /var/lib/yb-bootno 2>/dev/null
 sync
 o done

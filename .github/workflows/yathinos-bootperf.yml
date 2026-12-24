@@ -19,6 +19,9 @@ on:
       boots:
         description: "Boots in a row"
         default: "3"
+      vga:
+        description: "QEMU graphics: std (bochs) or vmware (VMSVGA, like VirtualBox)"
+        default: vmware
       vbox:
         description: "Also time real VirtualBox (Linux + Windows/Hyper-V)"
         type: boolean
@@ -96,7 +99,7 @@ jobs:
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "${{ needs.probe-iso.outputs.iso }}" -D /mnt/bp
       - name: Boot ${{ env.BOOTS }}x and time it
         run: |
-          sudo -E bash .github/yathinos-bootperf/bootperf.sh ${{ matrix.mode }} /mnt/bp/${{ needs.probe-iso.outputs.iso }} out-${{ matrix.mode }} $BOOTS std
+          sudo -E bash .github/yathinos-bootperf/bootperf.sh ${{ matrix.mode }} /mnt/bp/${{ needs.probe-iso.outputs.iso }} out-${{ matrix.mode }} $BOOTS ${{ github.event.inputs.vga || 'vmware' }}
           sudo chown -R $(id -u) out-${{ matrix.mode }}
           cat out-${{ matrix.mode }}/summary.txt >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4

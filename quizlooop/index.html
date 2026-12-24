@@ -386,8 +386,11 @@ async function askGemini(prompt,onStatus){
         if(res.ok){
           var txt=data.candidates&&data.candidates[0]&&data.candidates[0].content&&(data.candidates[0].content.parts||[]).map(function(p){return p.text||"";}).join("");
           if(txt){var parsed;try{parsed=JSON.parse(txt.replace(/^```(json)?/i,"").replace(/```$/,"").trim());}catch(pe){var ne=new Error("Gemini couldn't make that one. Try a different topic, and keep it school-friendly.");ne.noRetry=true;throw ne;}return parsed;}
+          // a blocked topic comes back empty: trying 9 more times only burns the user's questions
+          if((data.promptFeedback&&data.promptFeedback.blockReason)||/SAFETY|PROHIBITED|BLOCK/i.test(String(data.candidates&&data.candidates[0]&&data.candidates[0].finishReason||""))){var be=new Error("Gemini couldn't make that one. Try a different topic, and keep it school-friendly.");be.noRetry=true;throw be;}
           lastErr="Gemini returned nothing.";continue;
         }
+        if(res.status===429&&(data.limit||/limit/i.test(String(data.error||"")))){var le=new Error("You've reached Yathin AI's limit for now. Try again later (see the note on screen).");le.noRetry=true;throw le;}
         var msg=(data.error&&data.error.message)||("Error "+res.status);
         if(res.status===400&&/api key/i.test(msg))throw new Error("Your Gemini API key isn't working. Check it with the API key button.");
         if(res.status===403)throw new Error("Your Gemini API key was rejected. Check it with the API key button.");
@@ -395,6 +398,7 @@ async function askGemini(prompt,onStatus){
         if(onStatus)onStatus("Gemini is busy, trying a backup model…");
       }catch(e){
         if(/API key/.test(e.message)||e.noRetry)throw e;
+        if(e instanceof TypeError){var oe=new Error("Couldn't reach Gemini. Check your internet and press the button again.");oe.noRetry=true;throw oe;}
         lastErr=e.message||lastErr;
       }
     }

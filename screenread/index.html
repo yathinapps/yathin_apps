@@ -729,7 +729,9 @@ Bring a calculator</textarea>
           });
           progress(80, "Reading text… 80%");
           var j = await res.json().catch(function () { return {}; });
-          if (!res.ok) throw new Error((j.error && j.error.message) || "Gemini returned an error (" + res.status + ").");
+          if (res.status === 429) throw new Error("Yathin AI's limit is reached for now (see the note on screen).");
+          if (res.status >= 500) throw new Error("Gemini is busy right now. Try again in a minute.");
+          if (!res.ok) throw new Error(String((j.error && j.error.message) || "Gemini returned an error (" + res.status + ")."));
           var parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
           return parts.map(function (p) { return p.text || ""; }).join("");
         }

@@ -1,5 +1,7 @@
 /* Yathin AI+ : free 7-day trial (server, no card, once per Google account), Stripe checkout, manage-plan portal, and the server-checked AI+ flag.
-   The server decides AI+ (Stripe + its own trial / invite / admin records); this page only shows it (../ya-account.js keeps the display copy).
+   The server decides AI+ (Stripe + its own trial / Yathin OS trial / admin records, and old invite-5 rewards); this page only shows it.
+   Invite friends (2026-12-23): each account has ONE link (/yathinai/friend/#token); up to 3 different friends get 25% off their first AI+ payment.
+   The server checks everything and adds the discount itself at checkout; this page only shows the link and the note (../ya-account.js keeps the display copy).
    Card details never touch this page: Stripe's own pages take them, and the brain asks Stripe who has paid. */
 (function () {
   const BRAIN = "https://yathin-ai.yathinlooops.workers.dev";
@@ -54,6 +56,7 @@
   const trialOk = () => ST ? (ST.trialAvailable !== undefined ? !!ST.trialAvailable : !ST.hadTrial) : true;
   const paid = () => !!(ST && ST.plus && (!ST.src || ST.src === "purchase"));
   const TRIALN = "Free trial: 7 days of AI+, no card needed (once per Google account). ";
+  const FRN = () => ST && ST.friend && ST.friend.available ? "🎁 Your friend's invite: 25% off your first payment, added at checkout. " : "";
 
   async function go(op, plan, btn, trial) {
     trial = trial !== false;
@@ -131,7 +134,7 @@
   const fmt = ms => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   function renderProf() {        // the old page's profile menu box
     const card = document.querySelector("#prof .plus"); if (!card || OFF) return;
-    const key = (ST && ST.plus ? "on:" + ST.status + ST.periodEnd + ST.src : "off:" + (trialOk() ? 0 : 1) + (sess() ? 1 : 0)) + (ST && ST.unlimited ? "u" : "") + PLAN;
+    const key = (ST && ST.plus ? "on:" + ST.status + ST.periodEnd + ST.src : "off:" + (trialOk() ? 0 : 1) + (sess() ? 1 : 0)) + (ST && ST.unlimited ? "u" : "") + (FRN() ? "f" : "") + PLAN;
     if (card.dataset.k === key) return; card.dataset.k = key;
     const tag = card.querySelector("span"); let box = card.querySelector(".yai-plus-cta");
     if (!box) { box = document.createElement("div"); box.className = "yai-plus-cta"; card.appendChild(box) }
@@ -150,9 +153,28 @@
       picker(box, () => { card.dataset.k = ""; renderProf() });
       if (trial) b("Start 7-day free trial", ["checkout", PLAN, true], true);
       b("Buy now · " + PR[PLAN], ["checkout", PLAN, false], !trial);
-      const n = document.createElement("div"); n.style.cssText = "margin-top:6px;font-size:11.5px;opacity:.7"; n.textContent = (trial ? TRIALN : "") + "Cancel anytime. Payments by Stripe."; box.appendChild(n);
+      const n = document.createElement("div"); n.style.cssText = "margin-top:6px;font-size:11.5px;opacity:.7"; n.textContent = FRN() + (trial ? TRIALN : "") + "Cancel anytime. Payments by Stripe."; box.appendChild(n);
     }
-    unlBox(box);
+    unlBox(box); invBox(box);
+  }
+  function invBox(box) {          // Invite friends: one link per account, up to 3 friends get 25% off AI+ (the server decides everything)
+    const card = box.closest(".plus") || box, host = card.parentNode; document.querySelectorAll("#prof .yai-inv").forEach(x => x.remove());
+    if (!sess()) return;
+    const w = document.createElement("div"); w.className = "yai-inv"; w.style.cssText = "margin-top:12px;padding:12px 14px;border-radius:16px;border:1px solid rgba(245,179,1,.45);background:rgba(245,179,1,.08);font-size:13px";
+    w.innerHTML = '<div style="font-weight:700">🎁 Invite friends</div><div style="font-size:11.5px;opacity:.75;margin-top:2px">Up to 3 friends get 25% off their first Yathin AI+ payment. Your link doesn\'t work for you.</div>';
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "Get my invite link"; x.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:8px;border-radius:999px;cursor:pointer;font:600 12.5px Geist,sans-serif;border:1px solid #ddd;background:#fff;color:#111";
+    x.onclick = async e => {
+      e.stopPropagation(); x.disabled = true; x.textContent = "Getting your link…";
+      const r = await of(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "plus", op: "invite", auth: sess() }) }).then(async q => ({ ok: q.ok, j: await q.json().catch(() => ({})) }), () => ({ ok: false, j: { error: "network" } }));
+      x.disabled = false;
+      if (!r.ok || !r.j.url) { x.textContent = "Get my invite link"; if (r.j.error === "login_required") relogin("Sign in with Google again to get your invite link."); else alert(why(r.j)); return }
+      const inp = document.createElement("input"); inp.readOnly = true; inp.value = r.j.url; inp.style.cssText = "width:100%;box-sizing:border-box;margin-top:8px;padding:7px 10px;border:1px solid #ddd;border-radius:10px;font:12px ui-monospace,monospace";
+      inp.onclick = e2 => { e2.stopPropagation(); inp.select() };
+      const st = document.createElement("div"); st.style.cssText = "margin-top:6px;font-size:11.5px;opacity:.75"; st.textContent = r.j.left ? r.j.used + " of " + r.j.max + " friends have used it. Only share it with people you know." : "All " + r.j.max + " friends have used your link. Thank you!";
+      x.textContent = "Copy link"; x.onclick = async e3 => { e3.stopPropagation(); try { await navigator.clipboard.writeText(r.j.url); x.textContent = "Copied ✓" } catch (er) { inp.select(); x.textContent = "Select and copy the link" } };
+      w.insertBefore(inp, x); w.appendChild(st);
+    };
+    w.appendChild(x); host.insertBefore(w, (document.querySelector("#prof .yai-unl") || card).nextSibling);
   }
   function unlBox(box) {          // one-time "No limits" unlock for every Yathin Looops app
     const card = box.closest(".plus") || box, host = card.parentNode; document.querySelectorAll("#prof .yai-unl").forEach(x => x.remove());
@@ -182,7 +204,7 @@
       let box = card.querySelector(".yai-plus-cta");
       const old = card.querySelector("button.btn[disabled]:not(.yai-plus-btn)"); if (old && !box) { box = document.createElement("div"); box.className = "yai-plus-cta"; old.replaceWith(box) }
       if (!box) return;
-      const tag = card.querySelector(".tag"); const key = (ST && ST.plus ? "on:" + ST.status + ST.periodEnd + ST.src : "off:" + (trialOk() ? 0 : 1)) + PLAN;
+      const tag = card.querySelector(".tag"); const key = (ST && ST.plus ? "on:" + ST.status + ST.periodEnd + ST.src : "off:" + (trialOk() ? 0 : 1)) + (FRN() ? "f" : "") + PLAN;
       if (box.dataset.k === key) return; box.dataset.k = key;
       box.innerHTML = "";
       const b = (txt, fn, ghost) => { const x = document.createElement("button"); x.className = "btn yai-plus-btn" + (ghost ? " ghost" : ""); x.style.cssText = "width:100%;margin-top:10px"; x.textContent = txt; x.onclick = () => fn(x); box.appendChild(x); return x };
@@ -198,7 +220,7 @@
         picker(box, () => { box.dataset.k = ""; render() });
         if (trial) b("Start 7-day free trial", x => go("checkout", PLAN, x, true));
         b("Buy now · " + PR[PLAN], x => go("checkout", PLAN, x, false), trial);
-        const n = document.createElement("p"); n.style.cssText = "margin:8px 0 0;font-size:13px;opacity:.75"; n.textContent = (trial ? TRIALN : "") + "Cancel anytime in Manage plan. Payments by Stripe."; box.appendChild(n);
+        const n = document.createElement("p"); n.style.cssText = "margin:8px 0 0;font-size:13px;opacity:.75"; n.textContent = FRN() + (trial ? TRIALN : "") + "Cancel anytime in Manage plan. Payments by Stripe."; box.appendChild(n);
       }
     });
   }

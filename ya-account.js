@@ -49,7 +49,7 @@
   function planLine() {
     var p = cached(); if (!user()) return "Not signed in: free tier.";
     if (!plus()) return "Free plan.";
-    var src = { trial: "free trial", invite: "invite reward", admin: "gift", purchase: "plan" }[p.source] || "plan";
+    var src = { trial: "free trial", "os-trial": "Yathin OS trial", invite: "invite reward", admin: "gift", purchase: "plan" }[p.source] || "plan";
     return "Yathin AI+ (" + src + ")" + (p.until ? (p.source === "purchase" ? ", renews or ends " : " until ") + fmt(p.until) : "") + "." + (off() ? " Switched to Free in Yathin AI." : "");
   }
   // ---- the small control ----

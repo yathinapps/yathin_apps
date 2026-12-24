@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex"><meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>A friend invited you · Yathin AI+</title>
+<link rel="icon" href="../yathinai_icon.png">
+<style>
+body{margin:0;font:16px/1.5 Geist,Inter,system-ui,sans-serif;color:#111;background:linear-gradient(160deg,#fff8e1,#fff 45%,#f5f3ff);min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:40px 20px 60px}
+.card{background:#fff;border-radius:24px;padding:26px;box-shadow:0 18px 50px rgba(0,0,0,.10)}
+h1{font-size:26px;line-height:1.2;margin:10px 0 6px}h1 em{font-style:normal;color:#d99a00}
+.big{font-size:44px;font-weight:800;color:#d99a00;margin:6px 0}
+p{margin:8px 0;color:#333}.muted{color:#666;font-size:14px}
+button{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;text-align:center;margin-top:10px;padding:12px;border-radius:999px;font-weight:700;font-size:15px}
+.gold{background:linear-gradient(135deg,#f5b301,#e08a00);color:#fff}.ghost{border:1px solid #ddd;background:#fff}
+.msg{margin-top:12px;padding:12px 14px;border-radius:14px;background:#f6f6f7;font-size:14px}.msg.err{background:#fdecea;color:#8a1c12}
+#gbtn{display:flex;justify-content:center;margin-top:14px;min-height:44px}
+details{margin-top:18px;border-top:1px solid #eee;padding-top:10px}summary{cursor:pointer;font-weight:600}
+a{color:#7a5a00}
+</style></head>
+<body><main>
+<div class="card">
+  <img src="../yathinai_icon.png" alt="" width="48" height="48">
+  <h1>A friend invited you to <em>Yathin AI+</em></h1>
+  <div class="big">25% off</div>
+  <p>Your first payment of Yathin AI+ is 25% off: <b>$11.99</b> for your first month (then $15.99/month) or <b>$41.99</b> for your first year (then $55.99/year).</p>
+  <div id="box"></div>
+  <details><summary>How does it work?</summary>
+    <p class="muted"><b>Who can use it?</b> Anyone 18 or older with a Google account who doesn't have Yathin AI+ right now. Each person can use one friend's link, once.</p>
+    <p class="muted"><b>How many friends?</b> Each person has one invite link, and up to 3 different friends can use it.</p>
+    <p class="muted"><b>Can I use my own link?</b> No. Your own link only works for other people.</p>
+    <p class="muted"><b>What's the discount?</b> 25% off your first payment (first month or first year). After that, the normal price applies. Cancel anytime in Manage plan.</p>
+    <p class="muted"><b>Does the friend who invited me get anything?</b> No. Invites now give the invited friend 25% off. Rewards that were already earned with the old invite program still count.</p>
+    <p class="muted">See the <a href="../terms.html">terms</a>.</p>
+  </details>
+</div>
+</main>
+<script src="../yai-signin.js"></script>
+<script>
+(function () {
+  var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", box = document.getElementById("box"), K = "yai-friend-tok";
+  var h = location.hash.slice(1); if (/^[A-Za-z0-9_-]{22}$/.test(h)) { try { sessionStorage.setItem(K, h) } catch (e) { } history.replaceState(null, "", location.pathname) }
+  var tok = ""; try { tok = sessionStorage.getItem(K) || "" } catch (e) { }
+  function show(html, err) { box.innerHTML = '<div class="msg' + (err ? " err" : "") + '">' + html + "</div>" }
+  function post(b) { return fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(b) }).then(function (r) { return r.json().then(function (j) { j._s = r.status; return j }, function () { return { error: "http_" + r.status } }) }, function () { return { error: "network" } }) }
+  var esc = function (s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) };
+  if (!tok) { show("This page only works with an invite link from a friend. Ask them to send theirs again.", true); return }
+  function signIn() {
+    box.innerHTML = '<p class="muted">Sign in with the Google account you use for Yathin AI to use your friend\'s invite.</p><div id="gbtn"></div>';
+    window.YAI.onChange(function (u) { if (u) redeem() }); window.YAI.button(document.getElementById("gbtn"));
+  }
+  function buy(plan, btn) {
+    btn.textContent = "Opening Stripe…";
+    post({ v: 2, mode: "billing", op: "checkout", plan: plan, trial: false, ret: "/yathinai/", auth: window.YAI.sess() }).then(function (j) {
+      if (j.url) { location.href = j.url; return }
+      btn.textContent = plan === "year" ? "Yearly · $41.99 first year" : "Monthly · $11.99 first month";
+      if (j.error === "already_plus") return show("You already have Yathin AI+.");
+      if (j.error === "under_18") return show("You need to be 18 or older to buy Yathin AI+.", true);
+      if (j.error === "login_required") return signIn();
+      show("Couldn't open checkout" + (j.message ? ": " + esc(j.message) : "") + ". Please try again in a minute.", true);
+    });
+  }
+  function ready(f, again) {
+    if (f && f.used) return show("You've already used your friend's 25% off. <a href=\"../\">Open Yathin AI</a>");
+    if (f && f.available === false) return show("Your 25% off is saved to your account, but checkout isn't open right now. Please try again later.");
+    box.innerHTML = '<div class="msg">' + (again ? "Your friend's 25% off is still waiting for you." : "Done! Your friend's 25% off is saved to your account.") + ' It\'s added at checkout.</div><button class="gold" id="bm">Monthly · $11.99 first month</button><button class="ghost" id="by">Yearly · $41.99 first year</button><p class="muted" style="margin-top:10px">Payments by Stripe. By continuing you confirm you\'re 18 or older. Cancel anytime.</p>';
+    document.getElementById("bm").onclick = function () { buy("month", this) }; document.getElementById("by").onclick = function () { buy("year", this) };
+  }
+  function redeem() {
+    if (!window.YAI.sess()) return signIn();
+    show("Checking your invite…");
+    post({ v: 2, mode: "plus", op: "redeem", token: tok, auth: window.YAI.sess() }).then(function (j) {
+      if (j.ok) return ready(j.friend, j.again);
+      if (j.error === "login_required" || j._s === 401) { try { localStorage.removeItem("yai2-sess") } catch (e) { } return signIn() }
+      var M = { self: "This is your own invite link. Share it with friends: they get 25% off Yathin AI+.", link_full: "This invite link has already been used by 3 friends. Ask another friend for theirs.", already_redeemed: "You've already used a friend's invite link. Each person can use one.", already_plus: "You already have Yathin AI+, so you don't need the discount.", under_18: "You need to be 18 or older to buy Yathin AI+.", bad_link: "This invite link doesn't work. Ask your friend to copy their link again.", slow_down: "Too many invite links that didn't work. Please try again tomorrow.", network: "Couldn't reach Yathin AI. Check your internet connection and try again." };
+      show(M[j.error] || "Something went wrong. Please try again in a minute.", true);
+    });
+  }
+  redeem();
+})();
+</script>
+</body></html>

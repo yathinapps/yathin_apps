@@ -174,12 +174,13 @@ async function resolveStyle(key) {
 }
 
 function parseHash() {
-  const h = decodeURIComponent(location.hash.slice(1));
+  let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { } // a broken %-code in a link used to stop the whole app
   const [pos, ...rest] = h.split('&');
   const out = {};
   const m = pos && pos.split('/').map(Number);
-  if (m && m.length >= 3 && m.every(n => !isNaN(n))) Object.assign(out, { zoom: m[0], lat: m[1], lon: m[2] });
-  rest.forEach(kv => { const i = kv.indexOf('='); if (i > 0) out[kv.slice(0, i)] = kv.slice(i + 1); });
+  // shared links can carry anything: only real map positions count (lat 999 used to crash the map)
+  if (m && m.length >= 3 && m.every(n => isFinite(n)) && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180) Object.assign(out, { zoom: Math.min(22, Math.max(0, m[0])), lat: m[1], lon: m[2] });
+  rest.forEach(kv => { const i = kv.indexOf('='); if (i > 0) { const k = kv.slice(0, i); if (/^[a-z]{1,12}$/i.test(k) && !(k in out)) out[k] = kv.slice(i + 1).slice(0, 200); } });
   return out;
 }
 const H = parseHash();
@@ -1096,7 +1097,8 @@ $('#btnAI').onclick = () => (ai.hidden ? openAI() : (ai.hidden = true));
 $('#aiClose').onclick = () => (ai.hidden = true);
 $('#btnRouteAI').onclick = () => { openAI(); sendAI('Plan a stop on my route'); };
 $$('.ai-chips .chip').forEach(c => (c.onclick = () => sendAI(c.dataset.q)));
-$('#aiForm').onsubmit = e => { e.preventDefault(); const v = $('#aiIn').value.trim(); if (v) { $('#aiIn').value = ''; sendAI(v); } };
+let aiBusy = false; // one question at a time: mashing Enter used to send the same question many times (QA r2)
+$('#aiForm').onsubmit = e => { e.preventDefault(); if (aiBusy) return; const v = $('#aiIn').value.trim(); if (v) { $('#aiIn').value = ''; sendAI(v); } };
 function aiBubble(who, text, extra = '') {
   const d = document.createElement('div'); d.className = `ai-msg ${who} ${extra}`; d.textContent = text;
   $('#aiLog').appendChild(d); $('#aiLog').scrollTop = 1e9; return d;
@@ -1134,7 +1136,11 @@ You can make the app act by adding action tags on their own line. Use them whene
 [[directions:PLACE NAME]] starts directions from the user's location (or the route start) to that place.
 Rules: use at most 2 tags. For stops on a route or "on my way", use [[nearby:...]]. You cannot see live prices, reviews, traffic or ratings — say so briefly when asked, and suggest what to check instead. Never invent addresses or opening hours; use the context given. If asked about "this place" and none is selected, ask the user to tap a place.`;
 async function sendAI(text) {
-  if (typeof text !== 'string' || !text.trim()) return;
+  if (typeof text !== 'string' || !text.trim() || aiBusy) return;
+  aiBusy = true;
+  try { await sendAI1(text); } finally { aiBusy = false; }
+}
+async function sendAI1(text) {
   if (ai.hidden) openAI();
   aiBubble('user', text);
   if (!S.online) { aiBubble('bot', 'Offline — I need a connection to answer.', 'err'); return; }

@@ -346,7 +346,7 @@ function applyPlan(){
 })();
 async function refreshPlus(){
   const auth=sess();if(!auth){PLUS=false;applyPlan();return}
-  try{const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({v:2,mode:"billing",auth,op:"status"})});const j=await r.json();if(r.ok){PLUS=!!j.plus;localStorage.setItem("yai-plus-st",JSON.stringify({u:localStorage.getItem("yai-user"),at:Date.now(),s:j}));applyPlan();if(v.src)checkLen();}}catch(e){}
+  try{const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({v:2,mode:"billing",auth,op:"status"})});const j=await r.json().catch(()=>({}));if(r.ok){PLUS=!!j.plus;localStorage.setItem("yai-plus-st",JSON.stringify({u:localStorage.getItem("yai-user"),at:Date.now(),s:j}));applyPlan();if(v.src)checkLen();}else if(r.status===401||r.status===403||/auth|login|sign/i.test(String(j&&j.error||""))){PLUS=false;localStorage.removeItem("yai-plus-st");applyPlan()}}catch(e){}
 }
 /* ---------- login popup (same accounts as Yathin AI) ---------- */
 const GCID="148201480683-9894qd6i7mjoqmrujbvq50k0pekqtafs.apps.googleusercontent.com";

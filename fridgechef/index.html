@@ -295,7 +295,7 @@
           <form class="x-panel x-ask" id="askForm">
             <label class="x-label" for="dish">What do you want to make?</label>
             <div class="x-row">
-              <input class="x-input" id="dish" placeholder="e.g. pancakes, fried rice" />
+              <input class="x-input" id="dish" maxlength="120" placeholder="e.g. pancakes, fried rice" />
               <button class="x-go" type="submit" id="askBtn">Check</button>
             </div>
             <p class="fineprint">With a Gemini key above, ask about any dish. Without one, try pancakes, fried rice, omelette, pasta, grilled cheese or salad.</p>
@@ -312,7 +312,7 @@
           </div>
           <div id="ingWrap"><p class="x-empty">Snap a photo or try the demo to see your ingredients here.</p></div>
           <div class="x-add">
-            <input class="x-input" id="addName" aria-label="Ingredient name" placeholder="Add an ingredient, e.g. lemons" />
+            <input class="x-input" id="addName" maxlength="80" aria-label="Ingredient name" placeholder="Add an ingredient, e.g. lemons" />
             <select class="x-input" id="addCat" aria-label="Category"></select>
             <button class="x-ghost" type="button" id="addBtn">Add</button>
             <button class="x-go" type="button" id="rerun">Re-run recipes</button>
@@ -625,7 +625,7 @@
           if (b) { state.ingredients.splice(+b.dataset.rm, 1); renderIng(); }
         });
         function addIng() {
-          const name = $("addName").value.trim();
+          const name = $("addName").value.trim().slice(0, 80);
           if (!name) { $("addNote").textContent = "Type an ingredient name first."; $("addName").focus(); return; }
           state.ingredients.push({ name, amount_guess: "", category: $("addCat").value });
           $("addNote").textContent = `Added ${name} to ${$("addCat").value}.`;
@@ -796,7 +796,7 @@
         }
         $("askForm").addEventListener("submit", async (e) => {
           e.preventDefault();
-          const dish = $("dish").value.trim().toLowerCase(), key = $("key").value.trim();
+          const dish = $("dish").value.trim().toLowerCase().slice(0, 120), key = $("key").value.trim();
           $("askErr").hidden = true;
           if (timeBad()) { $("askErr").textContent = TIME_MSG; $("askErr").hidden = false; return; }
           if (!dish) { $("askErr").textContent = "Type a dish first, e.g. pancakes or fried rice."; $("askErr").hidden = false; $("dish").focus(); return; }

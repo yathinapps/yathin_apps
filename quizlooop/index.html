@@ -570,7 +570,8 @@ function renderLobby(){
   $("startBtn").disabled=!ps.length;
 }
 function uniqueName(n){
-  n=String(n||"Player").replace(/\s+/g," ").trim().slice(0,16)||"Player";
+  // invisible / direction-flipping characters would let a player copy someone else's name ("Sam" vs "S\u200bam")
+  n=(typeof n==="string"?n:"Player").replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/g,"").replace(/\s+/g," ").trim().slice(0,16)||"Player";
   var names=plist().map(function(p){return p.name.toLowerCase();}),base=n,i=2;
   while(names.indexOf(n.toLowerCase())>=0){n=base.slice(0,13)+" "+i;i++;}
   return n;
@@ -590,11 +591,13 @@ function statsFor(p){
 }
 function sendStats(p){send(p,{t:"stats",stats:statsFor(p)});}
 
+var MAX_PLAYERS=60;
 function hostOnData(conn,d){
   if(!H||!d||typeof d!=="object")return;
   var p=H.players[conn.peer];
   if(d.t==="join"){
     if(p)return;
+    if(plist().length>=MAX_PLAYERS){try{conn.send({t:"msg",em:"🚪",h:"This game is full",p:"Ask the host to start another game."});}catch(e){}return;}
     var reds=plist().filter(function(x){return x.team==="red";}).length;
     p={id:conn.peer,conn:conn,name:uniqueName(d.name),score:0,lives:3,alive:true,wasAlive:false,gold:0,floor:0,pos:0,lbs:0,mult:1,dmg:0,td:{score:0,wave:1,lives:20,kills:0},streak:0,correct:0,av:Object.keys(H.players).length,
        team:(reds<=plist().length-reds?"red":"blue"),ptr:0,order:shuffle(H.qs.map(function(_,i){return i;})),cur:null,awaitPick:false,answered:null,lockUntil:0};
@@ -756,12 +759,14 @@ function renderLive(){
 }
 function sendNextSelf(p){
   if(p.ptr>=p.order.length){p.order=shuffle(p.order);p.ptr=0;}
-  p.cur=p.order[p.ptr++];var q=H.qs[p.cur];
+  p.cur=p.order[p.ptr++];var q=H.qs[p.cur];p.qAt=Date.now();
   send(p,{t:"q",qi:p.cur,text:q.q,choices:q.choices,time:0});
 }
 function selfReveal(p,right,q,line,extra){var m={t:"reveal",right:right,head:right?"Correct!":"Not quite",answer:q.choices[q.answer],line:line,self:true};if(extra)for(var k in extra)m[k]=extra[k];send(p,m);}
 function selfAnswer(p,d){
   if(H.phase!=="live"||p.cur===null||d.qi!==p.cur)return;
+  // a script answering in a few milliseconds would race up the tower: no answer counts sooner than 0.4 s after its question
+  var early=400-(Date.now()-(p.qAt||0));if(early>0){if(!p.qWait){p.qWait=1;setTimeout(function(){p.qWait=0;selfAnswer(p,d);},early);}return;}
   var q=H.qs[p.cur],right=+d.choice===q.answer;p.cur=null;
   if(right){p.correct++;p.streak++;}else p.streak=0;
   switch(H.mode){
@@ -824,7 +829,12 @@ function hostOnPick(p,d){
 }
 function hostOnTd(p,d){
   if(!H||H.mode!=="td")return;
-  p.td={score:Math.max(0,+d.score||0),wave:Math.max(1,+d.wave||1),lives:+d.lives||0,kills:+d.kills||0};
+  // the tower-defense game runs on the player's device, so a hacked player could report any score: keep each report
+  // inside what is possible for the time played (a wave takes 4+ s, wave w has 6+2w enemies, 10 pts a kill, 200 a boss)
+  var now=Date.now();if(!p.tdT0)p.tdT0=now;
+  var o=p.td||{score:0,wave:1,lives:20,kills:0},n=function(v,def){v=+v;return isFinite(v)?Math.floor(v):def;};
+  var wave=Math.max(o.wave,Math.min(n(d.wave,1),1+Math.floor((now-p.tdT0)/4000))),kills=Math.max(o.kills,Math.min(n(d.kills,0),wave*(wave+7)));
+  p.td={score:Math.max(o.score,Math.min(Math.max(0,n(d.score,0)),10*kills+200*Math.floor(wave/5))),wave:wave,lives:Math.max(0,Math.min(o.lives,n(d.lives,0))),kills:kills};
   sendStats(p);renderLive();
 }
 
@@ -883,7 +893,24 @@ function nextBtn(lock){
   nb.onclick=function(){nb.disabled=true;psend({t:"next"});};
   if(lock){nb.disabled=true;var n=lock;nb.textContent="Pit stop "+n+"…";var iv=setInterval(function(){n--;if(n<=0){clearInterval(iv);nb.disabled=false;nb.textContent="Next question ▶";}else nb.textContent="Pit stop "+n+"…";},1000);}
 }
+/* Anyone can host a game, so a player's device must not trust what the host sends: numbers become numbers,
+   lists become lists of text, and everything else stays text (escaped where it is shown). */
+function cleanHostMsg(d){
+  if(!d||typeof d!=="object"||Array.isArray(d)||typeof d.t!=="string")return null;
+  var o={},k,v,NUM={num:1,total:1,rank:1,time:1,lock:1,coins:1,qi:1,max:1,hp:1,hpMax:1,score:1,wave:1,lives:1,kills:1};
+  var STR=function(x){return x==null?"":typeof x==="string"?x.slice(0,2000):typeof x==="number"||typeof x==="boolean"?String(x):"";};
+  for(k in d){if(!Object.prototype.hasOwnProperty.call(d,k)||k==="__proto__")continue;v=d[k];
+    if(NUM[k]){v=+v;o[k]=isFinite(v)?v:0;}
+    else if(k==="choices")o[k]=(Array.isArray(v)?v:[]).slice(0,4).map(STR);
+    else if(k==="ps")o[k]=(Array.isArray(v)?v:[]).slice(0,80).filter(function(p){return p&&typeof p==="object";}).map(function(p){var n=+p.v,i=+p.i;return{id:STR(p.id),n:STR(p.n).slice(0,24),v:isFinite(n)?n:0,i:isFinite(i)&&i>=0?Math.floor(i):0};});
+    else if(k==="hit")o[k]=v&&typeof v==="object"?{n:STR(v.n),id:STR(v.id),dmg:isFinite(+v.dmg)?+v.dmg:0,crit:!!v.crit}:null;
+    else if(typeof v==="boolean")o[k]=v;
+    else if(k==="music")o[k]=v&&typeof v==="object"?v:null;
+    else o[k]=STR(v);}
+  return o;
+}
 function playerOnData(d){
+  d=cleanHostMsg(d);
   if(!d||!P)return;
   if(P.mode==="td"&&P.td&&(d.t==="q"||d.t==="tdres")){tdOnData(d);return;}
   if(d.t!=="stats"&&d.t!=="toast")clearInterval(P.timer);

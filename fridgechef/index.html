@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-<script src="../yai-brain.js?v=11"></script>
+<script src="../yai-brain.js?v=11"></script><script src="../ya-safe.js?v=1"></script>
 <script>if(location.hostname==="yathinapps.github.io"){location.replace("https://yathinlooops.pages.dev"+location.pathname.replace(/^\/yathin_apps/,"")+location.search+location.hash)}</script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -450,6 +450,7 @@
         function loadFile(file) {
           if (!file) return;
           if (!file.type.startsWith("image/")) return fail("That file isn't a photo. Pick a picture (JPG or PNG).");
+          if (file.size > 40e6) return fail("That photo is too big. Try a smaller picture (under 40 MB).");
           const r = new FileReader();
           r.onload = async () => {
             let url = r.result;
@@ -461,7 +462,11 @@
               c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
               c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
               url = c.toDataURL("image/jpeg", 0.85);
-            } catch {}
+            } catch {
+              // not a real picture (renamed file, broken download): only phone formats the browser can't show (HEIC) go through, and only when small
+              if (!/hei[cf]/i.test(file.type) || file.size > 8e6) return fail(file.size > 8e6 ? "That photo is too big or broken. Try another picture (JPG or PNG)." : "That file couldn't be opened as a photo. Try another picture (JPG or PNG).");
+            }
+            $("error").hidden = true;
             state.mime = url.slice(5, url.indexOf(";"));
             state.image = url.split(",")[1];
             $("preview").style.backgroundImage = `url("${url}")`;
@@ -766,7 +771,11 @@
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(res.status === 429 ? "Gemini is busy or your free quota ran out. Wait a minute and try again." : res.status < 500 ? "That API key didn't work. Check it at aistudio.google.com/apikey." : "Gemini couldn't answer. Please try again.");
-          const out = JSON.parse((data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "{}").replace(/^```(json)?|```$/g, "").trim());
+          const raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+          // an empty, blocked or cut-off answer is not a recipe: say so instead of showing an empty "missing" card
+          if (!raw.trim()) throw new Error("Gemini couldn't answer that one. Try again, or ask about another dish.");
+          const out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim());
+          if (!out || typeof out !== "object" || Array.isArray(out) || (!list(out.have).length && !list(out.missing).length && !list(out.steps).length && out.not_food !== true)) throw new Error("Gemini couldn't answer that one. Try again, or ask about another dish.");
           if (out.not_food === true) throw new Error("That doesn't look like something to cook. Try a food, like pancakes or fried rice.");
           const missing = list(out.missing);
           return { title: dish.replace(/^./, (c) => c.toUpperCase()), emoji: "🍽️", can_make: !!out.can_make && !missing.length, have: list(out.have), missing, steps: list(out.steps), time_minutes: out.time_minutes, limit: timeLimit() };

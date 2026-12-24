@@ -587,9 +587,10 @@
           }
           if (ds.approve || ds.deny) {
             const p = pending.find((x) => x.id === +(ds.approve || ds.deny));
+            if (!p) return;
             pending = pending.filter((x) => x !== p);
             if (ds.approve) {
-              S.push({ id: S.length, name: p.name, site: "classroom.google.com", tabs: ["classroom.google.com"], idle: false, online: true, locked: false, blocked: false });
+              S.push({ id: S.length, name: p.name, email: p.email, site: "classroom.google.com", tabs: ["classroom.google.com"], idle: false, online: true, locked: false, blocked: false });
               resync(); addLog(`Approved ${p.name} to join the class`); toast(`${p.name} approved`);
             } else { addLog(`Denied join request from ${p.name}`); toast(`${p.name} denied`); }
             render(); stuDlg(); return;
@@ -672,7 +673,9 @@
             const email = $("#stue").value.trim().toLowerCase(), local = email.split("@")[0];
             if (!local || !email.endsWith("@" + dom())) return fail("Student email must be from your school domain", "#stuerr");
             if ([...S, ...pending].some((x) => x.email === email)) return fail("That student is already added", "#stuerr");
-            addPending(local.split(/[._-]+/).map((w) => w[0].toUpperCase() + w.slice(1)).join(" "), email, "email");
+            const parts = local.split(/[^a-z0-9]+/).filter(Boolean);
+            if (!parts.length || !/^[^@\s]+@[^@\s]+\.[a-z]+$/.test(email)) return fail("Enter a real student email, like jordan.lee@" + dom(), "#stuerr");
+            addPending(parts.map((w) => w[0].toUpperCase() + w.slice(1)).join(" "), email, "email");
           } else if (id === "msgf") {
             const i = $("#msg"), m = i.value.trim(), s = S[openId];
             if (!m) return;

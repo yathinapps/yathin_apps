@@ -108,7 +108,7 @@ h2{margin:4px 0 12px;font-size:clamp(26px,7vw,36px);color:#b8260f}
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const Q=new URLSearchParams(location.search);
-const ROUND_LEN=Math.max(3,+Q.get('round')||60), ROUNDS=3;
+const ROUND_LEN=Math.min(600,Math.max(3,+Q.get('round')||60)), ROUNDS=3;
 const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 const easeOut=t=>1-Math.pow(1-t,3);
 const FONT='"Trebuchet MS","Arial Rounded MT Bold",Verdana,sans-serif';

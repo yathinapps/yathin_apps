@@ -65,10 +65,12 @@ canvas{display:block}
  <button class="btn" id="again">Play again</button>
 </div></div>
 <script>
+const LS=(()=>{let s=null;try{s=window.localStorage}catch(e){}return {getItem:k=>{try{return s?s.getItem(k):null}catch(e){return null}},setItem:(k,v)=>{try{if(s)s.setItem(k,v)}catch(e){}}}})(); // storage can be blocked or full; never let it stop the game
+
 (()=>{
 const COLORS=['#ff8fbd','#ffb36b','#ffe066','#86e3a6','#6fd6e8','#7fb4ff','#b49bff','#f59bf0','#c9b48a','#9fa8c9'];
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-let COLS=17,ROWS=11,cell=30,dpr=1,grid=[],score=0,best=(v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0})(localStorage.getItem('gc_colortiles_best')),timeLeft=120,running=false,combo=0,lastOk=-9,cleared=0,total=0,fx=[],parts=[],rays=[],shakeT=0,hintCell=null,now=0;
+let COLS=17,ROWS=11,cell=30,dpr=1,grid=[],score=0,best=(v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0})(LS.getItem('gc_colortiles_best')),timeLeft=120,running=false,combo=0,lastOk=-9,cleared=0,total=0,fx=[],parts=[],rays=[],shakeT=0,hintCell=null,now=0;
 document.getElementById('bs').textContent=best;document.getElementById('sbest').textContent='Best: '+best;
 let AC=null;function tone(f,d=.08,type='sine',v=.07){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03);}catch(e){}}
 const sPop=n=>{for(let i=0;i<n;i++)setTimeout(()=>tone(700+i*180+combo*40,.09,'sine',.07),i*55);},sBad=()=>{tone(180,.18,'square',.05);setTimeout(()=>tone(130,.2,'square',.05),90);},sEnd=()=>[784,659,523,392].forEach((f,i)=>setTimeout(()=>tone(f,.15,'triangle',.08),i*130));
@@ -150,7 +152,7 @@ function updHud(){
  document.getElementById('ttxt').textContent=Math.ceil(timeLeft)+'s';
 }
 function endGame(why){
- if(!running)return;running=false;sEnd();const nb=score>best;if(nb){best=score;try{localStorage.setItem('gc_colortiles_best',best);}catch(e){}}
+ if(!running)return;running=false;sEnd();const nb=score>best;if(nb){best=score;try{LS.setItem('gc_colortiles_best',best);}catch(e){}}
  document.getElementById('etitle').textContent=why==='clear'?'Board cleared! 🎉':why==='stuck'?'No moves left':'Time\'s up!';
  document.getElementById('escore').textContent='Score: '+score;
  document.getElementById('edet').textContent=`Tiles cleared: ${cleared} / ${total}`+(why==='clear'?' · time bonus added!':'');

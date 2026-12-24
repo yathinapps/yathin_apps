@@ -89,6 +89,8 @@ canvas{position:fixed;left:0;top:0;display:block}
 </div>
 
 <script>
+const LS=(()=>{let s=null;try{s=window.localStorage}catch(e){}return {getItem:k=>{try{return s?s.getItem(k):null}catch(e){return null}},setItem:(k,v)=>{try{if(s)s.setItem(k,v)}catch(e){}}}})(); // storage can be blocked or full; never let it stop the game
+
 (()=>{
 'use strict';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -96,11 +98,11 @@ const $=id=>document.getElementById(id);
 const DIFF={easy:{c:10,r:8,m:10},medium:{c:18,r:14,m:40},hard:{c:24,r:20,m:99}};
 const NUMC=['','#1976D2','#388E3C','#D32F2F','#7B1FA2','#FF8F00','#0097A7','#424242','#9E9E9E'];
 const MINEC=['#DB3236','#F4840D','#F4C20D','#48E6F1','#4885ED','#B648F2','#ED44B5','#008744'];
-let diff=localStorage.getItem('mines_diff')||'easy';if(!Object.prototype.hasOwnProperty.call(DIFF,diff))diff='easy';
+let diff=LS.getItem('mines_diff')||'easy';if(!Object.prototype.hasOwnProperty.call(DIFF,diff))diff='easy';
 let W,H,DPR,cols,rows,nm,cell,ox,oy,barH=58;
 let mine,open,flag,cnt,flagT,mineAnim,mineCol,popped;
 let state='menu',firstClick=true,t0=0,elapsed=0,flagsLeft=0,flagMode=false,parts=[],hover=-1,shake=0,lastT=performance.now(),now=0,explodedAt=-1,revealedN=0;
-let muted=localStorage.getItem('gc_muted')==='1';
+let muted=LS.getItem('gc_muted')==='1';
 
 /* ---------- audio ---------- */
 let AC=null;
@@ -113,18 +115,18 @@ function beep(f,d=.08,type='square',v=.05,f2){
     o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03);}catch(e){}
 }
 const updSnd=()=>{$('snd').textContent=muted?'🔇':'🔊';};
-$('snd').onclick=e=>{muted=!muted;localStorage.setItem('gc_muted',muted?'1':'0');updSnd();e.currentTarget.blur();};updSnd();
+$('snd').onclick=e=>{muted=!muted;LS.setItem('gc_muted',muted?'1':'0');updSnd();e.currentTarget.blur();};updSnd();
 
 /* ---------- UI ---------- */
 const SHOVEL='<path d="M20 4l8 8-3 3-2-2-7 7 2 2-6 6c-2 2-6 2-8 0s-2-6 0-8l6-6 2 2 7-7-2-2z" fill="#8D6E63"/><path d="M4 22l6 6c-2 2-6 2-8 0" fill="#B0BEC5"/>';
 const FLAG='<rect x="8" y="4" width="3" height="25" rx="1.5" fill="#6D4C41"/><path d="M11 5l14 6-14 7z" fill="#F23607"/>';
 function updMode(){$('mode').classList.toggle('flag',flagMode);$('modeIcon').innerHTML=flagMode?FLAG:SHOVEL;$('modeTxt').textContent=flagMode?'Flag':'Dig';}
 $('mode').onclick=e=>{flagMode=!flagMode;updMode();beep(flagMode?700:500,.05,'sine',.05);e.currentTarget.blur();};updMode();
-const bestOf=d=>{const v=localStorage.getItem('mines_best_'+d);return v&&isFinite(+v)&&+v>0?+v:null;};
+const bestOf=d=>{const v=LS.getItem('mines_best_'+d);return v&&isFinite(+v)&&+v>0?+v:null;};
 function syncMenu(){document.querySelectorAll('#diffs button').forEach(b=>b.classList.toggle('on',b.dataset.d===diff));
   document.querySelectorAll('[data-best]').forEach(s=>{const b=bestOf(s.dataset.best);s.textContent=b?'best '+b+'s':'no best yet';});$('diffSel').value=diff;}
-$('diffs').onclick=e=>{const b=e.target.closest('button');if(!b)return;diff=b.dataset.d;localStorage.setItem('mines_diff',diff);syncMenu();beep(640,.05,'sine',.05);newGame();state='menu';};
-$('diffSel').onchange=e=>{diff=e.target.value;localStorage.setItem('mines_diff',diff);syncMenu();e.target.blur();startGame();};
+$('diffs').onclick=e=>{const b=e.target.closest('button');if(!b)return;diff=b.dataset.d;LS.setItem('mines_diff',diff);syncMenu();beep(640,.05,'sine',.05);newGame();state='menu';};
+$('diffSel').onchange=e=>{diff=e.target.value;LS.setItem('mines_diff',diff);syncMenu();e.target.blur();startGame();};
 $('playBtn').onclick=startGame;$('againBtn').onclick=startGame;
 $('menuBtn').onclick=()=>{$('over').classList.add('hidden');$('menu').classList.remove('hidden');syncMenu();newGame();state='menu';};
 function startGame(){$('menu').classList.add('hidden');$('over').classList.add('hidden');newGame();state='play';beep(560,.06,'sine',.05,840);}
@@ -202,7 +204,7 @@ function checkWin(){
   state='won';elapsed=Math.round((performance.now()-t0)/1000);
   for(let i=0;i<cols*rows;i++)if(mine[i]&&!flag[i]){flag[i]=1;flagT[i]=now+Math.random()*.4;}
   flagsLeft=0;$('flags').textContent=0;
-  const b=bestOf(diff);const nb=!b||elapsed<b;if(nb)localStorage.setItem('mines_best_'+diff,Math.max(1,elapsed));
+  const b=bestOf(diff);const nb=!b||elapsed<b;if(nb)LS.setItem('mines_best_'+diff,Math.max(1,elapsed));
   for(let k=0;k<8;k++)setTimeout(()=>{confetti(Math.random()*W,H*.3);beep(520+k*90,.12,'triangle',.06);},k*140);
   setTimeout(()=>showOver(true,nb),1500);
 }

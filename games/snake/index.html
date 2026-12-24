@@ -87,6 +87,8 @@ canvas{position:fixed;left:0;top:0;display:block}
 </div>
 
 <script>
+const LS=(()=>{let s=null;try{s=window.localStorage}catch(e){}return {getItem:k=>{try{return s?s.getItem(k):null}catch(e){return null}},setItem:(k,v)=>{try{if(s)s.setItem(k,v)}catch(e){}}}})(); // storage can be blocked or full; never let it stop the game
+
 (()=>{
 'use strict';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -95,11 +97,11 @@ const SIZES={small:[10,9],medium:[17,15],large:[24,21]};
 const SPEEDS={slow:185,normal:125,fast:78};
 const BAR=56;
 let opts={speed:'normal',size:'medium',apples:'1'};
-try{const o=JSON.parse(localStorage.getItem('snake_opts')||'null'),ok={speed:['slow','normal','fast'],size:['small','medium','large'],apples:['1','3','5']};if(o&&typeof o==='object')for(const k in ok)if(ok[k].includes(String(o[k])))opts[k]=String(o[k]);}catch(e){}
+try{const o=JSON.parse(LS.getItem('snake_opts')||'null'),ok={speed:['slow','normal','fast'],size:['small','medium','large'],apples:['1','3','5']};if(o&&typeof o==='object')for(const k in ok)if(ok[k].includes(String(o[k])))opts[k]=String(o[k]);}catch(e){}
 let W=0,H=0,DPR=1,cols=17,rows=15,cell=30,ox=0,oy=0;
 let body=[],prevBody=[],dir={x:1,y:0},queue=[],apples=[],score=0,state='menu',acc=0,stepMs=125;
 let particles=[],floaters=[],shake=0,lastT=performance.now(),deadAt=0,blinkT=0,eatPulse=0;
-let muted=localStorage.getItem('gc_muted')==='1';
+let muted=LS.getItem('gc_muted')==='1';
 
 /* ---------- audio ---------- */
 let AC=null;
@@ -112,15 +114,15 @@ function beep(f,d=.08,type='square',v=.05,f2){
     o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03);}catch(e){}
 }
 function updSnd(){$('snd').textContent=muted?'🔇':'🔊';}
-$('snd').onclick=e=>{muted=!muted;localStorage.setItem('gc_muted',muted?'1':'0');updSnd();e.target.blur();};
+$('snd').onclick=e=>{muted=!muted;LS.setItem('gc_muted',muted?'1':'0');updSnd();e.target.blur();};
 updSnd();
 
 /* ---------- options UI ---------- */
 function syncSeg(){document.querySelectorAll('.seg').forEach(s=>{const k=s.dataset.k;s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(opts[k])));});}
-document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;opts[s.dataset.k]=b.dataset.v;localStorage.setItem('snake_opts',JSON.stringify(opts));syncSeg();beep(660,.05,'sine',.06);newGame(true);}));
+document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;opts[s.dataset.k]=b.dataset.v;LS.setItem('snake_opts',JSON.stringify(opts));syncSeg();beep(660,.05,'sine',.06);newGame(true);}));
 syncSeg();
 const hiKey=()=>'snake_hi_'+opts.speed+'_'+opts.size+'_'+opts.apples;
-const getHi=()=>(v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0})(localStorage.getItem(hiKey()));
+const getHi=()=>(v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0})(LS.getItem(hiKey()));
 
 /* ---------- layout ---------- */
 function resize(){
@@ -172,7 +174,7 @@ function step(){
   if(eating){
     const a=apples.splice(ai,1)[0];score++;eatPulse=1;
     $('score').textContent=score;
-    if(score>getHi()){localStorage.setItem(hiKey(),score);$('best').textContent=score;}
+    if(score>getHi()){LS.setItem(hiKey(),score);$('best').textContent=score;}
     const cx=ox+(a.x+.5)*cell,cy=oy+(a.y+.5)*cell;
     burst(cx,cy,['#E7471D','#FF8A65','#FFD54F','#ffffff','#7CB342'],18,cell*.12);
     floaters.push({x:cx,y:cy,t:0,txt:'+1'});
@@ -197,7 +199,7 @@ function win(){
   setTimeout(()=>showOver(true),1200);
 }
 function showOver(won){
-  state='over';const hi=Math.max(getHi(),score);localStorage.setItem(hiKey(),hi);
+  state='over';const hi=Math.max(getHi(),score);LS.setItem(hiKey(),hi);
   $('overTitle').textContent=won?'You win! 🎉':'Game over';
   $('oScore').textContent=score;$('oBest').textContent=hi;
   $('overMsg').textContent=won?'You filled the whole board!':(score>0&&score>=hi?'New high score!':'');

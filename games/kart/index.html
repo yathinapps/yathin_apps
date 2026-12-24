@@ -123,6 +123,8 @@ td.t{font-variant-numeric:tabular-nums;text-align:right}
 </div>
 
 <script type="module">
+const LS=(()=>{let s=null;try{s=window.localStorage}catch(e){}return {getItem:k=>{try{return s?s.getItem(k):null}catch(e){return null}},setItem:(k,v)=>{try{if(s)s.setItem(k,v)}catch(e){}}}})(); // storage can be blocked or full; never let it stop the game
+
 import * as THREE from './three.module.min.js';
 
 // ---------------------------------------------------------------- constants
@@ -705,9 +707,9 @@ function showFinish() {
   });
   document.getElementById('standings').innerHTML = html;
   document.getElementById('finTitle').textContent = 'YOU PLACED ' + ord[pPlace].toUpperCase() + '!';
-  let best = parseFloat(localStorage.getItem('lk-best') || '0'); if (!isFinite(best) || best <= 0) best = 0;
+  let best = parseFloat(LS.getItem('lk-best') || '0'); if (!isFinite(best) || best <= 0) best = 0;
   let line;
-  if (!best || player.finishTime < best) { localStorage.setItem('lk-best', String(player.finishTime)); line = '🏆 New best time: ' + fmt(player.finishTime); }
+  if (!best || player.finishTime < best) { LS.setItem('lk-best', String(player.finishTime)); line = '🏆 New best time: ' + fmt(player.finishTime); }
   else line = 'Your time ' + fmt(player.finishTime) + ' · Best ' + fmt(best);
   document.getElementById('finBest').textContent = line;
   document.getElementById('finish').classList.remove('hidden');
@@ -812,7 +814,7 @@ $('menuBtn').onclick = () => {
   for (const id of ['itemBox', 'itemHint', 'stats', 'mini', 'mute', 'touch']) $(id).classList.add('hidden');
   centerText(''); showMsg('');
 };
-function updateBestLine() { let b = parseFloat(localStorage.getItem('lk-best') || '0'); if (!isFinite(b) || b <= 0) b = 0; $('bestLine').textContent = b ? '🏆 Best time: ' + fmt(b) : ''; }
+function updateBestLine() { let b = parseFloat(LS.getItem('lk-best') || '0'); if (!isFinite(b) || b <= 0) b = 0; $('bestLine').textContent = b ? '🏆 Best time: ' + fmt(b) : ''; }
 updateBestLine();
 // show some parked karts on the menu
 (function menuKarts() { setupGrid(); for (const k of karts) updateVisual(k, 0); })();

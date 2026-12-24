@@ -1107,9 +1107,10 @@ tr.is-highlight > :last-child { box-shadow: 12px 0 var(--fill-tertiary); }
   <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-magic-cursor/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("mc_seen")){localStorage.setItem("mc_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script><div id="fb" style="display:none;position:fixed;inset:0;z-index:9999;background:#0008;align-items:center;justify-content:center;padding:16px;font-family:inherit">
 <form id="fbf" style="background:#fff;color:#1d1d1f;width:100%;max-width:440px;border-radius:24px;padding:24px;box-shadow:0 10px 50px #0005">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:20px">Give feedback</b><button type="button" onclick="closeFb()" aria-label="Close" style="border:0;background:none;font-size:24px;cursor:pointer;color:#555">&times;</button></div>
-<input name="name" placeholder="Your name (optional)" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px;border:1px solid #ccc;border-radius:12px;font:inherit">
-<input name="email" type="email" placeholder="Your email (optional, for a reply)" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px;border:1px solid #ccc;border-radius:12px;font:inherit">
-<textarea name="message" required rows="5" placeholder="What do you think? What should be better?" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:12px;border:1px solid #ccc;border-radius:12px;font:inherit;resize:vertical"></textarea>
+<input name="_honey" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+<input name="name" maxlength="80" placeholder="Your name (optional)" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px;border:1px solid #ccc;border-radius:12px;font:inherit">
+<input name="email" type="email" maxlength="120" placeholder="Your email (optional, for a reply)" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px;border:1px solid #ccc;border-radius:12px;font:inherit">
+<textarea name="message" required maxlength="3000" rows="5" placeholder="What do you think? What should be better?" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:12px;border:1px solid #ccc;border-radius:12px;font:inherit;resize:vertical"></textarea>
 <button id="fbs" type="submit" style="width:100%;padding:12px;border:0;border-radius:999px;background:#1a73e8;color:#fff;font:inherit;font-weight:600;cursor:pointer">Send feedback</button>
 <p id="fbm" style="margin:10px 0 0;text-align:center;font-size:14px"></p>
 </form></div>
@@ -1117,10 +1118,14 @@ tr.is-highlight > :last-child { box-shadow: 12px 0 var(--fill-tertiary); }
 function openFb(e){if(e)e.preventDefault();var f=document.getElementById("fb");f.style.display="flex";document.getElementById("fbm").textContent="";}
 function closeFb(){document.getElementById("fb").style.display="none";}
 document.getElementById("fb").addEventListener("click",function(e){if(e.target.id==="fb")closeFb();});
+var fbBusy=false,fbLast=0;
 document.getElementById("fbf").addEventListener("submit",function(e){e.preventDefault();var f=e.target,m=document.getElementById("fbm"),b=document.getElementById("fbs");
-var d={name:f.name.value,email:f.email.value,message:f.message.value,_subject:"Magic Cursor feedback",_template:"table",_captcha:"false"};
-b.disabled=true;b.textContent="Sending...";
-fetch("https://formsubmit.co/ajax/praveenmarketing26@gmail.com",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(d)}).then(function(r){return r.json();}).then(function(j){if(!j||String(j.success)!=="true")throw 0;m.style.color="#188038";m.textContent="Thanks! Your feedback was sent.";f.reset();setTimeout(closeFb,1800);}).catch(function(){m.style.color="#d93025";m.textContent="Couldn't send right now. Please email praveenmarketing26@gmail.com";}).then(function(){b.disabled=false;b.textContent="Send feedback";});});
+var msg=f.message.value.trim();if(fbBusy)return;if(f._honey.value){m.style.color="#188038";m.textContent="Thanks! Your feedback was sent.";f.reset();return;}
+if(msg.length<2){m.style.color="#d93025";m.textContent="Please write a few words first.";return;}
+var last=fbLast;try{last=Math.max(last,+localStorage.getItem("mc_fb_last")||0)}catch(x){}if(Date.now()-last<60000&&Date.now()>=last){m.style.color="#d93025";m.textContent="Thanks! Please wait a minute before sending more.";return;}
+var d={name:f.name.value.trim().slice(0,80),email:f.email.value.trim().slice(0,120),message:msg.slice(0,3000),_subject:"Magic Cursor feedback",_template:"table",_captcha:"false"};
+fbBusy=true;b.disabled=true;b.textContent="Sending...";
+fetch("https://formsubmit.co/ajax/praveenmarketing26@gmail.com",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(d)}).then(function(r){return r.json();}).then(function(j){if(!j||String(j.success)!=="true")throw 0;m.style.color="#188038";m.textContent="Thanks! Your feedback was sent.";f.reset();fbLast=Date.now();try{localStorage.setItem("mc_fb_last",String(fbLast))}catch(x){}setTimeout(closeFb,1800);}).catch(function(){m.style.color="#d93025";m.textContent="Couldn't send right now. Please email praveenmarketing26@gmail.com";}).then(function(){fbBusy=false;b.disabled=false;b.textContent="Send feedback";});});
 </script>
 <script src="/click-pop.js" defer></script>
 </body>

@@ -5,7 +5,7 @@
 (function () {
   if (window.__yaiBrain) return; window.__yaiBrain = 1;
   var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", EK = "ya-engine", PH = "yathin-ai-brain-no-key-needed",
-    KEYS = ["ya-gemini-key", "plantdoc-key", "fridgechef-key"], L = localStorage;
+    KEYS = ["ya-gemini-key", "plantdoc-key", "fridgechef-key"], L = (function () { try { return window.localStorage } catch (e) { return { getItem: function () { return null }, setItem: function () { }, removeItem: function () { } } } })();
   var me = document.currentScript, base = me && me.src ? me.src.replace(/[^\/]*$/, "") : "../";
   function eng() { try { return L.getItem(EK) === "yathin" ? "yathin" : "gemini" } catch (e) { return "gemini" } }
   function realKey() { try { var k = L.getItem("ya-gemini-key") || L.getItem("plantdoc-key") || L.getItem("fridgechef-key") || ""; return k === PH ? "" : k } catch (e) { return "" } }

@@ -59,7 +59,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 const cv=document.getElementById("c"),ctx=cv.getContext("2d");
 const $=id=>document.getElementById(id);
 const KEY="gc_homerun_v1";let st={};try{st=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
-st.best=st.best||0;st.bestHR=st.bestHR||0;
+if(!st||typeof st!=="object"||Array.isArray(st))st={};
+const _n=v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0};st.best=_n(st.best);st.bestHR=_n(st.bestHR);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
 let ac=null;function tone(f,d,t,v,slide){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t||"sine";o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(slide,ac.currentTime+d);g.gain.value=v||.07;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
 function noise(d,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const len=ac.sampleRate*d,buf=ac.createBuffer(1,len,ac.sampleRate),da=buf.getChannelData(0);for(let i=0;i<len;i++)da[i]=(Math.random()*2-1)*(1-i/len);const s=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();f.type="bandpass";f.frequency.value=900;s.buffer=buf;g.gain.value=v||.15;s.connect(f).connect(g).connect(ac.destination);s.start();}catch(e){}}

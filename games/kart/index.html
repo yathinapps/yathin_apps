@@ -705,7 +705,7 @@ function showFinish() {
   });
   document.getElementById('standings').innerHTML = html;
   document.getElementById('finTitle').textContent = 'YOU PLACED ' + ord[pPlace].toUpperCase() + '!';
-  let best = parseFloat(localStorage.getItem('lk-best') || '0');
+  let best = parseFloat(localStorage.getItem('lk-best') || '0'); if (!isFinite(best) || best <= 0) best = 0;
   let line;
   if (!best || player.finishTime < best) { localStorage.setItem('lk-best', String(player.finishTime)); line = '🏆 New best time: ' + fmt(player.finishTime); }
   else line = 'Your time ' + fmt(player.finishTime) + ' · Best ' + fmt(best);
@@ -812,7 +812,7 @@ $('menuBtn').onclick = () => {
   for (const id of ['itemBox', 'itemHint', 'stats', 'mini', 'mute', 'touch']) $(id).classList.add('hidden');
   centerText(''); showMsg('');
 };
-function updateBestLine() { const b = parseFloat(localStorage.getItem('lk-best') || '0'); $('bestLine').textContent = b ? '🏆 Best time: ' + fmt(b) : ''; }
+function updateBestLine() { let b = parseFloat(localStorage.getItem('lk-best') || '0'); if (!isFinite(b) || b <= 0) b = 0; $('bestLine').textContent = b ? '🏆 Best time: ' + fmt(b) : ''; }
 updateBestLine();
 // show some parked karts on the menu
 (function menuKarts() { setupGrid(); for (const k of karts) updateVisual(k, 0); })();

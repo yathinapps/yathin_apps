@@ -93,7 +93,9 @@ const EMOJI=["🐶","🐱","🦊","🐸","🐼","🐵","🦄","🐙","🦋","�
 const SIZES=[{id:"4x3",c:4,r:3,label:"Easy"},{id:"4x4",c:4,r:4,label:"Medium"},{id:"6x5",c:6,r:5,label:"Hard"}];
 const KEY="gc_memory_v1";const $=id=>document.getElementById(id);
 let st={};try{st=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
-st.size=st.size||"4x4";st.best=st.best||{};
+if(!st||typeof st!=="object"||Array.isArray(st))st={};
+if(!SIZES.some(s=>s.id===st.size))st.size="4x4";if(!st.best||typeof st.best!=="object"||Array.isArray(st.best))st.best={};
+for(const k of Object.keys(st.best)){const b=st.best[k];if(!SIZES.some(s=>s.id===k)||!b||!isFinite(+b.moves)||!isFinite(+b.time)||+b.moves<=0)delete st.best[k];else st.best[k]={moves:Math.floor(+b.moves),time:+b.time};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
 let ac=null;function beep(f,d,t,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t||"sine";o.frequency.value=f;g.gain.value=v||.06;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
 

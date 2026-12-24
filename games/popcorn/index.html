@@ -130,8 +130,8 @@ const DIFF={
  normal:{react:[430,800], move:[250,400],miss:.15,avoid:.8, interest:.68,cool:320},
  hard:  {react:[240,450], move:[150,260],miss:.06,avoid:.95,interest:.86,cool:170}};
 let difficulty='normal', best=0;
-try{difficulty=localStorage.getItem('popcornParty.diff')||'normal';best=+localStorage.getItem('popcornParty.best')||0}catch(e){}
-if(!DIFF[difficulty])difficulty='normal';
+try{difficulty=localStorage.getItem('popcornParty.diff')||'normal';best=(v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0})(localStorage.getItem('popcornParty.best'))}catch(e){}
+if(!Object.prototype.hasOwnProperty.call(DIFF,difficulty))difficulty='normal';
 
 /* ---------- audio (WebAudio only) ---------- */
 let AC=null,master=null,noiseBuf=null;

@@ -85,7 +85,8 @@ const COLORS={2:["#fff3c4","#8a6a00"],4:["#ffe08a","#7a5a00"],8:["#ffb14e","#fff
 const $=id=>document.getElementById(id);
 const boardEl=$("board");
 let st={};try{st=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
-let best=st.best||0;
+if(!st||typeof st!=="object"||Array.isArray(st))st={};
+let best=Math.floor(+st.best);if(!isFinite(best)||best<0)best=0;
 let grid,score,tiles,idc,prev,won,keepPlaying,over,canUndo;
 let ac=null;
 function beep(f,d,t,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t||"sine";o.frequency.value=f;g.gain.value=v||.06;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}

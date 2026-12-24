@@ -149,8 +149,11 @@ const sfx={x:()=>beep(520,.12,"triangle"),o:()=>beep(380,.14,"sine"),win:()=>{[5
 // ---- storage ----
 const KEY="gc_ttt_v1";
 let store={};try{store=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
-store.settings=Object.assign({mode:"ai",diff:"medium",side:"X",first:"me"},store.settings||{});
-store.scores=store.scores||{};
+if(!store||typeof store!=="object"||Array.isArray(store))store={};
+{const d={mode:"ai",diff:"medium",side:"X",first:"me"},ok={mode:["ai","pvp"],diff:["easy","medium","impossible"],side:["X","O"],first:["me","ai"]},s=(store.settings&&typeof store.settings==="object")?store.settings:{};
+ for(const k in d)if(!ok[k].includes(s[k]))s[k]=d[k];store.settings=s;}
+if(!store.scores||typeof store.scores!=="object"||Array.isArray(store.scores))store.scores={};
+for(const k of Object.keys(store.scores)){const v=store.scores[k];if(!["pvp","easy","medium","impossible"].includes(k)||!v||typeof v!=="object"){delete store.scores[k];continue;}for(const f of ["a","b","t","streak","bestStreak"]){const n=Math.floor(+v[f]);v[f]=isFinite(n)&&n>=0?n:0;}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
 const S=store.settings;
 function scoreKey(){return S.mode==="pvp"?"pvp":S.diff;}

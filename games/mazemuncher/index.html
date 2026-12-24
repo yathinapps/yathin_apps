@@ -74,7 +74,7 @@ const sGem=()=>{tone(300,.25,'sawtooth',.05,500);},sGhost=()=>{tone(400,.25,'squ
  sDie=()=>{tone(700,1.1,'triangle',.08,-640);},sStart=()=>{[523,659,784,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.12,'square',.04),i*130));},sLife=()=>{[784,988,1319].forEach((f,i)=>setTimeout(()=>tone(f,.1,'triangle',.07),i*90));};
 // ---- state ----
 const isWall=(x,y)=>{if(y<0||y>=H)return true;x=(x%W+W)%W;const c=MAP[y][x];return c==='#'||c==='-'||c==='G';};
-let dots,dotCount,score,best=+(localStorage.getItem('gc_mazemuncher_best')||0),lives,level,state='menu',stateT=0,pl,ghosts,fright=0,ghostChain=0,modeIdx=0,modeT=0,fruit=null,eatenDots=0,pops=[],parts=[],extraGiven=false,paused=false;
+let dots,dotCount,score,best=(v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0})(localStorage.getItem('gc_mazemuncher_best')),lives,level,state='menu',stateT=0,pl,ghosts,fright=0,ghostChain=0,modeIdx=0,modeT=0,fruit=null,eatenDots=0,pops=[],parts=[],extraGiven=false,paused=false;
 const MODES=[['scatter',7],['chase',20],['scatter',7],['chase',20],['scatter',5],['chase',1e9]];
 const GDEF=[{name:'Zip',col:'#5be04a',beh:'chase',corner:[20,-2],hx:10,delay:0},{name:'Sneak',col:'#c46bff',beh:'ambush',corner:[0,-2],hx:9,delay:2},{name:'Wobble',col:'#ff9f2e',beh:'random',corner:[0,22],hx:11,delay:5},{name:'Shyla',col:'#31d5ff',beh:'shy',corner:[20,22],hx:12,delay:8}];
 document.getElementById('hb').textContent=best;

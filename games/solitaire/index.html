@@ -278,7 +278,7 @@ const fmt=t=>{t=Math.floor(t);return Math.floor(t/60)+':'+String(t%60).padStart(
 function updStats(){document.getElementById('sMoves').textContent=S.moves+' moves';document.getElementById('sTime').textContent=fmt(curTime());}
 setInterval(()=>{if(S&&timerOn&&!won)updStats();},250);
 const bestKey=()=>'gc_solitaire_best_d'+drawN;
-function getBest(n){try{return JSON.parse(localStorage.getItem('gc_solitaire_best_d'+n)||'null');}catch(e){return null;}}
+function getBest(n){try{const b=JSON.parse(localStorage.getItem('gc_solitaire_best_d'+n)||'null');return b&&typeof b==='object'&&isFinite(+b.moves)&&+b.moves>0&&isFinite(+b.time)&&+b.time>=0?b:null;}catch(e){return null;}}
 function checkWin(){
  if(S.found.every(f=>f.length===13)&&!won){
   won=true;elapsed=curTime();timerOn=false;autoRunning=false;render();

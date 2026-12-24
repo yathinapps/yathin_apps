@@ -385,7 +385,7 @@ async function askGemini(prompt,onStatus){
         var data=await res.json().catch(function(){return {};});
         if(res.ok){
           var txt=data.candidates&&data.candidates[0]&&data.candidates[0].content&&(data.candidates[0].content.parts||[]).map(function(p){return p.text||"";}).join("");
-          if(txt)return JSON.parse(txt.replace(/^```(json)?/i,"").replace(/```$/,"").trim());
+          if(txt){var parsed;try{parsed=JSON.parse(txt.replace(/^```(json)?/i,"").replace(/```$/,"").trim());}catch(pe){var ne=new Error("Gemini couldn't make that one. Try a different topic, and keep it school-friendly.");ne.noRetry=true;throw ne;}return parsed;}
           lastErr="Gemini returned nothing.";continue;
         }
         var msg=(data.error&&data.error.message)||("Error "+res.status);
@@ -394,7 +394,7 @@ async function askGemini(prompt,onStatus){
         lastErr=msg;
         if(onStatus)onStatus("Gemini is busy, trying a backup model…");
       }catch(e){
-        if(/API key/.test(e.message))throw e;
+        if(/API key/.test(e.message)||e.noRetry)throw e;
         lastErr=e.message||lastErr;
       }
     }
@@ -528,6 +528,7 @@ async function createGame(solo){solo=solo===true;
 /* The PeerJS server refuses an ID that is already in use anywhere in the world,
    so if a code is taken we just pick another. Two live games can never share a code. */
 function openRoom(tries){
+  if(typeof Peer==="undefined"){sStatus("Couldn't load the game connection. Check your internet, then reload the page. (Solo play still works.)",true);$("create").disabled=false;$("soloBtn").disabled=false;return;}
   var code=String(Math.floor(1000000+Math.random()*9000000));
   var peer=new Peer(PREFIX+code);
   peer.on("open",function(id){if(id!==PREFIX+code){peer.destroy();openRoom(tries+1);return;}H.peer=peer;H.code=code;$("create").disabled=false;sStatus("");enterLobby();});
@@ -858,6 +859,7 @@ function join(){
   if(!/^\d{7}$/.test(code)){jStatus("Codes are 7 digits, like 1234567.",true);$("jCode").focus();return;}
   if(!name){jStatus("Pick a nickname.",true);$("jName").focus();return;}
   try{localStorage.setItem("ql-name",name);}catch(e){}
+  if(typeof Peer==="undefined"){jStatus("Couldn't load the game connection. Check your internet, then reload the page.",true);return;}
   $("jBtn").disabled=true;jStatus("Connecting…");
   var peer=new Peer(),opened=false;
   var to=setTimeout(function(){if(!opened){jStatus("Couldn't find game "+code+". Check the code and try again.",true);$("jBtn").disabled=false;try{peer.destroy();}catch(e){}}},12000);

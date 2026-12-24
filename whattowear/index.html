@@ -503,7 +503,31 @@
         }
 
         function store(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
-        function recall() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+        function recall() {
+          // the saved city can be damaged (old versions, edits): only use it when it really is a place
+          try {
+            var v = JSON.parse(localStorage.getItem(KEY) || "null");
+            if (!v || typeof v !== "object" || typeof v.name !== "string" || !v.name) return null;
+            var lat = parseFloat(v.lat), lon = parseFloat(v.lon);
+            if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+            return { name: v.name.slice(0, 120), lat: lat, lon: lon };
+          } catch (e) { return null; }
+        }
+        // a forecast answer must have the numbers the outfit needs; anything else counts as "service busy"
+        function goodWeather(d) {
+          function n(x) { return typeof x === "number" && isFinite(x); }
+          function arr(x) { return Array.isArray(x) && x.length; }
+          if (!d || typeof d !== "object" || !d.current || !d.daily || !d.hourly) return false;
+          var c = d.current, y = d.daily, h = d.hourly;
+          if (!n(c.apparent_temperature) || !n(c.wind_speed_10m)) return false;
+          if (!arr(y.temperature_2m_max) || !arr(y.temperature_2m_min) || !n(y.temperature_2m_max[0]) || !n(y.temperature_2m_min[0])) return false;
+          if (!arr(h.time) || !h.time.every(function (t) { return typeof t === "string"; }) || !Array.isArray(h.temperature_2m) || !Array.isArray(h.precipitation_probability)) return false;
+          if (!Array.isArray(y.precipitation_probability_max)) y.precipitation_probability_max = [0];
+          if (!Array.isArray(y.uv_index_max)) y.uv_index_max = [0];
+          if (!n(y.precipitation_probability_max[0])) y.precipitation_probability_max[0] = 0;
+          if (!n(y.uv_index_max[0])) y.uv_index_max[0] = 0;
+          return true;
+        }
 
         function msg(el, text, isError) { el.textContent = text || ""; el.classList.toggle("is-error", !!isError); el.classList.remove("is-soft"); }
         function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -617,7 +641,7 @@
             if (!r.ok) throw new Error("busy");
             return r.json();
           }).then(function (data) {
-            if (!data || !data.current || !data.daily) throw new Error("busy");
+            if (!goodWeather(data)) throw new Error("busy");
             state.data = data; state.place = place.name; state.example = false;
             render();
             store(place);
@@ -647,11 +671,11 @@
           fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(q) + "&count=5&language=en")
             .then(function (r) { if (!r.ok) throw new Error("busy"); return r.json(); })
             .then(function (data) {
-              var res = (data && data.results) || [];
+              var res = ((data && Array.isArray(data.results)) ? data.results : []).filter(function (c) { return c && typeof c === "object" && isFinite(parseFloat(c.latitude)) && isFinite(parseFloat(c.longitude)); });
               if (!res.length) { msg($("hero-msg"), "No city called “" + q + "”. Try another spelling.", true); return; }
               msg($("hero-msg"), "Pick your city:");
               res.forEach(function (c) {
-                var name = [c.name, c.admin1, c.country].filter(Boolean).join(", ");
+                var name = [c.name, c.admin1, c.country].filter(function (x) { return typeof x === "string" && x; }).join(", ") || "Unnamed place";
                 var li = document.createElement("li"), b = document.createElement("button");
                 b.type = "button"; b.textContent = name;
                 b.addEventListener("click", function () { pick({ name: name, lat: c.latitude, lon: c.longitude }); });

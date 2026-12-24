@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>/* saved data can be damaged (old versions, edits, other tabs): drop what isn't the right shape so the page always starts */
+(function(){var L=localStorage,O=["yai-agefor","yai-plusoff","yai-pinfor","yai-accounts","yai-plusfor","yai-gusers","yai-kidcode","yai-acc2"],A=["yai-projects","yai-psend","yai-panels"],N=["yai2-sess","yai-plus-st"];
+function chk(k,ok){try{var v=L.getItem(k);if(v===null)return;var j=JSON.parse(v);if(!ok(j))L.removeItem(k)}catch(e){try{L.removeItem(k)}catch(x){}}}
+function obj(j){return !!j&&typeof j==="object"&&!Array.isArray(j)}
+O.forEach(function(k){chk(k,obj)});N.forEach(function(k){chk(k,function(j){return j===null||obj(j)})});A.forEach(function(k){chk(k,Array.isArray)});
+try{var P=JSON.parse(L.getItem("yai-projects")||"[]");var Q=P.filter(function(p){return obj(p)&&Array.isArray(p.msgs)}).map(function(p){p.msgs=p.msgs.filter(function(m){return obj(m)&&typeof m.content==="string"});if(typeof p.title!=="string")p.title="Chat";return p});if(Q.length!==P.length||JSON.stringify(Q)!==JSON.stringify(P))L.setItem("yai-projects",JSON.stringify(Q))}catch(e){}
+try{var W=JSON.parse(L.getItem("yai-panels")||"null");if(W){var W2=W.filter(function(x){return obj(x)&&typeof x.t==="string"});if(W2.length!==W.length)L.setItem("yai-panels",JSON.stringify(W2))}}catch(e){}})();
+</script>
 <script>/* guests: nothing is kept after a refresh, and the intro plays again */
 /* each account keeps its own chats, name, panels and theme on this device; signing out puts them away instead of deleting them */
 (function(){var L=localStorage,K=["yai-projects","yai-name","yai-pic","yai-panels","yai-theme","yai-bg"];
@@ -863,7 +871,7 @@ drawName();drawLim();setMode("chat");drawLvl();syncLP();
   if(mode==="learn"||mode==="games")setMode("chat");setTimeout(show,400)},250)})();
 </script>
 <script>addEventListener("load",function(){setTimeout(function(){(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-yathinai/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("yai_seen")){localStorage.setItem("yai_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();},1500)});</script>
-<script src="kidzone.js?v=5"></script>
+<script src="kidzone.js?v=6"></script>
 <script>(function(){const P=()=>document.body.classList.contains("plus");document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#themes .po");if(b&&!P()){e.stopImmediatePropagation();e.preventDefault();const m=document.getElementById("genMsg");if(m)m.textContent="That one is for AI+ ✨";}},true);const fix=()=>{if(!P()&&["forest","night","photo"].includes(document.body.dataset.theme)){const a=document.querySelector('#themes button[data-t="aurora"]');if(a)a.click()}};setTimeout(fix,300);setInterval(fix,3000)})();</script><script>(function(){let ok=false;document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#signOut");if(!b||ok||!document.body.classList.contains("plus"))return;e.stopImmediatePropagation();e.preventDefault();const d=document.createElement("div");d.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;font-family:Geist,sans-serif";d.innerHTML='<div style="background:#fff;color:#1f2937;border-radius:22px;padding:24px;max-width:340px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><b style="font-size:18px">Are you sure you want to sign out?</b><p style="color:#4b5563;font-size:14px;margin:10px 0 18px">You have Yathin AI+. Your AI+ stays with this account.</p><div style="display:flex;gap:10px"><button id="soNo" style="flex:1;padding:10px;border-radius:999px;border:1px solid #ddd;background:#fff;font:600 14px Geist,sans-serif;cursor:pointer">Stay</button><button id="soYes" style="flex:1;padding:10px;border-radius:999px;border:0;background:#1f2937;color:#fff;font:600 14px Geist,sans-serif;cursor:pointer">Sign out</button></div></div>';document.body.append(d);d.querySelector("#soNo").onclick=()=>d.remove();d.querySelector("#soYes").onclick=()=>{d.remove();ok=true;b.click();ok=false}},true)})();</script><script>(function(){const P=()=>document.body.classList.contains("plus"),D="rgba(156,163,175,.75)";
 function apply(){const c=P()&&localStorage.getItem("yai-ring")||D;document.documentElement.style.setProperty("--ring",c);document.querySelectorAll("#rings [data-r]").forEach(b=>b.classList.toggle("on",b.dataset.r===c))}
 function lock(e){if(P())return false;e.preventDefault();e.stopPropagation();const m=document.getElementById("genMsg");if(m)m.textContent="Ring colors are for AI+ ✨";alert("Ring colors are part of Yathin AI+ ✨");return true}

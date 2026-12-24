@@ -513,7 +513,8 @@ async function findText(){
           try{j=JSON.parse(txt.replace(/^```json|```$/g,""))}catch(e){j={frames:[]}}
         }
         if(stopFlag)break;if(!j){gaveUp=i;break}
-        (j.frames||[]).forEach((f,k)=>{const t=typeof f.t==="number"?f.t:batch[k];frames.push({t,items:(f.items||[]).filter(it=>it&&it.text&&Array.isArray(it.box)&&it.box.length===4)})});
+        /* the AI answer can come back in odd shapes (a bare list, text instead of lists, numbers as text): keep only real items */
+        (Array.isArray(j)?j:Array.isArray(j&&j.frames)?j.frames:[]).forEach((f,k)=>{if(!f||typeof f!=="object")return;const t=typeof f.t==="number"&&isFinite(f.t)?f.t:batch[k];if(t==null)return;frames.push({t,items:(Array.isArray(f.items)?f.items:[]).filter(it=>it&&typeof it.text==="string"&&it.text.trim()&&Array.isArray(it.box)&&it.box.length===4&&it.box.every(n=>isFinite(parseFloat(n)))).map(it=>({text:it.text.slice(0,300),box:it.box.map(Number),color:typeof it.color==="string"&&/^#[0-9a-f]{3,8}$/i.test(it.color)?it.color:undefined}))})});
         setBar("bar",Math.min(1,(i+B)/times.length));
       }
       if(gaveUp>=0&&!stopFlag){msg("m2","Gemini is overloaded right now, finishing with Yathin AI scan…");await nap(1200);await yaiScan(gaveUp)}

@@ -56,7 +56,8 @@
   const trialOk = () => ST ? (ST.trialAvailable !== undefined ? !!ST.trialAvailable : !ST.hadTrial) : true;
   const paid = () => !!(ST && ST.plus && (!ST.src || ST.src === "purchase"));
   const TRIALN = "Free trial: 7 days of AI+, no card needed (once per Google account). ";
-  const OSN = "💻 Have Yathin OS? Say yes to its usage question there to claim an extra 3-day AI+ trial (separate from the 7-day one). ";
+  const INTRY = (() => { try { return window.top !== window && /^\/os\/try/.test(window.top.location.pathname) } catch (e) { return false } })();
+  const OSN = INTRY ? "" : "💻 Have Yathin OS? Say yes to its usage question there to claim an extra 3-day AI+ trial (separate from the 7-day one). ";
   const FRN = () => ST && ST.friend && ST.friend.available ? "🎁 Your friend's invite: 25% off your first payment, added at checkout. " : "";
 
   async function go(op, plan, btn, trial) {

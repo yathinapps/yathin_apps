@@ -448,7 +448,8 @@
 
         // Photo
         function loadFile(file) {
-          if (!file || !file.type.startsWith("image/")) return;
+          if (!file) return;
+          if (!file.type.startsWith("image/")) return fail("That file isn't a photo. Pick a picture (JPG or PNG).");
           const r = new FileReader();
           r.onload = async () => {
             let url = r.result;
@@ -537,7 +538,7 @@
           if (list(r.core).some((c) => !fits(c, ds))) return null;
           const bad = list(r.uses).filter((u) => !fits(u, ds)), badMiss = list(r.missing).filter((m) => !fits(m, ds));
           const missing = [...new Set([...list(r.missing).map((m) => swapName(m, ds)), ...bad.map((b) => swapName(b, ds))])];
-          return { ...r, uses: r.uses.filter((u) => fits(u, ds)), missing, steps: swapSteps(list(r.steps), ds), note: swapNote([...bad, ...badMiss], ds) };
+          return { ...r, uses: list(r.uses).filter((u) => fits(u, ds)), missing, steps: swapSteps(list(r.steps), ds), note: swapNote([...bad, ...badMiss], ds) };
         }
 
         // Gemini
@@ -583,8 +584,8 @@
             const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
             let out;
             try { out = JSON.parse(text.replace(/^```(json)?|```$/g, "").trim()); } catch { throw new Error("Gemini sent back something unexpected. Try again, or use a clearer photo."); }
-            if (!fromList || Array.isArray(out.ingredients) && out.ingredients.length) state.ingredients = (out.ingredients || []).map(normIng);
-            state.recipes = (out.recipes || []).slice(0, 3);
+            if (!fromList || Array.isArray(out.ingredients) && out.ingredients.length) state.ingredients = (Array.isArray(out.ingredients) ? out.ingredients : []).filter(Boolean).map(normIng);
+            state.recipes = (Array.isArray(out.recipes) ? out.recipes : []).filter((r) => r && typeof r === "object").map((r) => ({ ...r, title: String(r.title || "Recipe"), emoji: typeof r.emoji === "string" ? r.emoji : "" })).slice(0, 3);
             render();
             $(fromList ? "recipes" : "ingredients").scrollIntoView();
           } catch (err) {
@@ -593,7 +594,7 @@
             busy(false);
           }
         }
-        const normIng = (i) => ({ name: i.name || String(i), amount_guess: i.amount_guess || "", category: CATS.includes(i.category) ? i.category : "Other" });
+        const normIng = (i) => ({ name: String(i.name || (typeof i === "string" ? i : "") || "?"), amount_guess: typeof i.amount_guess === "string" ? i.amount_guess : "", category: CATS.includes(i.category) ? i.category : "Other" });
         function busy(on, msg) {
           $("status").hidden = !on;
           if (msg) $("statusText").textContent = msg;
@@ -630,7 +631,8 @@
         $("addName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addIng(); } });
 
         // Recipes
-        const list = (a) => (a && a.length ? a : []);
+        // AI lists can come back as a string, an object or with blanks; always hand the page a clean list of text
+        const list = (a) => (Array.isArray(a) ? a : typeof a === "string" && a.trim() ? [a] : []).filter((x) => x != null && x !== "").map((x) => (typeof x === "string" ? x : (x && (x.name || x.text)) || String(x)));
         function renderRec() {
           if (!state.recipes.length) { $("recWrap").innerHTML = '<p class="x-empty">Your recipes will appear here.</p>'; return; }
           $("recWrap").innerHTML = '<div class="x-recipes">' + state.recipes.map((r, n) => `
@@ -640,7 +642,7 @@
               <p><span class="pill">${esc(r.time_minutes)} min</span> <span class="pill">${esc(r.difficulty || "Easy")}</span></p>
               ${r.note ? `<p class="fineprint">${esc(r.note)}</p>` : ""}
               <div><p class="x-label">Uses</p><ul>${list(r.uses).map((u) => `<li>${esc(u)}</li>`).join("") || "<li>—</li>"}</ul></div>
-              <div><p class="x-label">Missing</p>${list(r.missing).length ? `<ul class="x-miss">${r.missing.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>` : '<p class="fineprint">Nothing, you have it all.</p>'}</div>
+              <div><p class="x-label">Missing</p>${list(r.missing).length ? `<ul class="x-miss">${list(r.missing).map((u) => `<li>${esc(u)}</li>`).join("")}</ul>` : '<p class="fineprint">Nothing, you have it all.</p>'}</div>
               <details><summary>Steps (${list(r.steps).length})</summary><ol>${list(r.steps).map((s) => `<li>${esc(s)}</li>`).join("")}</ol></details>
               <div class="x-row">
                 <button class="x-go" type="button" data-cook="${n}">Cook mode</button>
@@ -652,7 +654,7 @@
           const c = e.target.closest("[data-copy]"), k = e.target.closest("[data-cook]");
           if (c) {
             const r = state.recipes[+c.dataset.copy];
-            const txt = `Shopping list for ${r.title}:\n` + r.missing.map((m) => "- " + m).join("\n");
+            const txt = `Shopping list for ${r.title}:\n` + list(r.missing).map((m) => "- " + m).join("\n");
             try { await navigator.clipboard.writeText(txt); c.textContent = "Copied!"; } catch { c.textContent = "Couldn't copy"; }
             setTimeout(() => (c.textContent = "Copy shopping list"), 1800);
           }
@@ -757,7 +759,7 @@
           return { title: r.title, emoji: r.emoji, can_make: !missing.length, have, missing, steps: ds.length ? swapSteps(r.steps, ds) : r.steps, time_minutes: r.time_minutes, limit: timeLimit(), note };
         }
         async function geminiAsk(dish, key) {
-          const text = `The user wants to make: ${dish}. Ingredients available: ${state.ingredients.map((i) => i.name).join(", ")}. Assume salt, pepper, oil and water are available.${diets().length ? ` ${dietRule("The recipe")} Ingredients that break ${diets().length > 1 ? "any of these diets" : "this diet"} do not count as available.` : ""}${timeLimit() === null ? "" : ` The user has at most ${timeLimit()} minutes in total; give a version that fits that time if one exists, and report its real time_minutes.`} Respond with JSON only: {"can_make":true,"have":[""],"missing":[""],"steps":[""],"time_minutes":0}`;
+          const text = `The user wants to make: ${dish}. Ingredients available: ${state.ingredients.map((i) => i.name).join(", ")}. Assume salt, pepper, oil and water are available.${diets().length ? ` ${dietRule("The recipe")} Ingredients that break ${diets().length > 1 ? "any of these diets" : "this diet"} do not count as available.` : ""}${timeLimit() === null ? "" : ` The user has at most ${timeLimit()} minutes in total; give a version that fits that time if one exists, and report its real time_minutes.`} If "${dish}" is not a real food or drink, or is anything unsafe, harmful or not OK for kids, set "not_food" to true and leave every list empty. Respond with JSON only: {"not_food":false,"can_make":true,"have":[""],"missing":[""],"steps":[""],"time_minutes":0}`;
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(key)}`, {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "low" } } }),
@@ -765,11 +767,12 @@
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(res.status === 429 ? "Gemini is busy or your free quota ran out. Wait a minute and try again." : res.status < 500 ? "That API key didn't work. Check it at aistudio.google.com/apikey." : "Gemini couldn't answer. Please try again.");
           const out = JSON.parse((data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "{}").replace(/^```(json)?|```$/g, "").trim());
+          if (out.not_food === true) throw new Error("That doesn't look like something to cook. Try a food, like pancakes or fried rice.");
           const missing = list(out.missing);
           return { title: dish.replace(/^./, (c) => c.toUpperCase()), emoji: "🍽️", can_make: !!out.can_make && !missing.length, have: list(out.have), missing, steps: list(out.steps), time_minutes: out.time_minutes, limit: timeLimit() };
         }
         function renderAsk(r) {
-          const steps = `<ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
+          const steps = `<ol>${list(r.steps).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
           const cookBtn = '<button class="x-go" type="button" data-askcook>Cook mode</button>';
           $("askOut").innerHTML = `<article class="x-recipe${r.can_make ? " x-ok" : ""}">
             <div class="x-emoji" aria-hidden="true">${esc(r.emoji)}</div>
@@ -777,8 +780,8 @@
             ${r.time_minutes ? `<p><span class="pill">${esc(r.time_minutes)} min</span></p>` : ""}
             ${r.limit && +r.time_minutes > r.limit ? `<p class="fineprint">Takes longer than your ${esc(fmtMin(r.limit))} limit.</p>` : ""}
             ${r.note ? `<p class="fineprint">${esc(r.note)}</p>` : ""}
-            ${r.can_make ? "" : `<ul class="x-miss">${r.missing.map((m) => `<li>${esc(m)}</li>`).join("")}</ul><div class="x-row"><button class="x-ghost" type="button" data-askcopy>Copy shopping list</button></div>`}
-            ${r.have.length ? `<div><p class="x-label">You have</p><ul>${r.have.map((h) => `<li>${esc(h)}</li>`).join("")}</ul></div>` : ""}
+            ${r.can_make ? "" : `<ul class="x-miss">${list(r.missing).map((m) => `<li>${esc(m)}</li>`).join("")}</ul><div class="x-row"><button class="x-ghost" type="button" data-askcopy>Copy shopping list</button></div>`}
+            ${list(r.have).length ? `<div><p class="x-label">You have</p><ul>${list(r.have).map((h) => `<li>${esc(h)}</li>`).join("")}</ul></div>` : ""}
             ${r.can_make ? `<div><p class="x-label">Steps</p>${steps}</div><div class="x-row">${cookBtn}</div>` : `<details><summary>Show steps anyway</summary>${steps}<div class="x-row">${cookBtn}</div></details>`}
           </article>`;
         }
@@ -798,7 +801,7 @@
           if (e.target.closest("[data-askcook]")) openCook(askRes, e.target);
           const c = e.target.closest("[data-askcopy]");
           if (c) {
-            try { await navigator.clipboard.writeText(`Shopping list for ${askRes.title}:\n` + askRes.missing.map((m) => "- " + m).join("\n")); c.textContent = "Copied!"; } catch { c.textContent = "Couldn't copy"; }
+            try { await navigator.clipboard.writeText(`Shopping list for ${askRes.title}:\n` + list(askRes.missing).map((m) => "- " + m).join("\n")); c.textContent = "Copied!"; } catch { c.textContent = "Couldn't copy"; }
             setTimeout(() => (c.textContent = "Copy shopping list"), 1800);
           }
         });

@@ -181,7 +181,7 @@ document.querySelectorAll("[data-t]").forEach(function(b){b.addEventListener("cl
 if(location.hash==="#shop")tab("shop");
 
 /* ---------- CODE ---------- */
-var HTML="",HIST=[];try{var sv=JSON.parse(localStorage.getItem("snc-proj")||"null");if(sv){HTML=sv.h||"";HIST=sv.m||[]}}catch(e){}
+var HTML="",HIST=[];try{var sv=JSON.parse(localStorage.getItem("snc-proj")||"null");if(sv&&typeof sv==="object"){HTML=typeof sv.h==="string"?sv.h:"";HIST=Array.isArray(sv.m)?sv.m.map(String):[]}}catch(e){}
 function save(){try{localStorage.setItem("snc-proj",JSON.stringify({h:HTML,m:HIST.slice(-16)}))}catch(e){}}
 function msg(who,t){var d=document.createElement("div");d.className="msg "+who;d.textContent=t;$("log").appendChild(d);$("log").scrollTop=1e9;return d}
 var SHIM="<scr"+"ipt>(function(){function M(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{window[n].length}catch(e){Object.defineProperty(window,n,{value:M(),configurable:true})}})})()</scr"+"ipt>";
@@ -194,7 +194,7 @@ async function build(q){q=(q||$("ask").value).trim();if(!q)return;$("err").style
  var prompt=HTML?("Here is the current website:\n\n"+HTML+"\n\nChange it like this: "+q+"\n\nReturn the FULL updated HTML file."):("Build this website: "+q);
  try{var t=await gem([{role:"user",parts:[{text:SYS}]},{role:"model",parts:[{text:"Understood. I will reply with only the HTML file."}]},{role:"user",parts:[{text:prompt}]}],false,6000);var h=pull(t);if(!h)throw new Error("The AI didn't send back a website. Try again or word it differently.");
   HTML=h;HIST.push(q);save();w.textContent=(HIST.length>1?"Done! Updated. ":"Done! ")+"Type another change, or download it.";setView("pre");show()}
- catch(e){w.textContent="Couldn't build: "+e.message}finally{$("build").disabled=false}}
+ catch(e){w.textContent="Couldn't build: "+(e instanceof TypeError&&/fetch|network/i.test(e.message)?"couldn't reach the internet. Check your connection and try again.":e.message)}finally{$("build").disabled=false}}
 function setView(v){document.querySelectorAll("#view button").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});show()}
 $("build").onclick=function(){build()};
 $("ask").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();build()}});
@@ -204,7 +204,8 @@ document.querySelectorAll("#view button").forEach(function(b){b.onclick=function
 document.querySelectorAll("#size button").forEach(function(b){b.onclick=function(){document.querySelectorAll("#size button").forEach(function(x){x.classList.toggle("on",x===b)});$("frame").style.width=b.dataset.w}});
 var st;$("src").addEventListener("input",function(){clearTimeout(st);st=setTimeout(function(){HTML=$("src").value;save();$("frame").srcdoc=withShim(HTML)},500)});
 $("dl").onclick=function(){if(!HTML)return;var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([HTML],{type:"text/html"}));a.download="my-website.html";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000)};
-$("open").onclick=function(){if(!HTML)return;window.open(URL.createObjectURL(new Blob([HTML],{type:"text/html"})),"_blank")};
+/* Open in a new tab, but keep the AI-made page in a sandbox: a blob: page would run on this site's own address and could read saved keys and sign-ins */
+$("open").onclick=function(){if(!HTML)return;var wrap='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My website</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style></head><body><iframe sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="'+HTML.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"></iframe></body></html>';window.open(URL.createObjectURL(new Blob([wrap],{type:"text/html"})),"_blank")};
 $("copy").onclick=function(){if(!HTML)return;navigator.clipboard.writeText(HTML).then(function(){$("copy").textContent="Copied ✓";setTimeout(function(){$("copy").textContent="Copy"},1500)})};
 HIST.forEach(function(h){msg("me",h)});if(HTML)msg("ai","Welcome back! Your website is saved. Type a change, or press New.");show();
 
@@ -234,7 +235,7 @@ function pj(t){t=String(t||"").replace(/```(json)?/g,"");var a=t.indexOf("{"),b=
 $("aigo").onclick=async function(){var q=$("sq").value.trim();if(!q){$("sq").focus();$("serr").textContent="Type what you're looking for first.";$("serr").style.display="block";return}if(needKey())return;
  $("serr").style.display="none";$("aigo").disabled=true;$("picks").innerHTML='<p class="muted">Finding good picks for '+esc(q)+'… 🛍️</p>';
  try{var d=pj(await gem([{role:"user",parts:[{text:"You are a smart, honest shopping helper. The shopper is in "+(LOC||"the US")+" (use that country's stores and currency). The shopper wants: "+q+". Suggest 5 real, well-known products that fit (respect any budget they gave). Reply ONLY with JSON: {\"tip\":\"one short buying tip\",\"picks\":[{\"name\":\"exact product name\",\"price\":\"typical US price range like $40-60\",\"why\":\"short reason\"}]}"}]}],true,1500));
-  if(!d||!d.picks||!d.picks.length)throw new Error("No picks came back. Try again.");
+  if(d&&Array.isArray(d.picks))d.picks=d.picks.filter(function(p){return p&&typeof p==="object"&&p.name}).map(function(p){return{name:String(p.name),price:p.price?String(p.price):"",why:p.why?String(p.why):""}});if(!d||!Array.isArray(d.picks)||!d.picks.length)throw new Error("No picks came back. Try again.");
   $("picks").innerHTML=(d.tip?'<p style="margin:0 0 6px">💡 '+esc(d.tip)+'</p>':'')+d.picks.map(function(p){var n=encodeURIComponent(p.name).replace(/%20/g,"+");return'<div class="pick"><a target="_blank" rel="noopener" href="'+gs(p.name)+'">'+esc(p.name)+'</a>'+(p.price?'<span class="price">'+esc(p.price)+'</span>':'')+'<div class="muted">'+esc(p.why||"")+'</div><div class="minis"><a target="_blank" rel="noopener" href="'+gs(p.name)+'">Google Shopping</a><a target="_blank" rel="noopener" href="https://www.amazon.com/s?k='+n+'">Amazon</a><a target="_blank" rel="noopener" href="https://www.walmart.com/search?q='+n+'">Walmart</a><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+n+'+review">Reviews</a></div></div>'}).join("")+'<p class="muted" style="margin:10px 0 0">Prices are AI guesses. Check the store for the real price.</p>'}
  catch(e){$("picks").innerHTML="";$("serr").textContent="Couldn't get picks: "+e.message;$("serr").style.display="block"}finally{$("aigo").disabled=false}};
 locUI();shop(localStorage.getItem("snc-q")||"");

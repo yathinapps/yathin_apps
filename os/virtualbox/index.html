@@ -55,6 +55,11 @@
   .btn.ghost { min-height: 44px; padding: 0 20px; background: transparent; color: var(--text); border: 1px solid var(--line); font-size: 15px; font-weight: 500; }
   .meta { color: var(--muted); font: 400 14px/1.4 var(--sans); text-align: center; }
   .meta code, code { font: 400 13px/1.4 var(--mono); background: var(--tint); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .mini { margin: 4px 0 2px; padding: 0; list-style: none; counter-reset: m; display: grid; gap: 8px; text-align: left; max-width: 460px; }
+  .mini li { counter-increment: m; display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; font-size: 15px; color: var(--muted); }
+  .mini li::before { content: counter(m); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--text); color: var(--bg); font: 600 13px/1 var(--sans); }
+  .mini b { color: var(--text); font-weight: 600; }
+  .others { margin-top: 18px; color: var(--muted); font: 500 13px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
   .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
   .facts li { padding: 6px 12px; border-radius: 999px; background: var(--tint); font: 500 13px/1.3 var(--sans); }
   section { margin-top: 56px; }
@@ -102,7 +107,8 @@
 <div class="page" id="top">
   <nav class="pill" aria-label="Site">
     <a class="home" href="../">← Yathin OS</a>
-    <a href="#import">Start</a>
+    <a href="#top">One click</a>
+    <a href="#import">.zip</a>
     <a href="#iso">Use the ISO</a>
     <a href="#tips">Tips</a>
     <a href="#help">Help</a>
@@ -112,9 +118,17 @@
     <header class="hero">
       <p class="eyebrow">Yathin OS · VirtualBox</p>
       <h1>Try Yathin OS in a window</h1>
-      <p class="lede">No USB stick, no changes to your computer. Download one file, unzip it, double-click and press Start. No importing, no waiting. Works on Windows, Mac (Intel) and Linux.</p>
+      <p class="lede">No USB stick, no changes to your computer. On a Windows PC it's one click: the setup installs VirtualBox, downloads Yathin OS and starts it. On a Mac (Intel) or Linux, unzip the ready-to-run .zip, double-click and press Start.</p>
       <div class="cta">
-        <a class="btn" id="ova-btn" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.zip" download="yathinos-0.2.5-virtualbox.zip" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for VirtualBox (.zip)</a>
+        <a class="btn" id="setup-btn" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/YathinOSSetup.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for PC (one click)</a>
+        <ol class="mini" aria-label="Three steps">
+          <li><span>Open <b>YathinOSSetup.exe</b>.</span></li>
+          <li><span>If Windows says “Windows protected your PC”, click <b>More info</b>.</span></li>
+          <li><span>Click <b>Run anyway</b>. Setup does the rest (press <b>Yes</b> when it asks to install VirtualBox). Next time, double-click <b>Yathin OS</b> on your desktop.</span></li>
+        </ol>
+        <p class="meta" id="setup-meta"><code>YathinOSSetup.exe</code> · 148 KB · Windows 10 and 11 · needs the internet and about 30 GB free</p>
+        <p class="others">Other options</p>
+        <a class="btn ghost" id="ova-btn" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.zip" download="yathinos-0.2.5-virtualbox.zip" aria-live="polite">Download for VirtualBox (.zip)</a>
         <p class="meta" id="ova-meta"><code>yathinos-0.2.5-virtualbox.zip</code> · Yathin OS 0.2.5 · 1.53 GB · <a href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">checksum &amp; release notes</a></p>
         <a class="btn ghost" href="https://www.virtualbox.org/wiki/Downloads" target="_blank" rel="noopener">Get VirtualBox free ↗</a>
       </div>
@@ -124,8 +138,8 @@
     </header>
 
     <section id="import" aria-labelledby="h-import">
-      <h2 id="h-import">Unzip, double-click, Start</h2>
-      <p class="sub">Install VirtualBox first. Then it takes about a minute: there's no Import step, so VirtualBox has nothing to convert.</p>
+      <h2 id="h-import">The .zip way: unzip, double-click, Start</h2>
+      <p class="sub">For a Mac (Intel), Linux, or a PC if you'd rather set it up yourself. Install VirtualBox first. Then it takes about a minute: there's no Import step, so VirtualBox has nothing to convert.</p>
       <ol class="steps">
         <li class="step">
           <svg class="ill" viewBox="0 0 240 150" role="img" aria-label="Right-click the zip and choose Extract All">
@@ -220,6 +234,10 @@
       <h2 id="h-help">Troubleshooting</h2>
       <p class="sub">The most common snags and how to fix them.</p>
       <details open>
+        <summary><span><span class="tag blue">One click</span>The setup stopped or says something's wrong</span></summary>
+        <p>Read what the setup window says: it explains the fix in plain words and has a <b>Try again</b> button. Downloads are kept, so trying again carries on where it stopped. Running it again is always safe: it reuses VirtualBox, the download and the Yathin OS machine. No <b>Run anyway</b> button? Smart App Control may be on; use the .zip instead. The setup's notes are in <code>%LOCALAPPDATA%\YathinOS\setup.log</code>.</p>
+      </details>
+      <details>
         <summary><span><span class="tag red">Error</span>“VT-x is disabled in the BIOS” or “AMD-V is disabled”</span></summary>
         <p>Your computer's virtualization switch is off. Restart, open the BIOS/UEFI setup (often F2, F10, Del or Esc while it starts), and turn on <b>Intel Virtualization Technology (VT-x)</b> or <b>SVM Mode / AMD-V</b>. Save and restart. On Windows, if it's still refused, turn off <b>Hyper-V</b> and <b>Memory integrity</b> (Windows Security → Device security → Core isolation), then restart.</p>
       </details>
@@ -253,12 +271,12 @@
 </div>
 <script>
 (() => {
-  const REPO = "yathinapps/yathin_apps", KEY = "yos-vbox-rel-v3";
+  const REPO = "yathinapps/yathin_apps", KEY = "yos-vbox-rel-v4";
   const btn = document.getElementById("ova-btn"), meta = document.getElementById("ova-meta"), iso = document.getElementById("iso-link");
   const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const mb = n => (n / 1048576 / 1024 >= 1 ? (n / 1073741824).toFixed(2) + " GB" : Math.round(n / 1048576) + " MB");
+  const mb = n => (n >= 1073741824 ? (n / 1073741824).toFixed(2) + " GB" : n >= 1048576 ? Math.round(n / 1048576) + " MB" : Math.round(n / 1024) + " KB");
   const pick = rels => {
-    const out = { ova: null, zip: null, iso: null };
+    const out = { ova: null, zip: null, iso: null, setup: null };
     rels.filter(r => /^yathinos-v/.test(r.tag_name) && !r.draft)
         .sort((a, b) => new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at))
         .forEach(r => (r.assets || []).forEach(a => {
@@ -266,15 +284,18 @@
           if (!out.zip && /-virtualbox\.zip$/i.test(a.name)) out.zip = x;
           if (!out.ova && /\.ova$/i.test(a.name)) out.ova = x;
           if (!out.iso && /\.iso$/i.test(a.name)) out.iso = x;
+          if (!out.setup && a.name === "YathinOSSetup.exe") out.setup = x;
         }));
     return out;
   };
   const show = d => {
+    const sb = document.getElementById("setup-btn"), sm = document.getElementById("setup-meta");
+    if (d.setup) { sb.href = d.setup.url; sm.innerHTML = "<code>YathinOSSetup.exe</code> · " + mb(d.setup.size) + " · Windows 10 and 11 · needs the internet and about 30 GB free"; }
     if (d.iso) { iso.href = d.iso.url; iso.textContent = d.iso.name + " (" + mb(d.iso.size) + ")"; }
     const f = d.zip || d.ova;
     if (f) {
-      btn.className = "btn"; btn.href = f.url; btn.setAttribute("download", f.name);
-      btn.innerHTML = DL + "Download for VirtualBox (" + (d.zip ? ".zip" : ".ova") + ")";
+      btn.className = "btn ghost"; btn.href = f.url; btn.setAttribute("download", f.name);
+      btn.innerHTML = "Download for VirtualBox (" + (d.zip ? ".zip" : ".ova") + ")";
       meta.innerHTML = "<code>" + f.name + "</code> · " + mb(f.size) + ' · <a href="' + f.page + '">checksum &amp; release notes</a>';
     }
   };

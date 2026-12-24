@@ -232,12 +232,11 @@
         <p class="x-tag" style="font-size:clamp(20px,2.6vw,28px);font-weight:700;line-height:1.25;margin:6px 0 10px;background:linear-gradient(90deg,#a855f7,#ec4899,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent">All free apps. Runs your Windows and Android apps. Lighter, faster, safer.</p>
         <p class="x-hsub">Yathin AI in every app, Yathin Office, Scam Guard and a built-in firewall. It comes with <a href="#prism">Cue Prism</a>, our browser, which you can also get for Windows, Mac and Linux.</p>
         <div class="x-ctas">
-          <a class="x-cta x-cta--main" id="heroDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso">↓ Download Yathin OS <small id="heroSize">1.53 GB</small></a>
+          <a class="x-cta x-cta--main" id="heroDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/YathinOSSetup.exe">↓ Download for PC (one click) <small id="heroSize">148 KB</small></a>
           <a class="x-cta" href="./try/">Try it in your browser</a>
-          <a class="x-cta" id="heroOva" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.zip">↓ Download for VirtualBox (.zip) <small>1.53 GB</small></a>
-          <a class="x-cta" href="./virtualbox/">Run in VirtualBox</a>
+          <a class="x-cta" href="#other">Other options: ISO, VirtualBox .zip</a>
         </div>
-        <p class="x-fine">ISO for 64-bit PCs · <a href="#install">How to install</a> · <a href="#prism">Just want the browser? Get Prism</a> · <a href="../yathinai/api/">Yathin AI API: get a free key</a></p>
+        <p class="x-fine">For Windows 10 and 11 PCs: open it, click More info, then Run anyway · <a href="#oneclick">How it works</a> · <a href="#install">Install from a USB stick</a> · <a href="#prism">Just want the browser? Get Prism</a> · <a href="../yathinai/api/">Yathin AI API: get a free key</a></p>
       </div>
       <div class="x-stage">
         <button class="orb" id="orb" type="button" aria-label="Ask Yathin AI about Yathin OS and Prism">
@@ -256,34 +255,50 @@
     <section class="x-sec" id="download">
       <p class="x-eyebrow">Download</p>
       <h2 class="x-h2">Get Yathin OS.</h2>
-      <p class="x-lead">One ISO file. Put it on a USB stick, start your PC from it, and try Yathin OS without changing anything. Install it when you're ready.</p>
+      <p class="x-lead">On a PC, one click does it all: the setup installs VirtualBox (free), downloads Yathin OS and starts it in a window. Want it on a real computer instead? Use the ISO and a USB stick, below.</p>
       <div class="x-dl">
+        <div class="x-dlcard" id="oneclick" style="scroll-margin-top:90px">
+          <h3 class="x-eyebrow" style="margin:0">Easiest · Windows 10 and 11 PCs</h3>
+          <div class="x-dlrow">
+            <a class="x-btn x-btn--main" id="osSetup" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/YathinOSSetup.exe"><span>↓ Download for PC (one click)</span> <small id="osSetupSize">148 KB</small></a>
+          </div>
+          <ol class="x-steps">
+            <li><div><b>Open YathinOSSetup.exe</b><span>Click it in your browser's downloads, or find it in your Downloads folder.</span></div></li>
+            <li><div><b>Click “More info”</b><span>Windows may show a blue box saying “Windows protected your PC”, because the app is new. Click <b>More info</b>.</span></div></li>
+            <li><div><b>Click “Run anyway”</b><span>That's it. Setup checks your PC, installs VirtualBox (press <b>Yes</b> when Windows asks), downloads Yathin OS (about 1.5 GB) and starts it. Next time, just double-click <b>Yathin OS</b> on your desktop.</span></div></li>
+          </ol>
+          <p class="x-meta">Needs the internet and about 30 GB free · <a id="osSetupSha" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/YathinOSSetup.exe.sha256">SHA-256 checksum</a> · Made by Yathin Pedamallu, a 10-year-old</p>
+          <p class="x-note" id="osSetupNote">No “Run anyway” button, or Windows says it blocked the app? Smart App Control may be on. Use the <a href="#other">VirtualBox .zip</a> instead. If setup says the virtualization switch is off, it shows you how to turn it on.</p>
+        </div>
+        <div class="x-dlcard">
+          <h3 class="x-eyebrow" style="margin:0">What you need</h3>
+          <ul class="x-req">
+            <li>64-bit PC (Intel or AMD)</li>
+            <li>4 GB RAM (8 GB is nicer in a window)</li>
+            <li>One click on a PC: Windows 10 or 11 and about 30 GB free</li>
+            <li>USB install: 20 GB of disk and a USB stick (4 GB or more)</li>
+          </ul>
+          <figure class="x-shot"><img src="shot-boot.webp" alt="The Yathin OS start-up screen with the Y logo" loading="lazy" width="640" height="480" style="aspect-ratio:4/3" /><figcaption>The Yathin OS start-up screen.</figcaption></figure>
+        </div>
+      </div>
+      <h3 class="x-eyebrow" id="other" style="margin:28px 0 12px;scroll-margin-top:90px">Other options</h3>
+      <div class="x-dl" style="grid-template-columns:1fr">
         <div class="x-dlcard">
           <div class="x-dlrow">
-            <a class="x-btn x-btn--main" id="osDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso"><span>↓ Yathin OS <span id="osVer">0.2.5</span> ISO</span> <small id="osSize">1.53 GB</small></a>
+            <a class="x-btn" id="osDl" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso"><span>↓ Yathin OS <span id="osVer">0.2.5</span> ISO (USB stick)</span> <small id="osSize">1.53 GB</small></a>
             <a class="x-btn" id="osSha" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-amd64.iso.sha256">SHA-256 checksum</a>
             <a class="x-btn" id="osOva" href="https://github.com/yathinapps/yathin_apps/releases/download/yathinos-v0.1/yathinos-0.2.5-virtualbox.zip"><span>↓ Download for VirtualBox (.zip)</span> <small id="osOvaSize">1.53 GB</small></a>
           </div>
           <p class="x-meta"><span id="osFile">yathinos-0.2.5-amd64.iso</span> · 64-bit (amd64) · VirtualBox: <span id="osOvaFile">yathinos-0.2.5-virtualbox.zip</span> (<a href="./virtualbox/">unzip, double-click, Start</a>) · <a href="https://github.com/yathinapps/yathin_apps/releases/tag/yathinos-v0.1">All releases</a></p>
           <p class="x-note"><b>Early release.</b> Yathin OS is new and hasn't been tested on many real computers yet. Try it from the USB stick first (or <a href="./virtualbox/">in VirtualBox</a>) before you install it over anything you need.</p>
           <p class="x-note x-mac-note" hidden>On a Mac? Yathin OS runs on 64-bit Intel or AMD PCs. Newer Macs with Apple chips can't start it, but you can run <a href="#prism">Cue Prism</a> on your Mac today.</p>
-          <h3 class="x-eyebrow" id="install" style="margin:6px 0 0;scroll-margin-top:90px">How to install</h3>
+          <h3 class="x-eyebrow" id="install" style="margin:6px 0 0;scroll-margin-top:90px">Install from a USB stick</h3>
           <ol class="x-steps">
             <li><div><b>Download the ISO</b><span>The file above, about 1.5 GB.</span></div></li>
             <li><div><b>Flash it to a USB stick</b><span>Use <a href="https://etcher.balena.io/" target="_blank" rel="noopener">balenaEtcher</a> (Windows, Mac, Linux) or <a href="https://rufus.ie/" target="_blank" rel="noopener">Rufus</a> (Windows). Pick the ISO, pick a USB stick of 4 GB or more, and press Flash. This erases the stick.</span></div></li>
             <li><div><b>Boot from the USB</b><span>Plug it into the PC, restart, and open the boot menu (often F12, F11, F9 or Esc while it starts). Choose the USB stick.</span></div></li>
             <li><div><b>Try or install</b><span>Choose "Try Yathin OS" to use it from the stick, or "Install" to put it on the computer's disk.</span></div></li>
           </ol>
-        </div>
-        <div class="x-dlcard">
-          <h3 class="x-eyebrow" style="margin:0">Minimum requirements</h3>
-          <ul class="x-req">
-            <li>64-bit PC (Intel or AMD)</li>
-            <li>4 GB RAM</li>
-            <li>20 GB of disk space</li>
-            <li>A USB stick (4 GB or more) to install from</li>
-          </ul>
-          <figure class="x-shot"><img src="shot-boot.webp" alt="The Yathin OS start-up screen with the Y logo" loading="lazy" width="640" height="480" style="aspect-ratio:4/3" /><figcaption>The Yathin OS start-up screen.</figcaption></figure>
         </div>
       </div>
     </section>
@@ -294,7 +309,7 @@
       <p class="x-lead">Not ready to flash a USB stick? Try Yathin OS on the computer you already have.</p>
       <div class="x-try">
         <a href="./try/"><div class="x-card"><span class="ico" aria-hidden="true">🖥️</span><h3>Try it in your browser</h3><p>A simulated Yathin OS desktop that opens right in this tab. Nothing to download.</p><span class="go">Open the demo →</span></div></a>
-        <a href="./virtualbox/"><div class="x-card"><span class="ico" aria-hidden="true">📦</span><h3>Run in VirtualBox</h3><p>Run the real Yathin OS in a window on Windows, Mac or Linux. Unzip, double-click, Start: no import step.</p><span class="go">Open the guide →</span></div></a>
+        <a href="./virtualbox/"><div class="x-card"><span class="ico" aria-hidden="true">📦</span><h3>Run in VirtualBox</h3><p>Run the real Yathin OS in a window. On a PC the one-click setup does it all; on a Mac or Linux, unzip, double-click, Start.</p><span class="go">Open the guide →</span></div></a>
       </div>
     </section>
 
@@ -464,7 +479,7 @@
   if (pick) { pick.classList.add("is-pick"); $("#prPick").textContent = "we picked the one for your " + ({ win: "Windows PC", mac: "Mac", linux: "Linux computer" })[PLAT]; }
 
   /* ---------- live release lookup ---------- */
-  function mb(b) { return b >= 1e9 ? (b / 1073741824).toFixed(2) + " GB" : Math.round(b / 1048576) + " MB"; }
+  function mb(b) { return b >= 1e9 ? (b / 1073741824).toFixed(2) + " GB" : b >= 1048576 ? Math.round(b / 1048576) + " MB" : Math.round(b / 1024) + " KB"; }
   function ver(s) { var m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(s || ""); return m ? [+m[1], +m[2], +(m[3] || 0)] : null; }
   function gte(a, b) { for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; }
   function vstr(v) { return v[2] ? v.join(".") : v[0] + "." + v[1]; }
@@ -475,10 +490,13 @@
     if (os) {
       var iso = os.assets.filter(function (a) { return /-amd64\.iso$/.test(a.name); })[0], sha = os.assets.filter(function (a) { return a.name === iso.name + ".sha256"; })[0];
       var v = ver(iso.name) || ver(os.name) || ver(os.tag_name);
-      $("#osDl").href = $("#heroDl").href = iso.browser_download_url; $("#osSize").textContent = $("#heroSize").textContent = mb(iso.size); $("#osFile").textContent = iso.name;
+      $("#osDl").href = iso.browser_download_url; $("#osSize").textContent = mb(iso.size); $("#osFile").textContent = iso.name;
+      var setup = os.assets.filter(function (a) { return a.name === "YathinOSSetup.exe"; })[0], ssha = os.assets.filter(function (a) { return a.name === "YathinOSSetup.exe.sha256"; })[0];
+      if (setup) { $("#osSetup").href = $("#heroDl").href = setup.browser_download_url; $("#osSetupSize").textContent = $("#heroSize").textContent = mb(setup.size); if (ssha) $("#osSetupSha").href = ssha.browser_download_url; }
+      else { /* the setup is rebuilt for a few minutes after each new ISO */ $("#heroDl").href = "#oneclick"; $("#osSetup").href = "#other"; $("#osSetupSize").textContent = "back in a few minutes"; }
       if (sha) $("#osSha").href = sha.browser_download_url; else $("#osSha").hidden = true;
       var ova = os.assets.filter(function (a) { return /-virtualbox\.zip$/i.test(a.name); })[0] || os.assets.filter(function (a) { return /\.ova$/i.test(a.name); })[0];
-      if (ova) { $("#osOva").href = $("#heroOva").href = ova.browser_download_url; $("#osOvaSize").textContent = mb(ova.size); $("#osOvaFile").textContent = ova.name; }
+      if (ova) { $("#osOva").href = ova.browser_download_url; $("#osOvaSize").textContent = mb(ova.size); $("#osOvaFile").textContent = ova.name; }
       if (v) { $("#osVer").textContent = vstr(v); $("#osVerChip").textContent = "Version " + vstr(v); if (gte(v, [0, 2, 1])) $$("[data-soon='os']").forEach(function (e) { e.remove(); }); }
     }
     var pr = newest(list, function (r) { return /^cue-prism-v/.test(r.tag_name); });
@@ -509,7 +527,8 @@
   var AI_URL = "https://yathin-ai.yathinlooops.workers.dev";
   var SYS = "You are Yathin AI on the Yathin OS download page (part of Yathin Looops, created by Yathin Pedamallu). Answer questions about Yathin OS and the Cue Prism browser: install help, features and troubleshooting. Be friendly, clear and brief: 2-6 short sentences or a short numbered list. Plain text, no markdown headings. Only use these facts; if you don't know, say so and suggest the Ask button again or the GitHub releases page.\n" +
     "FACTS:\n- Yathin OS: free operating system for 64-bit PCs (Intel/AMD, amd64). Current version 0.2.5, an early release that hasn't been tested on many real computers yet. Download: one ISO file, about 1.53 GB (yathinos-0.2.5-amd64.iso) with a .sha256 checksum, from the Download section of this page (https://yathinlooops.pages.dev/os/).\n" +
-    "- Minimum requirements: 64-bit PC, 4 GB RAM, 20 GB disk, a USB stick of 4 GB or more. Apple-silicon Macs cannot run it.\n" +
+    "- Easiest on a Windows 10/11 PC: 'Download for PC (one click)' gets YathinOSSetup.exe (small). 1) open it; 2) if Windows says 'Windows protected your PC', click More info; 3) click Run anyway. Setup checks the PC, installs VirtualBox (free; press Yes when Windows asks for permission), downloads Yathin OS (about 1.5 GB, checked), builds a Yathin OS virtual machine, starts it in a window and adds a 'Yathin OS' desktop shortcut for next time. Needs internet and about 30 GB free. If it says the virtualization switch (VT-x / AMD-V / SVM) is off, it shows how to turn it on in the BIOS/UEFI settings. If there's no Run anyway button (Smart App Control), use the VirtualBox .zip. Live user: yathin, password: live.\n" +
+    "- Minimum requirements: 64-bit PC, 4 GB RAM, 20 GB disk, a USB stick of 4 GB or more (one-click setup: Windows 10/11 and about 30 GB free). Apple-silicon Macs cannot run it.\n" +
     "- Install: 1) download the ISO; 2) flash it to a USB stick with balenaEtcher (Windows/Mac/Linux) or Rufus (Windows), which erases the stick; 3) plug it in, restart and open the boot menu (often F12, F11, F9 or Esc) and choose the USB; 4) choose Try Yathin OS to run from the stick, or Install to put it on the disk. Suggest trying from USB first.\n" +
     "- Try without installing: 'Try it in your browser' (https://yathinlooops.pages.dev/os/try/, a simulated desktop) or 'Run in VirtualBox' (https://yathinlooops.pages.dev/os/virtualbox/, a ready-to-run .zip: unzip, double-click Yathin OS.vbox, press Start; no import).\n" +
     "- Troubleshooting: if the PC won't boot from USB, re-flash, try another USB port and enable USB boot in BIOS/UEFI settings. Since 0.2.4 Yathin OS starts with Secure Boot on; some new laptops need 'Allow Microsoft 3rd Party UEFI CA' turned on in BIOS/UEFI settings (Security > Secure Boot) first. If the screen stays black or freezes before the desktop, pick 'Yathin OS (safe graphics)' in the boot menu. Verify the download with the SHA-256 checksum; check the PC is 64-bit with 4 GB RAM.\n- Yathin OS 0.2.5 (current): adds an opt-in anonymous usage count. At the first login it asks once whether to add 1 to a public counter (installs, live USB starts, active days); nothing is sent unless you say yes, no name and no IP saved; change it in Settings > About. Privacy page: https://yathinlooops.pages.dev/os/privacy\n- Yathin OS 0.2.4: Linux 7.x kernel and new firmware for 2024-2026 laptops (Intel Core Ultra Wi-Fi 7, Bluetooth, graphics, NPU, audio; AMD Ryzen AI; MediaTek, Realtek, Qualcomm Wi-Fi), Safe graphics boot entry, install next to Windows (Windows appears in the boot menu; if BitLocker is on, the installer explains how to suspend it in Windows first), and Settings > Startup to pick Windows or Yathin OS as the default, the menu time, or Restart into Windows once.\n" +
@@ -517,6 +536,7 @@
     "- Included since Yathin OS 0.2.1: Wi-Fi setup in the tour, Online apps (Docs, Sheets, Slides, Mail…), running Windows .exe apps, coding tools + Yathin Dev, Kids Mode with Yathin Blocks.\n" +
     "- Cue Prism: free web browser, version 1.0.0, built into Yathin OS and also for Windows (installer Setup .exe or Portable .exe), Mac (.dmg) and Linux (.AppImage or .deb), in the Prism section of this page (#prism). Features: Yathin AI sidebar, Scam Guard blocks fake/phishing sites, ad and malware blocking, Google search, Yathin Looops app launcher. Auto-updates are coming in Prism 1.0.1. On Mac, if it says the app can't be opened, right-click it and choose Open. On Linux, make the AppImage executable (chmod +x) before running.";
   var FAQ = [
+    [/one.?click|setup\.exe|yathinossetup|smartscreen|run anyway|more info|protected your pc|windows pc|on (my |a )?pc|windows 1[01]/i, "On a Windows 10 or 11 PC, press \"Download for PC (one click)\":\n1. Open YathinOSSetup.exe.\n2. If Windows says \"Windows protected your PC\", click More info.\n3. Click Run anyway.\nSetup installs VirtualBox (press Yes when Windows asks), downloads Yathin OS and starts it in a window. Next time, double-click Yathin OS on your desktop."],
     [/install|usb|flash|etcher|rufus|boot|iso|set ?up/i, "To install Yathin OS:\n1. Download the ISO (about 1.5 GB) from the Download section.\n2. Flash it to a USB stick (4 GB+) with balenaEtcher or Rufus. This erases the stick.\n3. Plug it into your PC, restart, and pick the USB in the boot menu (often F12, F11, F9 or Esc).\n4. Choose \"Try Yathin OS\" to test it, or \"Install\" to put it on the disk.\nIt's an early release, so try it from the USB first."],
     [/virtualbox|vm|virtual machine|ova|try|demo|browser.*first|without install/i, "You can try Yathin OS without installing: open \"Try it in your browser\" (./try/) for a simulated desktop, or \"Run in VirtualBox\" (./virtualbox/) for a ready-to-run .zip: unzip it, double-click Yathin OS.vbox and press Start (no import step)."],
     [/require|ram|memory|disk|space|spec|run on|my pc|my computer|64|32.?bit|old/i, "Yathin OS needs a 64-bit PC (Intel or AMD), 4 GB RAM and 20 GB of disk space, plus a 4 GB USB stick to install from. Macs with Apple chips can't start it, but they can run Cue Prism."],

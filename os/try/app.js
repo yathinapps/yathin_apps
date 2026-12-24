@@ -747,7 +747,7 @@
         case "history": outT(hist.map(function (x, i) { return "  " + (i + 1) + "  " + x; }).join("\n")); break;
         case "open": {
           var map = { prism: "prism", browser: "prism", files: "files", settings: "settings", destin: "destin", maps: "destin", shield: "shield", blocks: "blocks", ai: "ai", games: "games", docs: "docs", mail: "mail", video: "video" };
-          var id = map[(a[1] || "").toLowerCase()];
+          var key = (a[1] || "").toLowerCase(), id = Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null;
           if (id) { openApp(id); outT("Opening " + APPS[id].name + "…", "dim"); } else outT("open: try one of " + Object.keys(map).join(", "), "er");
           break; }
         case "exit": closeWin(win); break;
@@ -785,7 +785,7 @@
     stmts.forEach(function (s) {
       var m = s.match(/^print\s*\(([\s\S]*)\)$/);
       if (!m) throw new Error("This demo only simulates print(). Download Yathin OS for full Python 3.");
-      var P = pyParser(m[1]); var vals = P.args(); outp.push(vals.map(pyStr).join(" "));
+      var P = pyParser(m[1]); var vals = P.args(); outp.push(vals.map(pyStr).join(" ")); if (outp.join("\n").length > 200000) throw new Error("MemoryError: that output is too big for this demo");
     });
     return outp.join("\n");
   }
@@ -835,7 +835,7 @@
       var a = un();
       while (peek("*") || peek("/") || peek("//") || peek("%")) {
         var op = toks[p++].v, b = un(), x = N(a), y = N(b);
-        if (op === "*" && (typeof x === "string" || typeof y === "string")) { var s = typeof x === "string" ? x : y, k = typeof x === "string" ? y : x; a = new Array(Math.max(0, k | 0) + 1).join(s); continue; }
+        if (op === "*" && (typeof x === "string" || typeof y === "string")) { var s = typeof x === "string" ? x : y, k = typeof x === "string" ? y : x; if (s.length * Math.max(0, k | 0) > 100000) throw new Error("MemoryError: that string is too big for this demo"); a = new Array(Math.max(0, k | 0) + 1).join(s); continue; }
         if (typeof x === "string" || typeof y === "string") throw new Error("TypeError: unsupported operand type(s) for " + op);
         if ((op === "/" || op === "//" || op === "%") && y === 0) throw new Error("ZeroDivisionError: division by zero");
         var f = isF(a) || isF(b);

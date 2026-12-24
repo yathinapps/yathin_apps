@@ -8,7 +8,15 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const LS = {
-  get(k, d) { try { const v = localStorage.getItem('destin.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  // saved data can be damaged (old versions, edits): lists stay lists of objects, a saved route must have its parts
+  get(k, d) {
+    let v; try { v = localStorage.getItem('destin.' + k); if (v == null) return d; v = JSON.parse(v); } catch { return d; }
+    if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : d;
+    if (k === 'lastRoute') return v && typeof v === 'object' && v.from && v.to && typeof v.to.name === 'string' && typeof v.from.name === 'string' && v.route && typeof v.route === 'object' ? v : null;
+    if (k === 'view') return v && Array.isArray(v.c) && v.c.length === 2 && v.c.every(Number.isFinite) && Math.abs(v.c[0]) <= 180 && Math.abs(v.c[1]) <= 90 && Number.isFinite(v.z) && v.z >= 0 && v.z <= 22 ? v : null;
+    if (d !== null && d !== undefined && typeof v !== typeof d) return d;
+    return v;
+  },
   set(k, v) { try { localStorage.setItem('destin.' + k, JSON.stringify(v)); return true; } catch { return false; } }
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1126,6 +1134,7 @@ You can make the app act by adding action tags on their own line. Use them whene
 [[directions:PLACE NAME]] starts directions from the user's location (or the route start) to that place.
 Rules: use at most 2 tags. For stops on a route or "on my way", use [[nearby:...]]. You cannot see live prices, reviews, traffic or ratings — say so briefly when asked, and suggest what to check instead. Never invent addresses or opening hours; use the context given. If asked about "this place" and none is selected, ask the user to tap a place.`;
 async function sendAI(text) {
+  if (typeof text !== 'string' || !text.trim()) return;
   if (ai.hidden) openAI();
   aiBubble('user', text);
   if (!S.online) { aiBubble('bot', 'Offline — I need a connection to answer.', 'err'); return; }
@@ -1138,7 +1147,9 @@ async function sendAI(text) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const ct = res.headers.get('content-type') || '';
     const show = () => { bubble.textContent = full.replace(/\[\[[^\]]*\]?\]?/g, '').replace(/\n{3,}/g, '\n\n').trim() || '…'; $('#aiLog').scrollTop = 1e9; };
-    if (ct.includes('json')) { const j = await res.json(); full = j.choices?.[0]?.message?.content || j.response || j.text || ''; show(); }
+    // the answer can come back in odd shapes: only text counts
+    const txt = (...v) => { for (const x of v) if (typeof x === 'string' && x) return x; return ''; };
+    if (ct.includes('json')) { const j = await res.json(); const c0 = Array.isArray(j?.choices) ? j.choices[0] : null; full = txt(c0?.message?.content, j?.response, j?.text); show(); }
     else {
       const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
       for (;;) {
@@ -1148,16 +1159,17 @@ async function sendAI(text) {
           const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
           if (!line.startsWith('data:')) continue;
           const d = line.slice(5).trim(); if (d === '[DONE]') continue;
-          try { const j = JSON.parse(d); full += j.choices?.[0]?.delta?.content || j.choices?.[0]?.message?.content || j.response || ''; show(); } catch {}
+          try { const j = JSON.parse(d); const c0 = Array.isArray(j?.choices) ? j.choices[0] : null; full += txt(c0?.delta?.content, c0?.message?.content, j?.response); show(); } catch {}
         }
       }
     }
+    if (!full.trim()) throw new Error('empty');
     show();
     S.aiMsgs.push({ role: 'assistant', content: full });
     runTags(full, bubble);
   } catch (e) {
     bubble.classList.add('err');
-    bubble.textContent = `Yathin AI is unreachable right now (${e.message}). The map still works.`;
+    bubble.textContent = navigator.onLine === false ? "You're offline, so Yathin AI can't answer. The map still works." : "Yathin AI couldn't answer right now. Try again in a moment. The map still works.";
     S.aiMsgs.pop();
   }
 }

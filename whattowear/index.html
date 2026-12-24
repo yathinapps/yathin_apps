@@ -368,7 +368,7 @@
           <aside class="callout x-start" aria-label="Get started">
             <p class="callout__head">Get started</p>
             <form class="x-form" id="search-form" role="search">
-              <input id="city" name="city" type="search" placeholder="Search a city" autocomplete="off" aria-label="City" />
+              <input id="city" name="city" type="search" maxlength="100" placeholder="Search a city" autocomplete="off" aria-label="City" />
               <button class="x-go" type="submit" id="search-btn">Search</button>
             </form>
             <ul class="x-results" id="results" aria-label="Matching cities"></ul>
@@ -662,7 +662,8 @@
 
         $("search-form").addEventListener("submit", function (e) {
           e.preventDefault();
-          var q = $("city").value.trim();
+          if ($("search-btn").disabled) return;   // one search at a time (a second answer used to add the city list twice)
+          var q = $("city").value.trim().slice(0, 100);
           var list = $("results");
           if (q.length < 2) { msg($("hero-msg"), "Type at least two letters of a city.", true); return; }
           list.innerHTML = "";

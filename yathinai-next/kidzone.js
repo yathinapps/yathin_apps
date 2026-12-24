@@ -3,7 +3,13 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const BAD=/\b(sex\w*|porn\w*|nude|naked|kill\w*|murder\w*|suicide|self-harm|drugs?|weed|vape|vaping|alcohol|beer|wine|vodka|cigarette\w*|guns?|shoot\w*|bombs?|gambl\w*|casino|dating|boyfriend|girlfriend|kiss\w*|blood\w*|gore|weapon\w*|terror\w*|explosive\w*|detonat\w*|gunpowder|dynamite|grenades?|napalm|fuck\w*|shit\w*|bitch\w*|damn|hell|crap|stupid|idiot|hate)\b/i;
-const safe=t=>!BAD.test(String(t||""));
+/* QA r2: catch look-alike tricks (ＦＵＬＬＷＩＤＴＨ, zero-width, Cyrillic look-alikes, l33t, s p a c e d / d-a-s-h-e-d letters, f*ck) */
+const HOMO={"а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ј":"j","ѕ":"s","ԁ":"d","ɡ":"g","υ":"u","ν":"v","κ":"k","τ":"t","ο":"o","α":"a","ε":"e","ι":"i","ρ":"p","в":"b","н":"h","т":"t","м":"m","к":"k","ь":"b","ӏ":"l"},LEET={"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s","!":"i"};
+const norm=t=>{let s=String(t||"");try{s=s.normalize("NFKC")}catch(e){}s=s.replace(/[\u00ad\u034f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g,"");try{s=s.normalize("NFD").replace(/[\u0300-\u036f\u0489]/g,"")}catch(e){}
+ s=s.toLowerCase().replace(/[^\x00-\x7f]/g,c=>HOMO[c]||c).replace(/[013457@$!]/g,(c,i,w)=>/[a-z]/.test(w[i-1]||"")||/[a-z]/.test(w[i+1]||"")?LEET[c]:c);
+ return s.replace(/\b(?:[a-z][\s\-._*~+|/\\]{1,3}){2,}[a-z]\b/g,m=>m.replace(/[^a-z]/g,""))};
+const MASK=/\bf[\W_]{1,3}c?k|\bsh[\W_]{1,2}t\b|\bb[\W_]{1,2}tch/i;
+const safe=t=>{const s=String(t||""),n=norm(s);return !BAD.test(s)&&!BAD.test(n)&&!MASK.test(n)};
 const SAFE_MSG="Let's learn something else! Pick another topic. 💛";
 let stars=+localStorage.getItem("yai-kz-stars")||0;
 function addStar(n){stars+=n||1;localStorage.setItem("yai-kz-stars",stars);const s=$("#kzStars");if(s){s.textContent="⭐ "+stars;s.classList.remove("pop");void s.offsetWidth;s.classList.add("pop")}}
@@ -167,5 +173,5 @@ function simon(){const b=shell("🎨 Color Copy",gamesHome);const C=[["#ef4444",
  btns.forEach(x=>x.onclick=()=>{if(lock)return;const i=+x.dataset.i;flash(i);if(i!==seq[p]){lock=true;boo();b.querySelector("#kzSs").textContent=`Oops! You remembered ${seq.length-1}. Press Start to try again.`;if(seq.length-1>=5){addStar(2)}return}p++;if(p===seq.length){b.querySelector("#kzSs").textContent="Level "+seq.length+" done! 🎉";seq.push(Math.floor(Math.random()*4));setTimeout(play,700)}});
  b.querySelector("#kzGo").onclick=()=>{seq=[Math.floor(Math.random()*4)];b.querySelector("#kzSs").textContent="Watch, then copy!";play()}}
 
-window.KZ={show(m){host=$("#kz");if(!host)return;st={grade:localStorage.getItem("yai-kz-grade")||""};m==="games"?gamesHome():learnHome()},safe,BAD};
+window.KZ={show(m){host=$("#kz");if(!host)return;st={grade:localStorage.getItem("yai-kz-grade")||""};m==="games"?gamesHome():learnHome()},safe,BAD,norm};
 })();

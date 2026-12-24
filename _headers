@@ -3,6 +3,43 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Cross-Origin-Opener-Policy: same-origin-allow-popups
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+# QA r2 (2026-12-24): AI apps can't be framed by other sites (clickjacking on sign-in / AI+ / publish / delete buttons).
+# Same-site frames (hub, Yathin OS "Try" demo) still work.
+/yathinai-next/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+/maker/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+# published Maker websites stay embeddable anywhere (no buttons to trick on the viewer page)
+/maker/site/*
+  ! X-Frame-Options
+  ! Content-Security-Policy
+
+/smartcanvas/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+/shopncode/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+/snapkit/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+/textlift/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+/destin/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
 
 /yathinai/*.webp
   Cache-Control: public, max-age=2592000

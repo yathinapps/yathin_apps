@@ -111,7 +111,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;margin-top:28px}
     <div class="code-wrap">
       <div class="card side">
         <h3>💡 What should we build?</h3>
-        <textarea id="ask" placeholder="e.g. A page for my lemonade stand with a menu, prices and a cute yellow theme"></textarea>
+        <textarea id="ask" maxlength="4000" placeholder="e.g. A page for my lemonade stand with a menu, prices and a cute yellow theme"></textarea>
         <div class="row"><button class="btn" id="build" type="button">✨ Build it</button><button class="btn ghost" id="newp" type="button">New</button></div>
         <div class="sugg" id="ideas">
           <button>Portfolio for a young artist</button>
@@ -189,12 +189,12 @@ function withShim(h){return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,func
 function show(){var has=!!HTML;$("empty").style.display=has?"none":"grid";var v=document.querySelector("#view .on").dataset.v;$("frame").style.display=has&&v==="pre"?"block":"none";$("src").style.display=has&&v==="src"?"block":"none";if(has){$("frame").srcdoc=withShim(HTML);if(document.activeElement!==$("src"))$("src").value=HTML}}
 function pull(t){t=String(t||"");var m=/```(?:html)?\s*([\s\S]*?)```/i.exec(t);if(m&&/<\w/.test(m[1]))t=m[1];var a=t.search(/<!doctype html|<html/i);if(a>0)t=t.slice(a);var b=t.toLowerCase().lastIndexOf("</html>");if(b>0)t=t.slice(0,b+7);t=t.trim();if(!/<\w/.test(t))return "";if(!/<\/html>/i.test(t))t+="\n</body></html>";return t}
 var SYS="You are Shop N' Code's website builder. You write ONE complete, self-contained HTML file: inline <style> and <script>, no external files except Google Fonts or images from https://picsum.photos or emoji. Make it modern, colorful, responsive and polished, with real sample content (no lorem ipsum). Keep it under 350 lines. Kid-safe content only. Reply with ONLY the HTML code, starting with <!doctype html>, no explanations, no markdown.";
-async function build(q){q=(q||$("ask").value).trim();if(!q)return;$("err").style.display="none";if(needKey()){$("err").textContent="Pick Yathin AI or add a Gemini key at the top first.";$("err").style.display="block";return}
+async function build(q){q=String(q||$("ask").value).trim().slice(0,4000);if(!q)return;$("err").style.display="none";if(needKey()){$("err").textContent="Pick Yathin AI or add a Gemini key at the top first.";$("err").style.display="block";return}
  $("ask").value="";msg("me",q);var w=msg("ai",HTML?"Updating your website… 🛠️":"Building your website… 🛠️");$("build").disabled=true;
  var prompt=HTML?("Here is the current website:\n\n"+HTML+"\n\nChange it like this: "+q+"\n\nReturn the FULL updated HTML file."):("Build this website: "+q);
  try{var t=await gem([{role:"user",parts:[{text:SYS}]},{role:"model",parts:[{text:"Understood. I will reply with only the HTML file."}]},{role:"user",parts:[{text:prompt}]}],false,6000);var h=pull(t);if(!h)throw new Error("The AI didn't send back a website. Try again or word it differently.");
   HTML=h;HIST.push(q);save();w.textContent=(HIST.length>1?"Done! Updated. ":"Done! ")+"Type another change, or download it.";setView("pre");show()}
- catch(e){w.textContent="Couldn't build: "+(e instanceof TypeError&&/fetch|network/i.test(e.message)?"couldn't reach the internet. Check your connection and try again.":e.message)}finally{$("build").disabled=false}}
+ catch(e){w.textContent="Couldn't build: "+(!navigator.onLine||/failed to fetch|networkerror|load failed|network ?error|internet/i.test(String(e&&e.message))?"couldn't reach the internet. Check your connection and try again.":e.message)}finally{$("build").disabled=false}}
 function setView(v){document.querySelectorAll("#view button").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});show()}
 $("build").onclick=function(){build()};
 $("ask").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();build()}});
@@ -237,7 +237,7 @@ $("aigo").onclick=async function(){var q=$("sq").value.trim();if(!q){$("sq").foc
  try{var d=pj(await gem([{role:"user",parts:[{text:"You are a smart, honest shopping helper. The shopper is in "+(LOC||"the US")+" (use that country's stores and currency). The shopper wants: "+q+". Suggest 5 real, well-known products that fit (respect any budget they gave). Reply ONLY with JSON: {\"tip\":\"one short buying tip\",\"picks\":[{\"name\":\"exact product name\",\"price\":\"typical US price range like $40-60\",\"why\":\"short reason\"}]}"}]}],true,1500));
   if(d&&Array.isArray(d.picks))d.picks=d.picks.filter(function(p){return p&&typeof p==="object"&&p.name}).map(function(p){return{name:String(p.name),price:p.price?String(p.price):"",why:p.why?String(p.why):""}});if(!d||!Array.isArray(d.picks)||!d.picks.length)throw new Error("No picks came back. Try again.");
   $("picks").innerHTML=(d.tip?'<p style="margin:0 0 6px">💡 '+esc(d.tip)+'</p>':'')+d.picks.map(function(p){var n=encodeURIComponent(p.name).replace(/%20/g,"+");return'<div class="pick"><a target="_blank" rel="noopener" href="'+gs(p.name)+'">'+esc(p.name)+'</a>'+(p.price?'<span class="price">'+esc(p.price)+'</span>':'')+'<div class="muted">'+esc(p.why||"")+'</div><div class="minis"><a target="_blank" rel="noopener" href="'+gs(p.name)+'">Google Shopping</a><a target="_blank" rel="noopener" href="https://www.amazon.com/s?k='+n+'">Amazon</a><a target="_blank" rel="noopener" href="https://www.walmart.com/search?q='+n+'">Walmart</a><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+n+'+review">Reviews</a></div></div>'}).join("")+'<p class="muted" style="margin:10px 0 0">Prices are AI guesses. Check the store for the real price.</p>'}
- catch(e){$("picks").innerHTML="";$("serr").textContent="Couldn't get picks: "+e.message;$("serr").style.display="block"}finally{$("aigo").disabled=false}};
+ catch(e){$("picks").innerHTML="";$("serr").textContent="Couldn't get picks: "+(!navigator.onLine||/failed to fetch|networkerror|load failed|network ?error/i.test(String(e&&e.message))?"couldn't reach the internet. Check your connection and try again.":e.message);$("serr").style.display="block"}finally{$("aigo").disabled=false}};
 locUI();shop(localStorage.getItem("snc-q")||"");
 </script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-shopncode/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("snc_seen")){localStorage.setItem("snc_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>

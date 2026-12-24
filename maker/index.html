@@ -120,7 +120,7 @@ textarea.inp{min-height:80px;resize:vertical}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center"><span class="muted">Custom size</span><input id="cw" class="inp" type="number" value="1200" min="100" max="5000" style="width:100px"> <span class="muted">×</span> <input id="ch" class="inp" type="number" value="800" min="100" max="5000" style="width:100px"> <button class="btn ghost" id="cgo" type="button">Create</button></div>
   </section>
   <section class="card" id="magic"><h2>🪄 Magic Design</h2><p class="muted" style="margin:-6px 0 12px">Describe it and AI lays it out. Uses Yathin AI, AI+ or your Gemini key (switch at the top).</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="mq" class="inp" style="flex:1;min-width:220px" placeholder="e.g. Instagram post for a lemonade sale, Saturday 10am, bright and fun"><select id="msz" class="inp" style="width:auto"></select><button class="btn" id="mgo" type="button">Design it</button></div><div class="muted" id="mst" style="margin-top:8px"></div></section>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="mq" maxlength="1000" class="inp" style="flex:1;min-width:220px" placeholder="e.g. Instagram post for a lemonade sale, Saturday 10am, bright and fun"><select id="msz" class="inp" style="width:auto"></select><button class="btn" id="mgo" type="button">Design it</button></div><div class="muted" id="mst" style="margin-top:8px"></div></section>
   <section class="card" id="templates"><h2>🎨 Templates</h2><div class="tgrid" id="tgrid"></div></section>
   <section class="card" id="mine"><h2>📁 My designs</h2><div class="tgrid" id="mgrid"></div><p class="muted" id="mnone">Nothing yet. Designs save on this device as you work.</p></section>
   <footer>Maker 2.0 · Part of Yathin Looops · Created by Yathin Pedamallu</footer>
@@ -166,7 +166,7 @@ textarea.inp{min-height:80px;resize:vertical}
 <script src="templates-more.js?v=2"></script>
 <script src="anims.js?v=1"></script>
 <script src="websearch.js?v=1"></script>
-<script src="maker.js?v=13"></script>
+<script src="maker.js?v=14"></script>
 <script src="mk3.js?v=4"></script>
 <script src="web.js?v=10"></script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-maker/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("mk_seen")){localStorage.setItem("mk_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>

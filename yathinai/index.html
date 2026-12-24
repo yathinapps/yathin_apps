@@ -356,7 +356,7 @@ body[data-theme=night].side-open .side{background:rgba(24,24,32,.96)}body[data-t
   <div id="lvlRow"><div class="lvl" role="group" aria-label="Thinking level"><button type="button" data-l="light" title="Fast answers (x1)">Light</button><button type="button" data-l="medium" title="Thinks it through more (x2 Looops)">Medium</button><button type="button" data-l="complex" title="Biggest free brain, thinks hardest (x3 Looops)">Complex</button></div><span id="lvlHint"></span></div>
   <div class="ask glass">
     <div id="picChip"><img alt="Your picture"><button type="button" aria-label="Remove picture">✕</button></div>
-    <textarea id="q" placeholder="Message Yathin AI" aria-label="Message Yathin AI"></textarea>
+    <textarea id="q" maxlength="20000" placeholder="Message Yathin AI" aria-label="Message Yathin AI"></textarea>
     <button class="pic" id="picBtn" type="button" title="Add a picture" aria-label="Add a picture">📷</button><input type="file" id="picFile" accept="image/*" hidden><input type="file" id="picCam" accept="image/*" capture="environment" hidden><div id="picMenu" class="glass"><button type="button" data-p="up">🖼️ Upload a picture</button><button type="button" data-p="cam">📸 Take a photo</button><button type="button" data-p="paste">📋 Paste a screenshot</button></div>
     <button class="add" id="addBtn" title="New chat">+</button>
     <button class="send" id="send" title="Send">↑</button>
@@ -527,10 +527,10 @@ async function* cloud(msgs){
 async function* stream(msgs){
  if(cloudOn()&&Date.now()>cloudFail){let got=false;
   try{for await(const t of cloud(msgs)){got=true;yield t}return}
-  catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
+  catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error(!navigator.onLine||(e instanceof TypeError&&/fetch|network|load failed/i.test(e.message||""))?"Lost the internet connection. Check your Wi-Fi and try again.":"Yathin AI is very busy right now. Please try again in a few minutes.")}}
  if($("#useOl").checked){
   const r=await fetch("http://localhost:11434/api/chat",{method:"POST",body:JSON.stringify({model:$("#olModel").value.trim()||"llama3.2",messages:addName(msgs),stream:true})}).catch(()=>null);
-  if(!r||!r.ok){if(localStorage.getItem("yai-cloud")!=="0"){let got=false;try{for await(const t of cloud(msgs)){got=true;yield t}return}catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error("Yathin AI is very busy right now. Please try again in a few minutes.")}}
+  if(!r||!r.ok){if(localStorage.getItem("yai-cloud")!=="0"){let got=false;try{for await(const t of cloud(msgs)){got=true;yield t}return}catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error(!navigator.onLine||(e instanceof TypeError&&/fetch|network|load failed/i.test(e.message||""))?"Lost the internet connection. Check your Wi-Fi and try again.":"Yathin AI is very busy right now. Please try again in a few minutes.")}}
    throw new Error(r?"Ollama said no. Is the model pulled?":"Ollama isn't running on this computer. Start Ollama, or turn off \"Use my Ollama\" in your profile.")}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf("\n"))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(l.trim()){const j=JSON.parse(l);if(j.message)yield j.message.content}}}
@@ -546,8 +546,8 @@ async function send(){
  {const um={role:"user",content:q};if(pic)um.pic=pic.small;const ub=bubble("u",q,um);if(pic)picTo(ub,pic.small);cur.msgs.push(um)}if(pic)clearPic();saveP();drawSide();
  think(true);let box=null,out="";
  try{await ensure();
-  if(isKid()&&KIDBAD.test(q)){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
-  if(isKid()&&KIDBAD.test(q)){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
+  if(isKid()&&(KIDBAD.test(q)||(window.KZ&&KZ.norm&&KIDBAD.test(KZ.norm(q))))){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
+  if(isKid()&&(KIDBAD.test(q)||(window.KZ&&KZ.norm&&KIDBAD.test(KZ.norm(q))))){think(false);const b=bubble("a","That's not a kids topic, so let's pick something else! 🌟 How about animals, space, dinosaurs or a fun science fact?");cur.msgs.push({role:"assistant",content:b.textContent});saveP();busy=false;$("#send").disabled=false;return}
   if(pic){const M=[{role:"system",content:(SYS.chat||"")+(isKid()?KID:"")},...cur.msgs.slice(-7).map(m=>({role:m.role,content:m.content}))];
    const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({mode:"vision",image:pic.big,messages:addName(M),kid:isKid(),level:lvl(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})}).catch(()=>null);
    if(r&&r.status===429){const j=await r.clone().json().catch(()=>({}));if(j.looops)gotLP(j);const x=new Error(j.looops?lpMsg(j.which,j.resetAt,j.carried):"You've sent a lot of messages for now. Try again later.");x.lp=1;throw x}
@@ -662,7 +662,7 @@ function pubPanel(msg){let d=$("#pubBox");if(!d){d=document.createElement("div")
   if(j.error==="not_yours"&&cur){delete cur.pub;saveP();pubBtnSync()}pubPanel(PUBERR[j.error]||"Couldn't publish right now. Please try again in a minute.")};
  on("pubGo",()=>go());on("pubUp",()=>go(P2.id));
  on("pubCopy",()=>{navigator.clipboard.writeText(P2.url).then(()=>say("Link copied."),()=>{d.querySelector("#pubUrl").select();say("Press Ctrl+C to copy.")})});
- on("pubOpen",()=>window.open(P2.url,"_blank","noopener"));
+ on("pubOpen",()=>{if(/^https:\/\//i.test(String(P2.url||"")))window.open(P2.url,"_blank","noopener")});
  on("pubDel",async()=>{if(!confirm("Unpublish this website? The link will stop working."))return;say("Unpublishing…");const[st,j]=await pubCall({act:"unpublish",id:P2.id});if(st===200||j.error==="not_yours"){delete cur.pub;saveP();pubBtnSync();pubPanel("Unpublished. The link doesn't work anymore.")}else say("Couldn't unpublish right now. Please try again.")})}
 $("#pubBtn").onclick=()=>pubPanel();
 window.__show3D=j=>show3D(j);
@@ -873,7 +873,7 @@ drawName();drawLim();setMode("chat");drawLvl();syncLP();
   if(mode==="learn"||mode==="games")setMode("chat");setTimeout(show,400)},250)})();
 </script>
 <script>addEventListener("load",function(){setTimeout(function(){(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-yathinai/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("yai_seen")){localStorage.setItem("yai_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();},1500)});</script>
-<script src="kidzone.js?v=6"></script>
+<script src="kidzone.js?v=7"></script>
 <script>(function(){const P=()=>document.body.classList.contains("plus");document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#themes .po");if(b&&!P()){e.stopImmediatePropagation();e.preventDefault();const m=document.getElementById("genMsg");if(m)m.textContent="That one is for AI+ ✨";}},true);const fix=()=>{if(!P()&&["forest","night","photo"].includes(document.body.dataset.theme)){const a=document.querySelector('#themes button[data-t="aurora"]');if(a)a.click()}};setTimeout(fix,300);setInterval(fix,3000)})();</script><script>(function(){let ok=false;document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#signOut");if(!b||ok||!document.body.classList.contains("plus"))return;e.stopImmediatePropagation();e.preventDefault();const d=document.createElement("div");d.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;font-family:Geist,sans-serif";d.innerHTML='<div style="background:#fff;color:#1f2937;border-radius:22px;padding:24px;max-width:340px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><b style="font-size:18px">Are you sure you want to sign out?</b><p style="color:#4b5563;font-size:14px;margin:10px 0 18px">You have Yathin AI+. Your AI+ stays with this account.</p><div style="display:flex;gap:10px"><button id="soNo" style="flex:1;padding:10px;border-radius:999px;border:1px solid #ddd;background:#fff;font:600 14px Geist,sans-serif;cursor:pointer">Stay</button><button id="soYes" style="flex:1;padding:10px;border-radius:999px;border:0;background:#1f2937;color:#fff;font:600 14px Geist,sans-serif;cursor:pointer">Sign out</button></div></div>';document.body.append(d);d.querySelector("#soNo").onclick=()=>d.remove();d.querySelector("#soYes").onclick=()=>{d.remove();ok=true;b.click();ok=false}},true)})();</script><script>(function(){const P=()=>document.body.classList.contains("plus"),D="rgba(156,163,175,.75)";
 function apply(){const c=P()&&localStorage.getItem("yai-ring")||D;document.documentElement.style.setProperty("--ring",c);document.querySelectorAll("#rings [data-r]").forEach(b=>b.classList.toggle("on",b.dataset.r===c))}
 function lock(e){if(P())return false;e.preventDefault();e.stopPropagation();const m=document.getElementById("genMsg");if(m)m.textContent="Ring colors are for AI+ ✨";alert("Ring colors are part of Yathin AI+ ✨");return true}

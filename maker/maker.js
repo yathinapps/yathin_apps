@@ -90,8 +90,10 @@
   var D = null, Z = 1, HIST = [], HI = -1, MUTE = 0;
 
   function bgObj() { return cv.getObjects().find(function (o) { return o.isBg }) }
+  function okc(c, d) { return typeof c === "string" && c.length < 64 && (window.CSS && CSS.supports ? CSS.supports("color", c) : /^#[0-9a-f]{3,8}$/i.test(c)) ? c : d } /* AI or file colors that canvas can't parse used to throw on every draw */
   function grad(c1, c2, ang, w, h) {
-    var a = (ang || 135) * Math.PI / 180, cx = w / 2, cy = h / 2, r = Math.max(w, h) / 2;
+    c1 = okc(c1, "#ffffff"); c2 = okc(c2, c1); ang = +ang;
+    var a = (isFinite(ang) && ang ? ang : 135) * Math.PI / 180, cx = w / 2, cy = h / 2, r = Math.max(w, h) / 2;
     return new fabric.Gradient({ type: "linear", gradientUnits: "pixels", coords: { x1: cx - Math.cos(a) * r, y1: cy - Math.sin(a) * r, x2: cx + Math.cos(a) * r, y2: cy + Math.sin(a) * r }, colorStops: [{ offset: 0, color: c1 }, { offset: 1, color: c2 }] });
   }
   function setBg(fill) {
@@ -670,7 +672,7 @@
     "rect {\"t\":\"rect\",\"x\":,\"y\":,\"w\":,\"h\":,\"fill\":\"#hex\",\"r\":corner fraction,\"op\":opacity}; circle {\"t\":\"circle\",\"x\":,\"y\":,\"r\":radius fraction,\"fill\":,\"op\":}; emoji sticker {\"t\":\"emoji\",\"x\":,\"y\":,\"s\":size fraction,\"text\":\"one emoji\"}; photo {\"t\":\"photo\",\"x\":,\"y\":,\"w\":,\"h\":,\"q\":\"2-3 word photo topic\",\"r\":corner fraction}. " +
     "Use 5-10 elements, strong contrast, a clear headline, real specific text (no lorem ipsum), keep everything inside the page, don't overlap text with text. Kid-safe." };
   async function magicDesign(qs, sizeIdx) {
-    var q = typeof qs === "string" ? qs : ($("aiq") && $("aiq").value.trim()); if (!q) return aiStat("Describe your design first."); if (needKey()) return;
+    var q = typeof qs === "string" ? qs : ($("aiq") && $("aiq").value.trim()); q = String(q || "").slice(0, 1000); if (!q) return aiStat("Describe your design first."); if (needKey()) return;
     aiStat("Designing… 🪄"); var b = $("aid"); if (b) b.disabled = true;
     try {
       var W = D ? D.w : SIZES[sizeIdx][1], H = D ? D.h : SIZES[sizeIdx][2];
@@ -680,7 +682,7 @@
       aiStat("Done! Click anything to change it."); return true;
     } catch (e) { aiStat("Couldn't design: " + e.message); return false } finally { if (b) b.disabled = false }
   }
-  $("mgo").onclick = async function () { var q = $("mq").value.trim(); if (!q) { $("mst").textContent = "Describe your design first."; return } if (!loggedIn()) { gate(function () { })(); return } if (needKey()) return; $("mgo").disabled = true; $("mst").textContent = "Designing… 🪄"; D = null; var ok = await magicDesign(q, +$("msz").value); $("mgo").disabled = false; if (ok) $("mst").textContent = "" };
+  $("mgo").onclick = async function () { var q = $("mq").value.trim().slice(0, 1000); if (!q) { $("mst").textContent = "Describe your design first."; return } if (!loggedIn()) { gate(function () { })(); return } if (needKey()) return; $("mgo").disabled = true; $("mst").textContent = "Designing… 🪄"; D = null; var ok = await magicDesign(q, +$("msz").value); $("mgo").disabled = false; if (ok) $("mst").textContent = "" };
   function sessTok() { try { var s = JSON.parse(L.getItem("yai2-sess") || "null"); return s && s.u === L.getItem("yai-user") && s.x > Date.now() ? s.t : undefined } catch (e) { } }
   async function aiImage() {
     var q = ($("aiiq").value || "").trim(); if (!q) return aiStat("Describe the image first."); if (needKey()) return;

@@ -13,7 +13,7 @@
   function help() {
     if (document.getElementById("ya-safe-help")) return;
     var d = document.createElement("div"); d.id = "ya-safe-help"; d.setAttribute("role", "alert");
-    d.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483646;max-width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:#fff8e1;color:#3a2a00;border:2px solid #f2c94c;border-radius:16px;padding:14px 44px 14px 16px;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.18)";
+    d.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483646;width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:#fff8e1;color:#3a2a00;border:2px solid #f2c94c;border-radius:16px;padding:14px 44px 14px 16px;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.18)";
     var b = document.createElement("b"); b.textContent = "💛 You matter. ";
     var t = document.createElement("span"); t.textContent = "If you're thinking about hurting yourself, please tell a grown-up you trust right now: a parent, teacher or school counselor. In the US you can call or text 988 any time, free. Anywhere else: ";
     var a = document.createElement("a"); a.href = "https://findahelpline.com"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "findahelpline.com"; a.style.color = "#6b4e00";

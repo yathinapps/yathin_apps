@@ -7,7 +7,7 @@
    { css: "top:auto;bottom:12px;..." } to move the floating control (default top-right) where an app has its own buttons. */
 (function () {
   if (window.YAAccount) return;
-  var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", L = localStorage, CK = "ya-acct-plus", subs = [];
+  var BRAIN = "https://yathin-ai.yathinlooops.workers.dev", L = (function () { try { var s = window.localStorage; s.getItem("x"); return s } catch (e) { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null }, setItem: function (k, v) { m[k] = String(v) }, removeItem: function (k) { delete m[k] } } } })(), CK = "ya-acct-plus", subs = [];
   var me = document.currentScript, base = me && me.src ? me.src.replace(/[^\/]*$/, "") : "/";
   var opt = window.YA_ACCOUNT || {};
   function g(k) { try { return L.getItem(k) } catch (e) { return null } }

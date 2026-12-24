@@ -425,11 +425,24 @@ namespace YathinOS
             var sub = new Label { Text = "a Yathin Looops app", Font = Theme.F(9), AutoSize = true, Location = new Point(S(95), S(60)), ForeColor = Color.FromArgb(233, 213, 255) };
             var bar = new BigBar { Bounds = new Rectangle(S(22), S(96), S(376), S(12)), Value = null };
             Controls.AddRange(new Control[] { logo, lbl, sub, bar });
+            var tip = new Label { Text = "", Font = Theme.F(9), AutoSize = false, Bounds = new Rectangle(S(22), S(114), S(376), S(40)), ForeColor = Color.FromArgb(253, 230, 138), Visible = false };
+            Controls.Add(tip);
             Shown += async (s, e) =>
             {
+                var slow = Task.Run(() => SysInfo.QuickRead());
                 bool ok = await Task.Run(() => TryStart());
                 if (!ok) { NeedsSetup = true; Close(); return; }
-                await Task.Delay(1500);
+                var sys = await slow;
+                if (sys.SlowVmMode)
+                {
+                    // one line, no changes made: VirtualBox on Windows' hypervisor is the usual reason for a slow start
+                    Log.Info("launcher: slow VM mode tip shown (hypervisor=" + sys.HypervisorPresent + " hvci=" + sys.Hvci + ")");
+                    tip.Text = sys.SlowVmTip();
+                    tip.Visible = true;
+                    ClientSize = new Size(ClientSize.Width, S(162));
+                    await Task.Delay(9000);
+                }
+                else await Task.Delay(1500);
                 Close();
             };
         }

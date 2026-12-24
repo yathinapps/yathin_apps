@@ -1,4 +1,4 @@
-# Yathin OS 0.2.6
+# Yathin OS 0.2.7
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -16,6 +16,17 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About (with the opt-in anonymous usage count switch). |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
 | **Apps** | Prism (the browser; Firefox ESR if Prism is missing), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+
+## New in 0.2.7
+- **Much faster start-up in VirtualBox** (and other virtual machines without 3D). 0.2.6's desktop could crash and
+  restart again and again while starting: GDM's Xorg aborted (`dixGetPrivateAddr: Assertion 'key->initialized' failed`
+  in DRI2) whenever an app asked for DRI2 on a graphics card without glamor (VirtualBox VMSVGA/vmwgfx and QEMU bochs
+  with 3D off), so start-up took minutes and a different time every boot. `yathin-vm-graphics.service` now turns
+  Xorg's DRI2 extension off before the login screen in virtual machines and with `nomodeset` (apps use DRI3 or
+  software GL instead). The animated wallpaper runs at 8 fps instead of 20 in a virtual machine, the live boot menu
+  waits 5 s instead of 8, and the system log is capped at 200 MB.
+- Measured by `.github/workflows/yathinos-bootperf.yml` (QEMU live + installed disk, boots in a row, and real
+  VirtualBox on Linux and Windows/Hyper-V).
 
 ## New in 0.2.6
 - **Free 3-day Yathin AI+ trial for saying yes to the usage count** (separate from the 7-day AI+ trial; once per

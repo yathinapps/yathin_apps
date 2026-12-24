@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.6-amd64.iso
+  ISO: yathinos-0.2.7-amd64.iso
 
 jobs:
   t2-driver:
@@ -329,9 +329,13 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.6 (amd64)"
+            echo "## Yathin OS 0.2.7 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
+            echo
+            echo "New in 0.2.7: much faster start-up in VirtualBox and other virtual machines. The desktop no longer crashes and restarts"
+            echo "over and over while it starts (Xorg's DRI2 is switched off in virtual machines without 3D), the animated wallpaper runs"
+            echo "at a lighter frame rate there, shorter boot menu wait, and a size cap on the system log."
             echo
             echo "New in 0.2.6: say yes to the anonymous usage count and get a free 3-day Yathin AI+ trial (separate from the"
             echo "7-day trial; 18+; sign in to Yathin AI on Yathin OS within 90 days to use it). \"No thanks\" is still the default."
@@ -357,12 +361,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.6" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.7" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.6" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.7" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

@@ -138,6 +138,7 @@ jobs:
           want '^memory=\d+$'
           want '^graphicscontroller="vmsvga"'
           want '^vram=128'
+          want '^paravirtprovider="kvm"'
           want '^nic1="nat"'
           want '^boot1="disk"'
           want '^boot2="dvd"'
@@ -158,6 +159,11 @@ jobs:
         timeout-minutes: 10
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
+          # 0.2.7: a machine made by setup 0.2.6 (1 CPU, host I/O cache off, Default paravirt) gets the fast settings back
+          $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
+          & $vbm modifyvm "Yathin OS" --cpus 1 --paravirt-provider default
+          & $vbm storagectl "Yathin OS" --name SATA --hostiocache off
+          $vdiBefore = (Get-Item "$env:LOCALAPPDATA\YathinOS\VMs\Yathin OS\Yathin OS.vdi").CreationTimeUtc
           $before = (Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log").Count
           $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--no-start','--auto-close','2','--min-free-gb','5','--screenshot',"$PWD\shots\window.png" -Wait -PassThru
           $new = Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log" | Select-Object -Skip $before
@@ -168,6 +174,13 @@ jobs:
           if (-not ($new -match 'ISO already downloaded')) { throw "re-run did not reuse the ISO" }
           if (-not ($new -match 'already exists .*reusing')) { throw "re-run did not reuse the VM" }
           if ($new -match 'createvm|createmedium') { throw "re-run tried to create the VM again" }
+          $info = & $vbm showvminfo "Yathin OS" --machinereadable
+          $info | Select-String '^(cpus|paravirtprovider|memory)=' | ForEach-Object { $_.Line }
+          if (-not ($info -match '^cpus=2$')) { throw "re-run did not set 2 CPUs on the old machine" }
+          if (-not ($info -match '^paravirtprovider="kvm"')) { throw "re-run did not set KVM paravirt on the old machine" }
+          if (-not ($new -match 'storagectl .*--hostiocache on')) { throw "re-run did not turn the host I/O cache on" }
+          if ((Get-Item "$env:LOCALAPPDATA\YathinOS\VMs\Yathin OS\Yathin OS.vdi").CreationTimeUtc -ne $vdiBefore) { throw "re-run replaced the disk" }
+          "OK: the old machine's settings were fixed, its disk kept"
           Get-ChildItem shots | Format-Table Name, Length
 
       - name: "Test 3: start the VM (best effort: GitHub's runners have no nested virtualization)"

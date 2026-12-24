@@ -4,7 +4,7 @@
 GNOME 43 has no video wallpapers, so this draws in a GTK3 desktop-type window per monitor
 (below every window, no input, not in the dock, Alt+Tab or the overview), like the DING
 desktop-icons extension. Frames are rendered at a small internal size with cairo (wallanim.py)
-and scaled up, at 20 fps. It pauses when a maximized or fullscreen window covers the desktop,
+and scaled up, at 20 fps (8 fps in a virtual machine). It pauses when a maximized or fullscreen window covers the desktop,
 when the screen is locked or idle, in Power Saver mode, and on battery (setting). If anything fails it hides itself
 and GNOME's static PNG of the same wallpaper shows instead.
 
@@ -23,6 +23,7 @@ import yathinos_common as yc  # noqa: E402
 
 PIDFILE = os.path.join(yc.RUNTIME_DIR, "yathin-live-wallpaper.pid")
 FPS = 20
+VM_FPS = 8                # 0.2.7: in a virtual machine (software drawing, 2 CPUs) the full-screen redraw is costly
 IDLE_PAUSE_MS = 3 * 60 * 1000
 LOW_BATTERY = 20          # percent: below this, on battery, the animation pauses (0.2.2 paused on any battery)
 
@@ -30,6 +31,19 @@ LOW_BATTERY = 20          # percent: below this, on battery, the animation pause
 SHELL_SLOW_S = 2.0        # gnome-shell watchdog: a D-Bus ping slower than this counts as a stall
 SHELL_STRIKES = 3         # stalls in a row before the animation turns itself off for this session
 OFF_MARK = "yathin-live-wallpaper.off"
+
+
+def in_vm():
+    """True in a virtual machine (VirtualBox, QEMU, VMware, Hyper-V ...), where frames are drawn in software."""
+    try:
+        import subprocess
+        return subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], timeout=3).returncode == 0
+    except Exception:
+        return False
+
+
+def frame_rate(vm):
+    return VM_FPS if vm else FPS
 
 
 def watchdog_step(strikes, ping_seconds):
@@ -80,6 +94,7 @@ class Live:
         self.design_arg = arg(argv, "--design")
         self.dark_arg = True if "--dark" in argv else (False if "--light" in argv else None)
         self.measure = float(arg(argv, "--measure", "0") or 0)
+        self.fps = FPS if self.force else frame_rate(in_vm())
         self.s = yc.load_settings()
         self.s_mtime = 0
         self.windows = []
@@ -257,7 +272,7 @@ class Live:
     def start_fast(self):
         if self.fast is None:
             self.last = time.monotonic()
-            self.fast = self.GLib.timeout_add(1000 // FPS, self.tick)
+            self.fast = self.GLib.timeout_add(1000 // self.fps, self.tick)
 
     def stop_fast(self):
         if self.fast is not None:

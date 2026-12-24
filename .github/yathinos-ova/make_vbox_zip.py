@@ -8,7 +8,8 @@ a OneDrive-synced Downloads folder or with antivirus scanning, that sits at 0 % 
 This zip instead holds a finished machine folder:
 
     Yathin OS/
-      Yathin OS.vbox              machine settings (2 CPU, 4096 MB, VMSVGA 128 MB, NAT, HDA audio)
+      Yathin OS.vbox              machine settings (2 CPU, 4096 MB, VMSVGA 128 MB no 3D, NAT, HDA audio, KVM paravirt,
+                                  host I/O cache on: the DVD is read through Windows' file cache, not uncached)
       yathinos-<ver>-amd64.iso    the unchanged live ISO, attached as the DVD (read in place)
       Yathin OS.vdi               empty dynamic 25 GB disk to install onto (~100 KB on disk)
       README.txt
@@ -97,7 +98,7 @@ vbox = f"""<?xml version="1.0"?>
       </CPU>
       <Memory RAMSize="4096"/>
       <HID Pointing="USBTablet"/>
-      <Paravirt provider="Default"/>
+      <Paravirt provider="KVM"/>
       <Boot>
         <Order position="1" device="HardDisk"/>
         <Order position="2" device="DVD"/>
@@ -124,7 +125,7 @@ vbox = f"""<?xml version="1.0"?>
       <Clipboard mode="Bidirectional"/>
     </Hardware>
     <StorageControllers>
-      <StorageController name="SATA" type="AHCI" PortCount="2" useHostIOCache="false" Bootable="true" IDE0MasterEmulationPort="0" IDE0SlaveEmulationPort="1" IDE1MasterEmulationPort="2" IDE1SlaveEmulationPort="3">
+      <StorageController name="SATA" type="AHCI" PortCount="2" useHostIOCache="true" Bootable="true" IDE0MasterEmulationPort="0" IDE0SlaveEmulationPort="1" IDE1MasterEmulationPort="2" IDE1SlaveEmulationPort="3">
         <AttachedDevice type="HardDisk" hotpluggable="false" port="0" device="0">
           <Image uuid="{B(u_vdi)}"/>
         </AttachedDevice>
@@ -150,6 +151,11 @@ readme = f"""Yathin OS {a.version} for VirtualBox
 
 Live user: yathin / password: live. Changes reset on reboot until you run
 "Install Yathin OS" and install onto the empty 25 GB disk (it boots from that disk afterwards).
+
+Slow to start (a green turtle in the VirtualBox window's bottom bar)? Windows' own virtual-machine layer
+is on (Memory integrity / Hyper-V / WSL 2), so VirtualBox runs on top of it. Turning Memory integrity off
+(Windows Security > Device security > Core isolation) and restarting the PC makes it start much faster.
+PC with 8 or more CPU threads? Settings > System > Processor: give it 4 CPUs.
 
 Black screen? Restart the VM and pick "safe graphics" in the boot menu.
 Apple Silicon Macs (M1 and newer) can't run this 64-bit PC version.

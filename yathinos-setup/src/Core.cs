@@ -279,7 +279,8 @@ namespace YathinOS
     // ------------------------------------------------------------------------------------------------ system checks
     public class SysInfo
     {
-        public bool VtKnown, VtEnabled, HypervisorPresent, Hvci, Arm64;
+        public bool VtKnown, VtEnabled, HypervisorPresent, Hvci, Arm64, VbsRunning, HvciRunning;
+        public string HypervisorLaunchType = "";   // bcdedit {current} hypervisorlaunchtype (Auto/Off), when readable
         public ulong RamBytes;
         public int Cores = Environment.ProcessorCount;
         public List<string> HvFeatures = new List<string>();
@@ -301,6 +302,53 @@ namespace YathinOS
             ["HypervisorPlatform"] = "Windows Hypervisor Platform",
             ["Containers-DisposableClientVM"] = "Windows Sandbox",
         };
+
+        /// <summary>True when VirtualBox will have to run on Windows' own hypervisor (much slower start-up).</summary>
+        public bool SlowVmMode => HypervisorPresent || VbsRunning || HvciRunning || string.Equals(HypervisorLaunchType, "Auto", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The one-line tip shown when <see cref="SlowVmMode"/> is on. Setup never changes these settings itself.</summary>
+        public string SlowVmTip()
+        {
+            if (Hvci || HvciRunning)
+                return "Tip: Yathin OS starts much faster with Memory integrity off (Windows Security → Device security → Core isolation), then restart the PC.";
+            if (HvFeatures.Count > 0)
+                return "Tip: Yathin OS starts much faster with " + string.Join(", ", HvFeatures) + " turned off (Turn Windows features on or off), then restart the PC.";
+            return "Tip: Windows' own virtual-machine layer is on, so Yathin OS starts slowly. Turning off Memory integrity (Core isolation) and Hyper-V, then restarting, makes it much faster.";
+        }
+
+        static string HypervisorLaunchTypeFromBcd()
+        {
+            try
+            {
+                string bcd = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "bcdedit.exe");
+                if (!File.Exists(bcd)) return "";
+                var r = Proc.Run(bcd, new[] { "/enum", "{current}" }, 8000);   // needs admin; without it the answer is "access denied"
+                var m = Regex.Match(r.Out ?? "", @"hypervisorlaunchtype\s+(\S+)", RegexOptions.IgnoreCase);
+                return m.Success ? m.Groups[1].Value : "";
+            }
+            catch { return ""; }
+        }
+
+        /// <summary>Fast check for the launcher (no optional-feature listing): is VirtualBox going to run on Windows' hypervisor?</summary>
+        public static SysInfo QuickRead()
+        {
+            var s = new SysInfo();
+            try
+            {
+                using (var q = new ManagementObjectSearcher("SELECT HypervisorPresent FROM Win32_ComputerSystem"))
+                    foreach (ManagementObject mo in q.Get())
+                        if (mo["HypervisorPresent"] is bool b) s.HypervisorPresent |= b;
+            }
+            catch { }
+            try
+            {
+                using (var k = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)
+                           .OpenSubKey(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"))
+                    s.Hvci = k?.GetValue("Enabled") is int v && v == 1;
+            }
+            catch { }
+            return s;
+        }
 
         public static SysInfo Read()
         {
@@ -334,6 +382,21 @@ namespace YathinOS
                     s.Hvci = k?.GetValue("Enabled") is int v && v == 1;
             }
             catch { }
+            // Virtualization-based security (Memory integrity / Credential Guard) keeps Windows' hypervisor running,
+            // so VirtualBox has to run on top of it (slow "native API" mode, the green turtle)
+            try
+            {
+                using (var q = new ManagementObjectSearcher(@"root\Microsoft\Windows\DeviceGuard",
+                           "SELECT VirtualizationBasedSecurityStatus, SecurityServicesRunning FROM Win32_DeviceGuard"))
+                    foreach (ManagementObject mo in q.Get())
+                    {
+                        if (mo["VirtualizationBasedSecurityStatus"] != null && Convert.ToUInt32(mo["VirtualizationBasedSecurityStatus"]) == 2) s.VbsRunning = true;
+                        if (mo["SecurityServicesRunning"] is Array a)
+                            foreach (var x in a) if (Convert.ToUInt32(x) == 2) s.HvciRunning = true;
+                    }
+            }
+            catch (Exception ex) { Log.Warn("WMI Win32_DeviceGuard: " + ex.Message); }
+            s.HypervisorLaunchType = HypervisorLaunchTypeFromBcd();
             // Optional features can take a few seconds to list; never hold setup up for long.
             var t = Task.Run(() =>
             {
@@ -353,7 +416,7 @@ namespace YathinOS
                 return list;
             });
             if (t.Wait(25000)) s.HvFeatures = t.Result; else Log.Warn("optional feature list timed out");
-            Log.Info($"PC: cores={s.Cores} ram={s.RamBytes / 1048576} MB arm64={s.Arm64} vtKnown={s.VtKnown} vtEnabled={s.VtEnabled} hypervisor={s.HypervisorPresent} hvci={s.Hvci} features=[{string.Join(", ", s.HvFeatures)}]");
+            Log.Info($"PC: cores={s.Cores} ram={s.RamBytes / 1048576} MB arm64={s.Arm64} vtKnown={s.VtKnown} vtEnabled={s.VtEnabled} hypervisor={s.HypervisorPresent} hvci={s.Hvci} vbsRunning={s.VbsRunning} hvciRunning={s.HvciRunning} hypervisorlaunchtype={s.HypervisorLaunchType} features=[{string.Join(", ", s.HvFeatures)}]");
             return s;
         }
     }

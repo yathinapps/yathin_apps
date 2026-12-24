@@ -196,11 +196,13 @@ jobs:
           VBoxManage registervm "$U/Yathin OS/Yathin OS.vbox"; t2=$(ms)
           echo "unzip: $((t1-t0)) ms   registervm: $((t2-t1)) ms" | tee $WORK/timing.txt
           VBoxManage showvminfo "Yathin OS" --machinereadable > info.txt
-          grep -E '^(ostype|memory|cpus|graphicscontroller|vram|audio|nic1|boot1|boot2|"SATA-[01]-0")=' info.txt
+          grep -E '^(ostype|memory|cpus|graphicscontroller|vram|audio|nic1|boot1|boot2|paravirtprovider|"SATA-[01]-0")=' info.txt
+          grep -i hostiocache info.txt || true
           grep -q '^memory=4096' info.txt
           grep -q '^cpus=2' info.txt
           grep -qi '^graphicscontroller="vmsvga"' info.txt
           grep -q '^vram=128' info.txt
+          grep -qi '^paravirtprovider="kvm"' info.txt
           grep -qi '^nic1="nat"' info.txt
           grep -qE '^macaddress1="080027[0-9A-F]{6}"' info.txt
           grep -q '^boot1="disk"' info.txt

@@ -1,0 +1,12 @@
+[Unit]
+Description=Yathin OS graphics in virtual machines (no Xorg DRI2 without 3D, so the desktop starts once)
+After=local-fs.target systemd-udev-trigger.service live-config.service
+Before=display-manager.service gdm.service yathin-login-policy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/yathinos/vm-graphics
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target

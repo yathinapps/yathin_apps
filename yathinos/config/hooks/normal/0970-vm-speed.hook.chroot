@@ -1,0 +1,15 @@
+#!/bin/sh
+# Yathin OS 0.2.7: start-up speed in virtual machines (VirtualBox) and a capped system log.
+#  - yathin-vm-graphics.service: no Xorg DRI2 on graphics without glamor (0.2.6's desktop crashed and restarted
+#    over and over while starting in VirtualBox); see /usr/lib/yathinos/vm-graphics
+#  - /etc/systemd/journald.conf.d/yathinos.conf: SystemMaxUse=200M
+# Enabled here with systemctl, not as a symlink in includes.chroot (an absolute symlink in git breaks the Pages deploys).
+set -e
+chmod 755 /usr/lib/yathinos/vm-graphics
+systemctl enable yathin-vm-graphics.service
+[ -e /etc/systemd/system/graphical.target.wants/yathin-vm-graphics.service ] || {
+  mkdir -p /etc/systemd/system/graphical.target.wants
+  ln -sf ../yathin-vm-graphics.service /etc/systemd/system/graphical.target.wants/yathin-vm-graphics.service
+}
+sh -n /usr/lib/yathinos/vm-graphics
+echo "vm-speed: $(systemctl is-enabled yathin-vm-graphics.service) yathin-vm-graphics; journald cap $(grep SystemMaxUse /etc/systemd/journald.conf.d/yathinos.conf)"

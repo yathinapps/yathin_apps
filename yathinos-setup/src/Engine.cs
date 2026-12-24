@@ -79,17 +79,19 @@ namespace YathinOS
                 ui.Status("Checking your PC…", "Looking at the virtualization switch again.");
                 Sys = await Task.Run(() => SysInfo.Read());
             }
-            if (Sys.HypervisorPresent)
+            if (Sys.SlowVmMode)
             {
                 var on = new List<string>(Sys.HvFeatures);
-                if (Sys.Hvci) on.Add("Memory integrity (Core isolation)");
+                if (Sys.Hvci || Sys.HvciRunning) on.Add("Memory integrity (Core isolation)");
+                Log.Info("slow VM mode (VirtualBox on Windows' hypervisor): " + string.Join(", ", on));
                 var n = new Notice
                 {
-                    Title = "Heads-up: Windows is using its own virtual-machine tools",
-                    Body = (on.Count > 0 ? "These are turned on: " + string.Join(", ", on) + ". " : "Something on this PC (like Memory integrity, WSL 2 or another virtual-machine app) is using the PC's virtualization. ") +
-                           "Yathin OS still works, but it may run slower (VirtualBox shows a little turtle). Setup won't change your security settings. If it feels slow, a grown-up can turn these off and restart the PC.",
+                    Title = "Heads-up: Yathin OS will start slowly on this PC",
+                    Body = (on.Count > 0 ? "These are turned on: " + string.Join(", ", on) + ". " : "Windows' own virtual-machine layer is running. ") +
+                           "Yathin OS still works, but VirtualBox has to run on top of Windows' layer, which can make start-up take several minutes (VirtualBox shows a little green turtle). " +
+                           "Setup won't change your security settings.\n" + Sys.SlowVmTip(),
                 };
-                if (Sys.Hvci || on.Count == 0) n.Buttons.Add(new NoticeButton("Open Core isolation settings", "windowsdefender://coreisolation"));
+                if (Sys.Hvci || Sys.HvciRunning || on.Count == 0) n.Buttons.Add(new NoticeButton("Open Core isolation settings", "windowsdefender://coreisolation"));
                 if (Sys.HvFeatures.Count > 0 || on.Count == 0) n.Buttons.Add(new NoticeButton("Open the features list", "optionalfeatures.exe"));
                 ui.ShowNotice(n);
             }
@@ -137,7 +139,7 @@ namespace YathinOS
                 throw new FriendlyException("Not enough free space",
                     $"Yathin OS needs about {Math.Ceiling(need / (double)GB):0} GB free on drive {drive.Name.TrimEnd('\\')}, but there's only {free / (double)GB:0.#} GB. " +
                     "Delete some big files you don't need or empty the Recycle Bin, then press Try again.");
-            ui.StepChanged(Step.Check, Sys.HypervisorPresent || (Sys.VtKnown && !Sys.VtEnabled) ? StepState.Warn : StepState.Done);
+            ui.StepChanged(Step.Check, Sys.SlowVmMode || (Sys.VtKnown && !Sys.VtEnabled) ? StepState.Warn : StepState.Done);
         }
 
         IsoChoice Fallback(string why)
@@ -325,6 +327,32 @@ namespace YathinOS
             ui.StepChanged(Step.Download, StepState.Active);
             string path = Path.Combine(o.DataDir, iso.Name), marker = path + ".ok";
             ui.Status("Downloading Yathin OS…", $"Yathin OS {iso.Version ?? ""} is about {Mb(iso.Size)}. You can keep using your PC while it downloads.".Replace("  ", " "));
+            // The "Yathin OS" machine from the VirtualBox .zip already has this ISO next to it: use that copy in place
+            // (checked once) instead of downloading 1.5 GB again
+            if (!File.Exists(path) && VBoxManage != null)
+            {
+                try
+                {
+                    var vi = VBox.VmInfo(VBoxManage, VmName);
+                    string dvd = vi != null && vi.TryGetValue("SATA-1-0", out var d1) ? d1 : null;
+                    if (!string.IsNullOrEmpty(dvd) && File.Exists(dvd) && string.Equals(Path.GetFileName(dvd), iso.Name, StringComparison.OrdinalIgnoreCase)
+                        && new FileInfo(dvd).Length == iso.Size)
+                    {
+                        string m2 = dvd + ".ok";
+                        if (File.Exists(m2) && File.ReadAllText(m2).Trim() == iso.Sha256) { Log.Info("using the ISO already in the VM: " + dvd); ui.StepChanged(Step.Download, StepState.Done); return dvd; }
+                        ui.Status("Checking Yathin OS…", "Making sure the copy already in your Yathin OS machine is complete.");
+                        if (Net.Sha256File(dvd, ct, f => ui.Progress(f, $"Checking… {f * 100:0}%")) == iso.Sha256)
+                        {
+                            try { File.WriteAllText(m2, iso.Sha256); } catch { }
+                            Log.Info("using the ISO already in the VM: " + dvd);
+                            ui.StepChanged(Step.Download, StepState.Done);
+                            return dvd;
+                        }
+                    }
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { Log.Warn("VM DVD check: " + ex.Message); }
+            }
             if (File.Exists(path))
             {
                 if (File.Exists(marker) && File.ReadAllText(marker).Trim() == iso.Sha256 && new FileInfo(path).Length == iso.Size)
@@ -360,6 +388,23 @@ namespace YathinOS
         {
             string st = info != null && info.TryGetValue("VMState", out var s) ? s : "";
             return st == "running" || st == "paused" || st == "starting" || st == "restoring" || st == "stuck" || st == "saving" || st == "stopping";
+        }
+
+        /// <summary>CPUs and memory for the VM: half the PC's logical CPUs (at least 2, at most 8; 1 on a 1-CPU PC) and
+        /// 4 GB when the PC has 8 GB or more (6 GB from 16 GB), else about half of the PC's memory.</summary>
+        public static void VmSize(SysInfo sys, out int cpus, out long memMb)
+        {
+            int cores = Math.Max(1, sys.Cores);
+            cpus = cores < 2 ? 1 : Math.Max(2, Math.Min(8, cores / 2));
+            long ramMb = (long)(sys.RamBytes / (1024 * 1024));
+            long mem = ramMb >= 15 * 1024 ? 6144 : 4096;
+            if (ramMb > 0 && ramMb < 7 * 1024)
+            {
+                mem = ramMb / 2;
+                if (mem < 2048) mem = Math.Min(2048, ramMb - 1536);
+                mem = Math.Max(1024, mem / 256 * 256);
+            }
+            memMb = mem;
         }
 
         void EnsureVm(string isoPath)
@@ -405,30 +450,37 @@ namespace YathinOS
                 return;
             }
 
-            if (fresh || !File.Exists(ReadyMarker))
+            // Every run (also on an existing "Yathin OS" machine, whose disk is kept): the settings that make it start fast.
+            // 0.2.6 and older made 1-2 CPUs with the host I/O cache off, which read the DVD/disk uncached.
+            string vmState = info.TryGetValue("VMState", out var vst) ? vst : "";
+            VmSize(Sys, out int cpus, out long mem);
+            if (vmState == "saved")
+                Log.Warn("VM has a saved state (closed with \"Save the machine state\"); its settings can't change until it is shut down, so they are left alone this time");
+            else {
+            Log.Info($"VM size: {cpus} CPU, {mem} MB (PC: {Sys.Cores} logical CPUs, {Sys.RamBytes / (1024 * 1024)} MB)");
+            if (fresh)
+                Must(Vbm("modifyvm", VmName, "--nic1", "nat", "--boot1", "disk", "--boot2", "dvd", "--boot3", "none", "--boot4", "none"), "setting up the virtual machine");
+            Must(Vbm("modifyvm", VmName, "--cpus", cpus.ToString(), "--memory", mem.ToString(), "--vram", "128", "--graphicscontroller", "vmsvga"),
+                "setting up the virtual machine");
+            // speed settings; if one isn't supported by this VirtualBox version, carry on
+            // (one option per call: VBoxManage refuses the whole call when it doesn't know one option)
+            foreach (var opt in new[] { new[] { "--paravirt-provider", "kvm" }, new[] { "--ioapic", "on" }, new[] { "--pae", "on" },
+                                        new[] { "--hwvirtex", "on" }, new[] { "--nested-paging", "on" }, new[] { "--large-pages", "on" },
+                                        new[] { "--accelerate-3d", "off" }, new[] { "--nested-hw-virt", "off" } })
             {
-                int cpus = Math.Max(1, Math.Min(2, Sys.Cores / 2));
-                long ramMb = (long)(Sys.RamBytes / (1024 * 1024));
-                long mem = 4096;
-                if (ramMb > 0 && ramMb / 2 < 4096)
-                {
-                    mem = ramMb / 2;
-                    if (mem < 2048) mem = Math.Min(2048, ramMb - 1536);
-                    mem = Math.Max(1024, mem / 256 * 256);
-                }
-                Log.Info($"VM size: {cpus} CPU, {mem} MB");
-                Must(Vbm("modifyvm", VmName, "--cpus", cpus.ToString(), "--memory", mem.ToString(), "--vram", "128",
-                    "--graphicscontroller", "vmsvga", "--nic1", "nat", "--boot1", "disk", "--boot2", "dvd", "--boot3", "none", "--boot4", "none"),
-                    "setting up the virtual machine");
-                // nice-to-haves: if one isn't supported by this VirtualBox version, carry on
-                Vbm("modifyvm", VmName, "--ioapic", "on", "--pae", "on", "--usb-ohci", "on", "--mouse", "usbtablet", "--rtc-use-utc", "on", "--clipboard-mode", "bidirectional");
-                Vbm("modifyvm", VmName, "--audio-driver", "default", "--audio-controller", "hda", "--audio-enabled", "on", "--audio-out", "on", "--audio-in", "off");
-                Vbm("modifyvm", VmName, "--description", "Yathin OS by Yathin Pedamallu, part of Yathin Looops. Press Start: it boots the live system from the DVD. To keep your changes, open \"Install Yathin OS\" and install onto the empty 25 GB disk. Live user: yathin / live.");
-                info = VBox.VmInfo(VBoxManage, VmName);
+                var mr = Vbm("modifyvm", VmName, opt[0], opt[1]);
+                if (mr.Exit != 0) Log.Warn($"modifyvm {opt[0]} {opt[1]}: {mr.All}");
+            }
+            Vbm("modifyvm", VmName, "--usb-ohci", "on", "--usb-ehci", "off", "--usb-xhci", "off", "--mouse", "usbtablet", "--rtc-use-utc", "on", "--clipboard-mode", "bidirectional");
+            Vbm("modifyvm", VmName, "--audio-driver", "default", "--audio-controller", "hda", "--audio-enabled", "on", "--audio-out", "on", "--audio-in", "off");
+            Vbm("modifyvm", VmName, "--description", "Yathin OS by Yathin Pedamallu, part of Yathin Looops. Press Start: it boots the live system from the DVD. To keep your changes, open \"Install Yathin OS\" and install onto the empty 25 GB disk. Live user: yathin / live.");
+            if (info.Keys.Any(k => k.StartsWith("storagecontrollername", StringComparison.OrdinalIgnoreCase) && info[k] == "SATA"))
+                Vbm("storagectl", VmName, "--name", "SATA", "--hostiocache", "on");
+            info = VBox.VmInfo(VBoxManage, VmName);
             }
 
             if (!info.Keys.Any(k => k.StartsWith("storagecontrollername", StringComparison.OrdinalIgnoreCase) && info[k] == "SATA"))
-                Must(Vbm("storagectl", VmName, "--name", "SATA", "--add", "sata", "--controller", "IntelAhci", "--portcount", "2", "--bootable", "on", "--hostiocache", "off"), "adding the disk controller");
+                Must(Vbm("storagectl", VmName, "--name", "SATA", "--add", "sata", "--controller", "IntelAhci", "--portcount", "2", "--bootable", "on", "--hostiocache", "on"), "adding the disk controller");
 
             string disk = info.TryGetValue("SATA-0-0", out var d0) ? d0 : "none";
             if (disk == "none" || disk == "")

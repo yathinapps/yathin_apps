@@ -34,10 +34,6 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: yathinos-bootperf
-  cancel-in-progress: false
-
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   TAG: ${{ github.event.inputs.tag || 'yathinos-v0.1' }}

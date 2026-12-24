@@ -54,6 +54,7 @@
       .x-pill a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill); color: inherit; text-decoration: none; }
       .x-pill a:hover { background: var(--hover-wash-primary-on); }
       .x-pill .theme-btn { margin-left: 6px; }
+      @media (max-width: 400px) { .x-pill { padding-left: 4px; } .x-pill svg, .x-pill a[href="#video"] { display: none; } .x-pill a { padding: 0 8px; } .x-pill .theme-btn { margin-left: 2px; } }
       body.x-fs .x-pill { display: none; }
       .x-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; padding: 8px 8px 8px 16px; border: 1px solid var(--stroke-secondary); border-radius: var(--r-l); background: var(--fill-tertiary); font: var(--type-label); color: var(--text-secondary); }
       .x-bar b { color: var(--text-primary); font-weight: var(--weight-medium); }

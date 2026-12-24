@@ -23,9 +23,8 @@ on:
         description: "QEMU graphics: std (bochs) or vmware (VMSVGA, like VirtualBox)"
         default: vmware
       fix:
-        description: "Add the 0.2.7 DRI2-off file to an older ISO (to compare)"
-        type: boolean
-        default: false
+        description: "Try a fix on an older ISO: empty | dri2 | sw | novaapi | sw+novaapi"
+        default: ""
       vbox:
         description: "Also time real VirtualBox (Linux + Windows/Hyper-V)"
         type: boolean

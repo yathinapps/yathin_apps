@@ -69,6 +69,7 @@ o user-procs $(ps -eo user=,comm= | awk '$1!="root" && $1!="Debian-gdm"{print $2
 journalctl -b -p warning --no-pager -o cat 2>/dev/null | grep -v '^$' | tail -25 | while read -r l; do o warn $(echo "$l" | cut -c1-200); done
 journalctl -b --no-pager -o short-monotonic 2>/dev/null | grep -iE 'timed out|timeout|waiting|A start job|dependency failed|retry' | tail -20 | while read -r l; do o wait $(echo "$l" | cut -c1-220); done
 o sessions $(loginctl list-sessions --no-legend 2>/dev/null | wc -l) logins-this-boot $(journalctl -b -o cat 2>/dev/null | grep -c 'New session') xorg-aborts $(journalctl -b -o cat 2>/dev/null | grep -c 'Caught signal 6') gdm-type $(grep -h '^WaylandEnable' /etc/gdm3/daemon.conf 2>/dev/null)
+journalctl -b -o short-monotonic --no-pager 2>/dev/null | grep -m1 -B25 'Assertion' | while read -r l; do o pre "$(echo "$l" | cut -c1-200)"; done
 journalctl -b -o cat --no-pager 2>/dev/null | grep -m1 -B4 -A22 'Backtrace:' | while read -r l; do o xbt "$(echo "$l" | cut -c1-200)"; done
 set +f; XL=$(ls /var/lib/gdm3/.local/share/xorg/Xorg.0.log /home/*/.local/share/xorg/Xorg.0.log 2>/dev/null); set -f
 for f in $XL; do
@@ -144,11 +145,12 @@ mkprobe_iso() {   # ISO -> $1 (the ISO + /live/zz-yb.squashfs with the probe)
   R=$W/yqa-root; mkdir -p $R/usr/local/sbin $R/etc/systemd/system/multi-user.target.wants
   cp "$W/yb-probe" $R/usr/local/sbin/; cp "$W/yb-probe.service" $R/etc/systemd/system/
   ln -s ../yb-probe.service $R/etc/systemd/system/multi-user.target.wants/yb-probe.service
-  if [ "${BOOTPERF_FIX:-}" = 1 ]; then   # try the 0.2.7 graphics fix on an older ISO (same file vm-graphics writes)
-    mkdir -p $R/etc/X11/xorg.conf.d
-    printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' > $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf
-    say "probe ISO: with the DRI2-off fix (BOOTPERF_FIX=1)"
-  fi
+  case "${BOOTPERF_FIX:-}" in   # try a fix on an older ISO (live: dri2 / sw only)
+    1|dri2) mkdir -p $R/etc/X11/xorg.conf.d
+            printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' > $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf ;;
+    sw*)    mkdir -p $R/etc; printf 'LIBGL_ALWAYS_SOFTWARE=1\n' > $R/etc/environment ;;
+  esac
+  [ -n "${BOOTPERF_FIX:-}" ] && say "probe ISO: with fix '${BOOTPERF_FIX}'"
   mksquashfs $R "$W/zz-yb.squashfs" -noappend -quiet -all-root
   MOD=$(xorriso -indev "$ISO" -ls /live/ 2>/dev/null | tr -d "'" | tr ' ' '\n' | grep -c 'filesystem.module' || true)
   EXTRA=()
@@ -199,11 +201,14 @@ sudo mkdir -p $R/var/lib/yathinos && sudo touch $R/var/lib/yathinos/login-policy
 sudo sed -i -e 's/^#*\s*AutomaticLoginEnable\s*=.*/AutomaticLoginEnable = true/' \
             -e 's/^#*\s*AutomaticLogin\s*=.*/AutomaticLogin = yathin/' $R/etc/gdm3/daemon.conf
 grep -q '^AutomaticLogin = yathin' $R/etc/gdm3/daemon.conf || sudo sed -i 's/^\[daemon\]/[daemon]\nAutomaticLoginEnable = true\nAutomaticLogin = yathin/' $R/etc/gdm3/daemon.conf
-if [ "${BOOTPERF_FIX:-}" = 1 ]; then
-  sudo mkdir -p $R/etc/X11/xorg.conf.d
-  printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' | sudo tee $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf >/dev/null
-  say "installed disk: with the DRI2-off fix (BOOTPERF_FIX=1)"
-fi
+case "${BOOTPERF_FIX:-}" in
+  1|dri2) sudo mkdir -p $R/etc/X11/xorg.conf.d
+          printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' | sudo tee $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf >/dev/null ;;
+esac
+case "${BOOTPERF_FIX:-}" in sw*) echo 'LIBGL_ALWAYS_SOFTWARE=1' | sudo tee -a $R/etc/environment >/dev/null ;; esac
+case "${BOOTPERF_FIX:-}" in *novaapi*)
+  for f in $R/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstvaapi.so; do [ -e "$f" ] && sudo mv "$f" "$f.off"; done ;; esac
+[ -n "${BOOTPERF_FIX:-}" ] && say "installed disk: with fix '${BOOTPERF_FIX}'"
 sudo install -m755 "$W/yb-probe" $R/usr/local/sbin/yb-probe
 sudo install -m644 "$W/yb-probe.service" $R/etc/systemd/system/yb-probe.service
 sudo ln -sf ../yb-probe.service $R/etc/systemd/system/multi-user.target.wants/yb-probe.service

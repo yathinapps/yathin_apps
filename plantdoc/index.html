@@ -289,6 +289,8 @@
         };
         let plants = [];
         try { plants = JSON.parse(store.get("plantdoc-plants") || "[]"); } catch { plants = []; }
+        // saved data can be damaged (old versions, other tools): keep only real plant records so the page still starts
+        plants = (Array.isArray(plants) ? plants : []).filter((p) => p && typeof p === "object" && p.id != null).map((p) => ({ ...p, id: String(p.id), name: String(p.name || "My plant").slice(0, 40), thumb: typeof p.thumb === "string" && /^data:image\/[a-z+]+[;,][^"'<>\s]*$/.test(p.thumb) ? p.thumb : "", checks: (Array.isArray(p.checks) ? p.checks : []).filter((c) => c && typeof c === "object").map((c) => ({ ...c, species: String(c.species || "Unknown plant"), score: Math.max(0, Math.min(100, Math.round(+c.score || 0))), status: String(c.status || ""), issues: Array.isArray(c.issues) ? c.issues.map(String) : [] })) })).filter((p) => p.checks.length);
         const savePlants = () => {
           try { localStorage.setItem("plantdoc-plants", JSON.stringify(plants)); } catch { mem["plantdoc-plants"] = JSON.stringify(plants); }
         };
@@ -343,7 +345,7 @@
 
         const PROMPT = `You are a houseplant doctor. Look at this photo of a houseplant and return ONLY JSON with this shape:
 {"species":"best guess common name (scientific name)","score":0-100 integer health score,"status":"one of Thriving, Good, Needs care, Struggling, Critical","summary":"one sentence on how the plant is doing","issues":["short issue names, e.g. Yellow leaves, Overwatering, Pests, Sunburn, Root rot, Underwatering; empty if none"],"care":{"water":"one or two sentences","light":"one or two sentences","soil":"one or two sentences","next":"the most important next steps"},"recheck_days":integer days until the next check}
-Scores: 85-100 Thriving, 70-84 Good, 50-69 Needs care, 25-49 Struggling, 0-24 Critical. If there is no plant in the photo, set species to "No plant found", score 0 and explain in summary.`;
+Scores: 85-100 Thriving, 70-84 Good, 50-69 Needs care, 25-49 Struggling, 0-24 Critical. If there is no plant in the photo, set species to "No plant found", score 0 and explain in summary. If there are several plants, check only the biggest one nearest the middle and still return one JSON object, not a list.`;
 
         function normalize(o) {
           const score = Math.round(Math.max(0, Math.min(100, +o.score || 0)));
@@ -375,6 +377,9 @@ Scores: 85-100 Thriving, 70-84 Good, 50-69 Needs care, 25-49 Struggling, 0-24 Cr
             const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
             let out;
             try { out = JSON.parse(text.replace(/^```(json)?|```$/g, "").trim()); } catch { throw new Error("Gemini sent back something unexpected. Try again with a clearer photo."); }
+            // a photo with several plants can come back as a list: check the first one instead of showing "Unknown plant, 0, Critical"
+            if (Array.isArray(out)) out = out.find((o) => o && typeof o === "object") || {};
+            if (!out || typeof out !== "object") throw new Error("Gemini sent back something unexpected. Try again with a clearer photo.");
             show(normalize(out), state.thumb);
           } catch (err) {
             fail(err instanceof TypeError ? "Couldn't reach Gemini. Check your connection and try again." : err.message);

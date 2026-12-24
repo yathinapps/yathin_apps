@@ -688,6 +688,8 @@
                 const t = await r.clone().text();
                 if (/thinking/i.test(t) && b.generationConfig && b.generationConfig.thinkingConfig) { delete b.generationConfig.thinkingConfig; r = await post(); }
               }
+              // a Yathin AI usage limit is the same for every model: stop at once instead of 9 more tries
+              if (r.status === 429) { const lj = await r.clone().json().catch(() => ({})); if (lj.limit || /limit/i.test(String(lj.error || ""))) return r; }
               if (r.ok || ![429, 500, 503, 504].includes(r.status)) break;
               if (deadline - Date.now() < 8000) break;
               await nap(1200 * (tries + 1));
@@ -706,7 +708,7 @@
           if (!res.ok) {
             const m = (data.error && data.error.message) || "";
             if ((res.status === 400 && /key/i.test(m)) || res.status === 401 || res.status === 403) { const er = new Error("That API key didn't work. Check it, or get a new one."); er.key = true; throw er; }
-            if (res.status === 429) throw new Error("Gemini is busy or your free quota ran out. Wait a minute and try again.");
+            if (res.status === 429) { throw new Error(data.limit || /limit/i.test(String(data.error || "")) ? "Yathin AI's limit is reached for now. Try again later (see the note on screen)." : "Gemini is busy or your free quota ran out. Wait a minute and try again."); }
             if ([500, 503, 504].includes(res.status)) throw new Error("Gemini is really busy or slow right now. Give it a minute and send again. Your bricks are saved.");
             throw new Error("Gemini couldn't do that. " + (m || "Please try again."));
           }

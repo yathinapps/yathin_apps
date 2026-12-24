@@ -285,7 +285,7 @@
           <div class="x-moods x-meta" id="rooms" aria-label="Go to a room"></div>
           <p class="x-status" id="status" aria-live="polite"></p>
           <form class="x-chat" id="chat">
-            <input class="x-field" id="msg" type="text" placeholder="Talk to Finko…" aria-label="Talk to Finko" autocomplete="off" />
+            <input class="x-field" id="msg" type="text" maxlength="1000" placeholder="Talk to Finko…" aria-label="Talk to Finko" autocomplete="off" />
             <button class="x-mood" type="submit">Send</button>
             <button class="x-mood" type="button" id="muteBtn" aria-pressed="false" title="Mute Finko (M)">🔊 Mute</button>
             <label class="x-voice"><span aria-hidden="true">🔊</span> Voice <select class="x-field" id="voiceSel"><option>Boy 1</option><option>Boy 2</option><option>Boy 3</option><option>Girl 1</option><option>Girl 2</option></select></label>
@@ -872,6 +872,7 @@
         const SYS = "You are Finko, a cheerful WALL-E style robot pet who talks with kids. Answer EVERY question for real, as well and as correctly as Gemini would: homework, math (show the steps), science, history, words, how things work, facts, advice, stories, jokes and ideas. Never dodge with 'beep boop' or 'tell me more' when there is a real question. Use simple words a kid understands. Keep it short for chit-chat (1-2 sentences) and give a full but clear answer for real questions (up to about 6 short sentences, or short numbered steps). Add a little robot personality, like a 'beep!' now and then, but the answer comes first. Stay kid-safe: for anything unsafe or grown-up, kindly say to ask a trusted adult. End with one tag [happy|neutral|curious|surprised|sleepy|love|sad].";
         const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
         const talk = [];
+        let thinking = false;
         const ask = async (q) => {
           let key = $("#key").value.trim();
           if (!key) try { key = (localStorage.getItem("ya-gemini-key") || "").trim(); } catch (e) {}
@@ -887,6 +888,7 @@
                   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(key), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
                   clearTimeout(timer);
                   if (r.status === 400 && body.generationConfig.thinkingConfig) { delete body.generationConfig.thinkingConfig; continue; }
+                  if (r.status === 429) { const lj = await r.clone().json().catch(() => ({})); if (lj.limit || /limit/i.test(String(lj.error || ""))) return ["Beep! I've used up my Yathin AI thinking for now. Try again later!", "sleepy"]; }
                   if ([429, 500, 503, 504].includes(r.status)) { await new Promise((z) => setTimeout(z, 800)); continue; }
                   if (!r.ok) break;
                   const txt = ((await r.json()).candidates || [{}])[0].content.parts.map((p) => p.text || "").join("");
@@ -902,7 +904,8 @@
         const isQuestion = (q) => /\?|^\s*(what|why|how|who|when|where|which|is|are|can|could|do|does|did|will|would|should|explain|tell me|teach|help|solve|define|whats|what's)\b/i.test(q) || q.split(/\s+/).length > 6;
         $("#chat").addEventListener("submit", async (e) => {
           e.preventDefault();
-          const q = $("#msg").value.trim(); if (!q) return;
+          const q = $("#msg").value.trim().slice(0, 1000); if (!q) return;
+          if (thinking) return;   // one question at a time: a second Enter used to send it twice
           $("#msg").value = ""; if (asleep) wake();
           const cmd = !isQuestion(q);
           const g = cmd && q.toLowerCase().match(/go to (?:the )?(kitchen|living ?room|bedroom|laundry)/);
@@ -910,7 +913,9 @@
           if (cmd && /\b(closet|clothes|outfits?)\b/i.test(q)) { openCloset(true); setMood("happy"); return say("Let's pick an outfit!"); }
           const tk = cmd && q.toLowerCase().match(/\b(cook|sleep|bed|laundry|homework|groceries|shopping|garden|plants|school|class|random|tv|watch|work|job)\b/);
           if (tk) return tk[1] === "random" ? setRnd(!rndOn) : runTask({ work: "Work", job: "Work", tv: "TV", watch: "TV", school: "School", class: "School", cook: "Cook", sleep: "Sleep", bed: "Sleep", laundry: "Laundry", homework: "Homework", garden: "Garden", plants: "Garden", groceries: "Groceries", shopping: "Groceries" }[tk[1]]);
-          const [reply, emo] = await ask(q);
+          thinking = true;
+          let reply, emo;
+          try { [reply, emo] = await ask(q); } finally { thinking = false; }
           setMood(emo); say(reply);
         });
 

@@ -20,11 +20,16 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 ## New in 0.2.7
 - **Much faster start-up in VirtualBox** (and other virtual machines without 3D). 0.2.6's desktop could crash and
   restart again and again while starting: GDM's Xorg aborted (`dixGetPrivateAddr: Assertion 'key->initialized' failed`
-  in DRI2) whenever an app asked for DRI2 on a graphics card without glamor (VirtualBox VMSVGA/vmwgfx and QEMU bochs
-  with 3D off), so start-up took minutes and a different time every boot. `yathin-vm-graphics.service` now turns
-  Xorg's DRI2 extension off before the login screen in virtual machines and with `nomodeset` (apps use DRI3 or
-  software GL instead). The animated wallpaper runs at 8 fps instead of 20 in a virtual machine, the live boot menu
-  waits 5 s instead of 8, and the system log is capped at 200 MB.
+  in DRI2Authenticate) each time the GStreamer VA-API plugin (`gstreamer1.0-vaapi`, `libgstvaapi.so`) opened the
+  display on a graphics card without glamor (VirtualBox VMSVGA/vmwgfx and QEMU bochs with 3D off): 12-23 Xorg aborts
+  per boot, so start-up took minutes and a different time every boot. Yathin OS no longer ships that plugin
+  (0 aborts, desktop in 7-11 s in the test VM). Videos still play (software decode in GStreamer apps; browsers and
+  ffmpeg keep VA-API hardware decode). The animated wallpaper runs at 8 fps instead of 20 in a virtual machine, the
+  live boot menu waits 5 s instead of 8, and the system log is capped at 200 MB.
+- **Slow to start? (green turtle in VirtualBox's status bar)**: VirtualBox is running on top of Windows' own
+  hypervisor. Turn off *Memory integrity* (Windows Security > Device security > Core isolation) and Hyper-V /
+  Virtual Machine Platform / WSL 2 if you don't need them, restart Windows, then run `YathinOSSetup.exe` again with the
+  Yathin OS machine turned off (it re-applies the fast settings and keeps your disk).
 - Measured by `.github/workflows/yathinos-bootperf.yml` (QEMU live + installed disk, boots in a row, and real
   VirtualBox on Linux and Windows/Hyper-V).
 

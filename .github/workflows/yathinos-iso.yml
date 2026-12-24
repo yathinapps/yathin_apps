@@ -334,8 +334,10 @@ jobs:
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
             echo
             echo "New in 0.2.7: much faster start-up in VirtualBox and other virtual machines. The desktop no longer crashes and restarts"
-            echo "over and over while it starts (Xorg's DRI2 is switched off in virtual machines without 3D), the animated wallpaper runs"
-            echo "at a lighter frame rate there, shorter boot menu wait, and a size cap on the system log."
+            echo "over and over while it starts (the GStreamer VA-API plugin that made Xorg abort in virtual machines without 3D is gone),"
+            echo "the animated wallpaper runs at a lighter frame rate there, shorter boot menu wait, and a size cap on the system log."
+            echo "Still slow (green turtle in VirtualBox)? Turn off Memory integrity / Hyper-V in Windows, restart, and run"
+            echo "YathinOSSetup.exe again with the Yathin OS machine turned off."
             echo
             echo "New in 0.2.6: say yes to the anonymous usage count and get a free 3-day Yathin AI+ trial (separate from the"
             echo "7-day trial; 18+; sign in to Yathin AI on Yathin OS within 90 days to use it). \"No thanks\" is still the default."

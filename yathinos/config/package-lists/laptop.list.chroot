@@ -7,12 +7,13 @@ systemd-timesyncd
 dmg2img
 systemd-zram-generator
 gnome-shell-extension-desktop-icons-ng
-# media: MP4/H.264/H.265/MP3/AAC playback in Videos (Totem) and the browser-free apps, VA-API hardware decode
+# media: MP4/H.264/H.265/MP3/AAC playback in Videos (Totem) and the browser-free apps.
+# 0.2.7: no gstreamer1.0-vaapi - its plugin made Xorg abort (DRI2 assertion) again and again at start-up in virtual
+# machines without 3D, so VirtualBox took minutes to reach the desktop; the VA-API drivers below stay for browsers/ffmpeg
 gstreamer1.0-libav
 gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 gstreamer1.0-plugins-ugly
-gstreamer1.0-vaapi
 intel-media-va-driver
 i965-va-driver
 ffmpeg

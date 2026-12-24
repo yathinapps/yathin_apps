@@ -1,15 +1,35 @@
 #!/bin/sh
 # Yathin OS 0.2.7: start-up speed in virtual machines (VirtualBox) and a capped system log.
-#  - yathin-vm-graphics.service: no Xorg DRI2 on graphics without glamor (0.2.6's desktop crashed and restarted
-#    over and over while starting in VirtualBox); see /usr/lib/yathinos/vm-graphics
+#  - No GStreamer VA-API plugin (libgstvaapi.so). With it, 0.2.6's desktop crashed and restarted over and over while
+#    starting in VirtualBox/QEMU without 3D: GDM's Xorg 21.1 aborted ("dixGetPrivateAddr: Assertion
+#    `key->initialized' failed", from DRI2Authenticate) each time the plugin opened the display through VA-API/DRI2
+#    (12-23 Xorg aborts per boot; 0 without the plugin, desktop in 7-11 s; bootperf run 51687656576).
+#    gstreamer1.0-vaapi is not in the package lists any more; this removes it if a Recommends pulled it in anyway,
+#    keeps apt from bringing it back, and moves the .so aside if some package hard-depends on it.
+#    Browsers and ffmpeg still use VA-API hardware decode directly (intel-media-va-driver, i965-va-driver).
 #  - /etc/systemd/journald.conf.d/yathinos.conf: SystemMaxUse=200M
-# Enabled here with systemctl, not as a symlink in includes.chroot (an absolute symlink in git breaks the Pages deploys).
 set -e
-chmod 755 /usr/lib/yathinos/vm-graphics
-systemctl enable yathin-vm-graphics.service
-[ -e /etc/systemd/system/graphical.target.wants/yathin-vm-graphics.service ] || {
-  mkdir -p /etc/systemd/system/graphical.target.wants
-  ln -sf ../yathin-vm-graphics.service /etc/systemd/system/graphical.target.wants/yathin-vm-graphics.service
-}
-sh -n /usr/lib/yathinos/vm-graphics
-echo "vm-speed: $(systemctl is-enabled yathin-vm-graphics.service) yathin-vm-graphics; journald cap $(grep SystemMaxUse /etc/systemd/journald.conf.d/yathinos.conf)"
+export DEBIAN_FRONTEND=noninteractive
+if dpkg-query -W -f='${Status}' gstreamer1.0-vaapi 2>/dev/null | grep -q "ok installed"; then
+  gone=$(apt-get -s purge gstreamer1.0-vaapi 2>/dev/null | sed -n 's/^\(Purg\|Remv\) \([^ ]*\).*/\2/p' | sed 's/:.*//' | tr '\n' ' ')
+  if [ "$(echo $gone)" = "gstreamer1.0-vaapi" ]; then
+    apt-get purge -y -q gstreamer1.0-vaapi >/dev/null && echo "vm-speed: removed gstreamer1.0-vaapi"
+  else
+    echo "vm-speed: gstreamer1.0-vaapi kept as a dependency ($gone); moving its plugin aside"
+  fi
+fi
+mkdir -p /etc/apt/preferences.d
+cat > /etc/apt/preferences.d/yathin-no-gstvaapi <<'X'
+# Yathin OS: the GStreamer VA-API plugin makes Xorg crash in a loop at start-up in virtual machines without 3D
+Package: gstreamer1.0-vaapi
+Pin: release *
+Pin-Priority: -1
+X
+for f in /usr/lib/*/gstreamer-1.0/libgstvaapi.so; do
+  [ -e "$f" ] || continue
+  dpkg-divert --quiet --local --rename --divert "$f.yathin-off" --add "$f"
+  echo "vm-speed: diverted $f"
+done
+rm -rf /root/.cache/gstreamer-1.0 /etc/skel/.cache/gstreamer-1.0 /home/*/.cache/gstreamer-1.0 2>/dev/null || true
+if ls /usr/lib/*/gstreamer-1.0/libgstvaapi.so >/dev/null 2>&1; then echo "vm-speed: libgstvaapi.so still there" >&2; exit 1; fi
+echo "vm-speed: no GStreamer VA-API plugin; journald cap $(grep SystemMaxUse /etc/systemd/journald.conf.d/yathinos.conf)"

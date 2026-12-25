@@ -92,6 +92,7 @@ body.thinking #sky i:nth-child(6){opacity:.45}
 /* ---- chat ---- */
 #wrap{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center}
 #chat{flex:1;width:min(680px,92vw);overflow:auto;padding:96px 4px 20px;display:flex;flex-direction:column;gap:18px;scrollbar-width:none}
+.xcUsed{align-self:flex-start;max-width:88%;margin:-4px 0 6px 10px;font-size:12.5px;color:#6b7280;line-height:1.5;overflow-wrap:anywhere}.xcUsed button{border:0;background:none;padding:0;font:inherit;color:#7c3aed;text-decoration:underline;cursor:pointer}
 .msg{max-width:88%;padding:16px 22px;border-radius:26px;line-height:1.5;font-size:16.5px;white-space:pre-wrap;word-wrap:break-word}
 .u{align-self:flex-end;background:rgba(235,242,250,.75);backdrop-filter:blur(14px)}
 .a{align-self:flex-start;background:#fff;box-shadow:0 2px 10px rgba(30,50,80,.06)}
@@ -318,6 +319,7 @@ body[data-theme=night].side-open .side{background:rgba(24,24,32,.96)}body[data-t
   <h3 id="pName">You</h3><div class="sm" id="planTxt">Yathin AI · Free plan</div>
   <input type="text" id="nameIn" placeholder="Your name">
   <label id="newsW" style="display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 2px;cursor:pointer"><input type="checkbox" id="newsIn" style="width:16px;height:16px;flex:none;margin:0;padding:0"> 📬 Email me Yathin AI news</label>
+  <label id="xcW" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:8px 2px;cursor:pointer"><input type="checkbox" id="xcIn" checked style="width:16px;height:16px;flex:none;margin:2px 0 0;padding:0"> <span>🧠 Let Yathin AI look at my other chats<br><small style="color:#6b7280">Only this account's chats on this device. Nothing is shared.</small></span></label>
   <div class="lim">⚡ Looops this week <small id="lw"></small><div class="bar"><i id="bw"></i></div></div>
   <div class="lim">📅 Looops this month <small id="lm"></small><div class="bar"><i id="bm"></i></div></div>
   <div id="lpTxt"></div>
@@ -373,7 +375,7 @@ body[data-theme=night].side-open .side{background:rgba(24,24,32,.96)}body[data-t
 function syncPlus(){try{const u=localStorage.getItem("yai-user"),m=JSON.parse(localStorage.getItem("yai-plusfor")||"{}");const off=JSON.parse(localStorage.getItem("yai-plusoff")||"{}");if(u&&m[u]&&!off[u])localStorage.setItem("yai-plus","1");else localStorage.removeItem("yai-plus")}catch(e){}}
 function plusSwap(){const u=localStorage.getItem("yai-user"),off=JSON.parse(localStorage.getItem("yai-plusoff")||"{}");if(off[u])delete off[u];else off[u]=1;localStorage.setItem("yai-plusoff",JSON.stringify(off));syncPlus();location.reload()}syncPlus()</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script>window.YA_ACCOUNT={noUI:true}</script><script src="../ya-account.js?v=3"></script><script src="fixes.js?v=1"></script><script src="plus.js?v=13"></script>
+<script>window.YA_ACCOUNT={noUI:true}</script><script src="../ya-account.js?v=3"></script><script src="fixes.js?v=1"></script><script src="plus.js?v=13"></script><script src="xchat.js?v=1"></script>
 <script src="sitegen.js?v=3"></script>
 <script src="build3d.js?v=2"></script>
 <script type="module">
@@ -471,10 +473,11 @@ function fmt(t){return esc(t).replace(/```(\w*)\n?([\s\S]*?)(```|$)/g,(_,l,c)=>`
 function bubble(cls,t,x){const d=document.createElement("div");d.className="msg "+cls;d.innerHTML=cls==="a"?fmt(t):esc(t);if(cls==="a"&&d.innerHTML.includes("%LPCD%"))d.innerHTML=d.innerHTML.replace("%LPCD%",cdSpan(lpLastUntil));if(cls==="u"&&window.YFix)YFix.decorate(d,t,sumAI,x&&x.sum,g=>{if(x){x.sum=g;saveP()}});$("#chat").append(d);$("#chat").scrollTop=1e9;return d}
 function setMode(m,keep){if(isKid()&&(m==="physics"||m==="shop"||m==="image"))m="chat";if((m==="shop"||m==="image")&&localStorage.getItem("yai-user")==="guest"){document.getElementById("signOut").click();document.getElementById("lErr").textContent=m==="image"?"Log in to make images.":"Log in to unlock Shopping.";return}if(!isKid()&&(m==="learn"||m==="games"))m="chat";document.body.classList.toggle("kz-on",m==="learn"||m==="games");if(m==="learn"||m==="games"){mode=m;document.body.classList.remove("home-on");document.querySelectorAll(".modes button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));window.KZ&&KZ.show(m);return}document.body.classList.toggle("home-on",m==="home");document.querySelectorAll(".modes button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));if(m==="home"){mode="home";drawHome();drawSide();return}mode=m;document.querySelectorAll(".modes button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));{const ob=document.querySelector(".modes button.on");if(ob&&ob.scrollIntoView&&innerWidth<=600)ob.scrollIntoView({block:"nearest",inline:"nearest"})}$("#q").placeholder={chat:"Message Yathin AI",code:"Describe a website, game or app",model:"Describe something to 3D print",physics:"Ask a physics question",shop:"What are you shopping for? Add a budget"}[m];if(!keep){cur=null;render()}else drawSide()}
 document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>{setMode(b.dataset.m);drawLvl()});
+function xcOpen(id){const p=P.find(x=>x&&x.id===id);if(!p)return;cur=p;setMode(p.mode,true);render()}
 function render(){const c=$("#chat");c.innerHTML="";
  if(!cur||!cur.msgs.length){c.innerHTML=`<div class="hello"><img src="yathinai_icon_256.webp" width="256" height="256" alt=""><h1>${{chat:"What's on your mind?",code:"What should we build?",model:localStorage.getItem("yai-plus")==="1"?"What should we build? 🏗️":"What should we 3D print?",physics:"Ask me any physics question",shop:"Smart shopping helper",image:"Describe your image"}[mode]}</h1><p>${cloudOn()?"Free. No key, no download.":"Free and private. Runs right in your browser."}</p><div class="ex"></div></div>`;
   (mode==="model"&&localStorage.getItem("yai-plus")==="1"?["🏠 A two-story house with a garage","🏰 A castle with 4 towers","🏛️ A Greek temple with columns","🌉 A stone arch bridge"]:EX[mode]).forEach(t=>{const b=document.createElement("button");b.className="glass";b.textContent=t;b.onclick=()=>{$("#q").value=t;send()};c.querySelector(".ex").append(b)})}
- else cur.msgs.forEach(x=>{const d=bubble(x.role==="user"?"u":"a",x.show||x.content,x);if(x.pic)picTo(d,x.pic);if(x.role!=="user"){if(x.gen)imgBox(d,x,x.img);else after(d,x.content,false)}});
+ else cur.msgs.forEach(x=>{const d=bubble(x.role==="user"?"u":"a",x.show||x.content,x);if(x.pic)picTo(d,x.pic);if(x.role!=="user"){if(x.gen)imgBox(d,x,x.img);else after(d,x.content,false);if(Array.isArray(x.xc)&&window.YXC)YXC.tag(d,x.xc,xcOpen)}});
  drawSide();
  if(cur&&cur.msgs.length&&!busy&&cur.msgs[cur.msgs.length-1].role==="user"){const d=bubble("a","The page was refreshed before I could answer. ");const b=document.createElement("button");b.className="glass";b.textContent="↻ Answer now";b.style.cssText="margin-left:6px;padding:6px 14px;border-radius:999px;border:0;cursor:pointer;font:inherit";b.onclick=()=>{const u=cur.msgs.pop();saveP();render();if(!cur.msgs.length)$("#chat").innerHTML="";else d.remove();$("#q").value=u.content;send()};d.append(b)}
 }
@@ -512,9 +515,12 @@ async function sumAI(t){if(!cloudOn())return"";const r=await fetch(BRAIN,{method
 /* the signed-in person's name, so Yathin AI can call them by it (every brain: smart, on-device, Ollama, photos) */
 function yaiName(){let nm=(localStorage.getItem("yai-name")||"").trim();const u=localStorage.getItem("yai-user");if(!u||u==="guest")return"";if(!nm&&u.includes("@")){nm=u.split("@")[0].split(/[._\-+0-9]/).filter(Boolean)[0]||"";nm=nm.charAt(0).toUpperCase()+nm.slice(1)}return nm.slice(0,40)}
 function addName(msgs){const nm=yaiName();if(!nm||!Array.isArray(msgs)||msgs.json)return msgs;const note="\n\nThe user's name is "+nm+". Use it naturally now and then (like when greeting them), not in every message. If they ask what their name is, tell them.";if(msgs[0]&&msgs[0].role==="system"){if(msgs[0].content.includes(note))return msgs;return Object.assign([{role:"system",content:msgs[0].content+note},...msgs.slice(1)],{json:msgs.json})}return Object.assign([{role:"system",content:note.trim()},...msgs],{json:msgs.json})}
+/* "From your other chats" block (xchat.js): added to the Yathin AI brain's system message only, never to the Pollinations fallback */
+let xcSent=false;
+function withXC(msgs,xc){if(!xc||!Array.isArray(msgs)||!msgs.length)return msgs;const add="\n\n"+xc;if(msgs[0].role==="system")return Object.assign([{role:"system",content:msgs[0].content+add},...msgs.slice(1)],{json:msgs.json});return Object.assign([{role:"system",content:xc},...msgs],{json:msgs.json})}
 async function cloudReq(msgs){
- msgs=addName(msgs);
- try{const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({messages:msgs,mode:mode,json:!!msgs.json,level:lvl(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})});if(r.ok)return r;if(r.status===429){const j=await r.clone().json().catch(()=>({}));if(j.looops){gotLP(j);const x=new Error(lpMsg(j.which,j.resetAt,j.carried));x.lp=1;throw x}}}catch(e){if(e&&e.lp)throw e}
+ const xc=msgs&&msgs.xc;xcSent=false;msgs=addName(msgs);
+ try{const r=await fetch(BRAIN,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({messages:withXC(msgs,xc),mode:mode,json:!!msgs.json,level:lvl(),plus:localStorage.getItem("yai-plus")==="1",auth:yaiSess()})});if(r.ok){xcSent=!!xc;return r}if(r.status===429){const j=await r.clone().json().catch(()=>({}));if(j.looops){gotLP(j);const x=new Error(lpMsg(j.which,j.resetAt,j.carried));x.lp=1;throw x}}}catch(e){if(e&&e.lp)throw e}
  const pf=()=>fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({model:"openai",messages:msgs,stream:true,referrer:"yathinai"})});let pr=await pf().catch(()=>null);if(!pr||!pr.ok){await new Promise(r=>setTimeout(r,2500));pr=await pf()}return pr}
 async function* cloud(msgs){
  const r=await cloudReq(msgs);
@@ -529,7 +535,7 @@ async function* stream(msgs){
   try{for await(const t of cloud(msgs)){got=true;yield t}return}
   catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error(!navigator.onLine||(e instanceof TypeError&&/fetch|network|load failed/i.test(e.message||""))?"Lost the internet connection. Check your Wi-Fi and try again.":"Yathin AI is very busy right now. Please try again in a few minutes.")}}
  if($("#useOl").checked){
-  const r=await fetch("http://localhost:11434/api/chat",{method:"POST",body:JSON.stringify({model:$("#olModel").value.trim()||"llama3.2",messages:addName(msgs),stream:true})}).catch(()=>null);
+  const r=await fetch("http://localhost:11434/api/chat",{method:"POST",body:JSON.stringify({model:$("#olModel").value.trim()||"llama3.2",messages:withXC(addName(msgs),msgs.xc),stream:true})}).catch(()=>null);if(r&&r.ok&&msgs.xc)xcSent=true;
   if(!r||!r.ok){if(localStorage.getItem("yai-cloud")!=="0"){let got=false;try{for await(const t of cloud(msgs)){got=true;yield t}return}catch(e){if(got)return;if(e&&e.lp)throw e;throw new Error(!navigator.onLine||(e instanceof TypeError&&/fetch|network|load failed/i.test(e.message||""))?"Lost the internet connection. Check your Wi-Fi and try again.":"Yathin AI is very busy right now. Please try again in a few minutes.")}}
    throw new Error(r?"Ollama said no. Is the model pulled?":"Ollama isn't running on this computer. Start Ollama, or turn off \"Use my Ollama\" in your profile.")}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
@@ -541,8 +547,8 @@ async function* stream(msgs){
 async function send(){
  let q=$("#q").value.trim();if(busy||(!q&&!pImg))return;if(!q)q="What's in this picture?";const pic=pImg;
  {const lo=cloudOn()?lpOut():"";if(lo){if(!cur)render();bubble("a",lo);return}}
- if(!cur){cur={id:Date.now(),title:topic(q),mode,msgs:[]};P.unshift(cur);$("#chat").innerHTML="";aiTitle(cur,q)}
- busy=true;$("#send").disabled=true;$("#q").value="";
+ if(!cur){cur={id:Date.now(),title:topic(q),mode,msgs:[]};if(isKid())cur.kid=1;P.unshift(cur);$("#chat").innerHTML="";aiTitle(cur,q)}
+ busy=true;$("#send").disabled=true;$("#q").value="";cur.at=Date.now();xcSent=false;
  {const um={role:"user",content:q};if(pic)um.pic=pic.small;const ub=bubble("u",q,um);if(pic)picTo(ub,pic.small);cur.msgs.push(um)}if(pic)clearPic();saveP();drawSide();
  think(true);let box=null,out="";
  try{await ensure();
@@ -559,12 +565,13 @@ async function send(){
   if(mode==="image"){await makeImg();throw "done"}
   if(mode==="code"&&isSite(q)){const r=await makeSite(q);think(false);box=bubble("a",r.text);cur.msgs.push({role:"assistant",content:r.store});saveP();after(box,r.store,true);throw "done"}
   const M=[{role:"system",content:SYS[mode]+(mode==="model"?(localStorage.getItem("yai-plus")==="1"?ARCH+MASTER:ARCH):"")+(isKid()?KID:"")},...cur.msgs.slice(-8)];if(mode==="model")M.json=true;
+  let XC=null;if(!M.json&&window.YXC&&["chat","physics","shop","code"].includes(mode)){const pl=localStorage.getItem("yai-plus")==="1",cap=pl?2e4:8e3,sysMax=(pl?32e3:12e3)-M[0].content.length-400;XC=YXC.build({P,curId:cur.id,q,kid:isKid(),max:Math.min(2000,cap-q.length,sysMax),bad:isKid()?(t=>KIDBAD.test(t)||!!(window.KZ&&KZ.safe&&!KZ.safe(t))):null});if(XC)M.xc=XC.block}
   for(let tr=0;tr<(mode==="model"?2:1);tr++){if(tr){out="";if(getJson(out))break}
   for await(const t of stream(M)){out+=t;
    if((mode==="chat"||mode==="physics"||mode==="shop")&&!isKid()){if(!box){think(false);document.body.classList.add("thinking");box=bubble("a","")}box.innerHTML=fmt(out);$("#chat").scrollTop=1e9}}
    if(mode!=="model"||((j=>j&&j.parts)(getJson(out))))break}
   think(false);if(isKid()&&window.KZ&&!KZ.safe(out)){out="Let's talk about something else! 🌟 Want a fun fact about space or animals instead?";if(box)box.innerHTML=fmt(out)}if(!box)box=bubble("a",out);
-  cur.msgs.push({role:"assistant",content:out});saveP();after(box,out,true);
+  {const am={role:"assistant",content:out};if(XC&&xcSent&&XC.used.length){am.xc=XC.used.map(u=>({id:u.id,t:String(u.t).slice(0,60)}));YXC.tag(box,am.xc,xcOpen)}cur.msgs.push(am)}saveP();after(box,out,true);
   }
  catch(e){if(e!=="done"){think(false);{const m=String(e.message||e);bubble("a",e&&e.lp?m:/fetch|network|import|load/i.test(m)?"I couldn't reach my brain just now. Check your internet and try again in a moment.":(/busy/.test(m)?m:"Oops: "+m))}}}
  document.body.classList.remove("thinking");busy=false;$("#send").disabled=false;

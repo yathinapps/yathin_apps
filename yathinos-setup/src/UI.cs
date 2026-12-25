@@ -17,7 +17,9 @@ namespace YathinOS
         public static readonly Color Night = Color.FromArgb(15, 23, 42), Green = Color.FromArgb(22, 163, 74);
         public static readonly Color WarnBg = Color.FromArgb(254, 243, 199), WarnTx = Color.FromArgb(120, 53, 15);
         public static readonly Color StopBg = Color.FromArgb(254, 226, 226), StopTx = Color.FromArgb(127, 29, 29);
-        public static Font F(float pt, FontStyle st = FontStyle.Regular) => new Font("Segoe UI", pt, st, GraphicsUnit.Point);
+        public static readonly Color InfoBg = Color.FromArgb(243, 238, 255), InfoTx = Color.FromArgb(76, 29, 149);
+        public static float FontScale = 1f;   // --scale (tests): draw as if the screen were scaled that much
+        public static Font F(float pt, FontStyle st = FontStyle.Regular) => new Font("Segoe UI", pt * FontScale, st, GraphicsUnit.Point);
 
         public static Image Logo()
         {
@@ -84,6 +86,8 @@ namespace YathinOS
     class MainForm : Form, IUi
     {
         readonly Options o;
+        readonly string[] args;
+        bool updateChecked;
         readonly float k;
         int S(int px) => (int)Math.Round(px * k);
         readonly int W;
@@ -98,16 +102,17 @@ namespace YathinOS
         static readonly string[] StepNames = { "Check your PC", "Get VirtualBox", "Download Yathin OS", "Build your Yathin OS computer", "Start Yathin OS" };
 
         CancellationTokenSource cts;
-        bool running, cancellable = true, closeAfterRun;
+        bool running, cancellable = true, closeAfterRun, relaunched;
         Step current = Step.Check;
         string mainAction = "retry";
         int shotNo;
         public int ExitCode = 1;
 
-        public MainForm(Options o)
+        public MainForm(Options o, string[] args)
         {
-            this.o = o;
+            this.o = o; this.args = args;
             using (var g = CreateGraphics()) k = g.DpiX / 96f;
+            if (o.Scale > 0) { Theme.FontScale = (float)(o.Scale / k); k = (float)o.Scale; }
             W = S(600);
             Text = "Yathin OS Setup";
             Icon = Theme.AppIcon();
@@ -248,8 +253,8 @@ namespace YathinOS
         Panel Card(Notice n, Action<string> answer)
         {
             var card = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(W, 0), MaximumSize = new Size(W, 0),
-                BackColor = n.Stop ? Theme.StopBg : Theme.WarnBg, Padding = new Padding(S(14), S(12), S(14), S(12)), Margin = new Padding(0, 0, 0, S(10)) };
-            var tx = n.Stop ? Theme.StopTx : Theme.WarnTx;
+                BackColor = n.Stop ? Theme.StopBg : n.Info ? Theme.InfoBg : Theme.WarnBg, Padding = new Padding(S(14), S(12), S(14), S(12)), Margin = new Padding(0, 0, 0, S(10)) };
+            var tx = n.Stop ? Theme.StopTx : n.Info ? Theme.InfoTx : Theme.WarnTx;
             card.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(W - S(28), 0), Text = n.Title, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = tx, Margin = new Padding(0, 0, 0, S(4)) });
             card.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(W - S(28), 0), Text = n.Body, Font = Theme.F(9.5f), ForeColor = tx, Margin = new Padding(0, 0, 0, n.Buttons.Count > 0 ? S(8) : 0) });
             if (n.Buttons.Count > 0)
@@ -282,6 +287,19 @@ namespace YathinOS
             var eng = new Engine(o, this, cts.Token);
             try
             {
+                if (!updateChecked)
+                {
+                    updateChecked = true;
+                    head.Text = "Getting Yathin OS ready…"; detail.Text = "Checking for the newest setup…";
+                    var tok = cts.Token;
+                    if (await Task.Run(() => SelfUpdate.TryRelaunch(o, args, tok)))
+                    {
+                        Log.Info("closing: the newer setup carries on");
+                        ExitCode = 0; running = false; relaunched = true;
+                        Close();
+                        return;
+                    }
+                }
                 await Task.Run(() => eng.RunAsync());
                 ExitCode = 0;
                 bar.Value = 1;
@@ -307,6 +325,7 @@ namespace YathinOS
             }
             catch (OperationCanceledException)
             {
+                Log.Info("setup stopped by the user (Cancel); downloads are kept");
                 ExitCode = 2;
                 SetStep(current, StepState.Waiting);
                 head.Text = "Setup stopped";
@@ -333,8 +352,9 @@ namespace YathinOS
             finally
             {
                 running = false;
-                cts.Dispose(); cts = null;
+                cts?.Dispose(); cts = null;
             }
+            if (relaunched) return;
             if (closeAfterRun) { Close(); return; }
             if (o.AutoClose >= 0)
             {
@@ -408,10 +428,11 @@ namespace YathinOS
         public bool NeedsSetup;
         readonly Options o;
 
-        public LaunchForm(Options o)
+        public LaunchForm(Options o, string[] args)
         {
             this.o = o;
             float k; using (var g = CreateGraphics()) k = g.DpiX / 96f;
+            if (o.Scale > 0) { Theme.FontScale = (float)(o.Scale / k); k = (float)o.Scale; }
             int S(int px) => (int)Math.Round(px * k);
             Text = "Yathin OS";
             Icon = Theme.AppIcon();
@@ -429,6 +450,7 @@ namespace YathinOS
             Controls.Add(tip);
             Shown += async (s, e) =>
             {
+                if (await Task.Run(() => SelfUpdate.TryRelaunch(o, args, CancellationToken.None))) { Close(); return; }
                 var slow = Task.Run(() => SysInfo.QuickRead());
                 bool ok = await Task.Run(() => TryStart());
                 if (!ok) { NeedsSetup = true; Close(); return; }

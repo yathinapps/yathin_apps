@@ -13,7 +13,13 @@ What it does, in one friendly window with a big progress bar:
    Setup itself runs as the signed-in user so the virtual machine belongs to them.
 3. Downloads the newest `yathinos-*-amd64.iso` from release `yathinos-v0.1` (GitHub API → SHA-256 from the
    asset digest or `.sha256` file; falls back to the ISO baked in at build time, see `src/BuildInfo.cs`)
-   into `%LOCALAPPDATA%\YathinOS`, with resume and retries, and checks the SHA-256.
+   into `%LOCALAPPDATA%\YathinOS` (`src/Download.cs`): the redirect to the signed CDN link is resolved once, then
+   8 HTTP Range connections fetch 16 MB pieces in parallel (one stream if the server ignores Range); a connection
+   silent for 15 s is dropped and reconnected, the signed link is refreshed every 10 min / when refused; progress
+   every 500 ms with speed and time left from a rolling 10 s window ("Starting…", "Reconnecting…", "Waiting for the
+   internet…" instead of huge hour counts); the piece list (`.part.state`) makes it resume after a restart or Cancel.
+   Before downloading, a matching ISO already in Downloads or next to setup (right size + SHA-256) is used instead,
+   and while downloading, a finished copy appearing in Downloads is picked up silently.
 4. Builds the "Yathin OS" VM with VBoxManage (2 CPUs or half the cores, 4096 MB or less on small PCs,
    VMSVGA 128 MB, NAT, HDA audio, USB tablet, 25 GB dynamic VDI on SATA port 0 then the ISO as DVD;
    boot order disk → DVD) in `%LOCALAPPDATA%\YathinOS\VMs`, or reuses it (new ISO → swaps the DVD).
@@ -21,10 +27,16 @@ What it does, in one friendly window with a big progress bar:
    Start menu) that run `YathinOS.exe --start` (just starts the VM; repairs with full setup if needed).
 6. Starts the VM.
 
+Self-update: on start, setup and the desktop launcher compare themselves with `YathinOSSetup.exe` on the release;
+a different, newer build (file version 1.1.<CI run number>) is downloaded, SHA-256 checked, started with the same
+arguments, and it replaces the old file once that has closed. No clicks.
+
 Re-runs are safe; Cancel keeps downloads; errors show a "Try again" button. Log: `%LOCALAPPDATA%\YathinOS\setup.log`.
 
 Options (mostly for CI): `--headless`, `--no-start`, `--start-type headless`, `--data-dir`, `--min-free-gb`,
-`--no-shortcuts`, `--auto-close N`, `--screenshot file.png`, `--force-helper`.
+`--no-shortcuts`, `--auto-close N`, `--screenshot file.png`, `--force-helper`, `--no-self-update`, `--scale 1.5`,
+`--iso-search-dir DIR`, and the download test `--download-test URL DEST [--sha X] [--size N] [--single]
+[--connections N] [--throttle-kbps N] [--stall-test MB]`.
 
 Built and tested by `.github/workflows/yathinos-setup.yml` on a GitHub Windows runner; it uploads
 `YathinOSSetup.exe` (+ `.sha256`) to the `yathinos-v0.1` release, also after every "Yathin OS ISO" run.

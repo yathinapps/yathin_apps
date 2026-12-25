@@ -86,13 +86,12 @@ namespace YathinOS
                 Log.Info("slow VM mode (VirtualBox on Windows' hypervisor): " + string.Join(", ", on));
                 var n = new Notice
                 {
-                    Title = "Heads-up: Yathin OS will start slowly on this PC",
-                    Body = (on.Count > 0 ? "These are turned on: " + string.Join(", ", on) + ". " : "Windows' own virtual-machine layer is running. ") +
-                           "Yathin OS still works, but VirtualBox has to run on top of Windows' layer, which can make start-up take several minutes (VirtualBox shows a little green turtle). " +
-                           "Setup won't change your security settings.\n" + Sys.SlowVmTip(),
+                    Info = true,
+                    Title = "Tip (setup keeps going)",
+                    Body = Sys.SlowVmTip().Replace("Tip: ", ""),
                 };
-                if (Sys.Hvci || Sys.HvciRunning || on.Count == 0) n.Buttons.Add(new NoticeButton("Open Core isolation settings", "windowsdefender://coreisolation"));
-                if (Sys.HvFeatures.Count > 0 || on.Count == 0) n.Buttons.Add(new NoticeButton("Open the features list", "optionalfeatures.exe"));
+                if (Sys.Hvci || Sys.HvciRunning || on.Count == 0) n.Buttons.Add(new NoticeButton("Open Core isolation", "windowsdefender://coreisolation"));
+                else if (Sys.HvFeatures.Count > 0) n.Buttons.Add(new NoticeButton("Open Windows features", "optionalfeatures.exe"));
                 ui.ShowNotice(n);
             }
         }
@@ -128,7 +127,7 @@ namespace YathinOS
             string isoPath = Path.Combine(o.DataDir, iso.Name);
             long have = 0;
             if (File.Exists(isoPath)) have = new FileInfo(isoPath).Length;
-            else if (File.Exists(isoPath + ".part")) have = new FileInfo(isoPath + ".part").Length;
+            else have = Dl.PartialBytes(isoPath + ".part");
             bool vmExists = File.Exists(VboxFile);
             long need = (long)(o.MinFreeGb * GB) - Math.Min(have, iso.Size);
             if (vmExists) need = Math.Max(2 * GB, iso.Size - have + GB);   // the VM's disk is already counted in what's used
@@ -139,7 +138,7 @@ namespace YathinOS
                 throw new FriendlyException("Not enough free space",
                     $"Yathin OS needs about {Math.Ceiling(need / (double)GB):0} GB free on drive {drive.Name.TrimEnd('\\')}, but there's only {free / (double)GB:0.#} GB. " +
                     "Delete some big files you don't need or empty the Recycle Bin, then press Try again.");
-            ui.StepChanged(Step.Check, Sys.SlowVmMode || (Sys.VtKnown && !Sys.VtEnabled) ? StepState.Warn : StepState.Done);
+            ui.StepChanged(Step.Check, !Sys.HypervisorPresent && Sys.VtKnown && !Sys.VtEnabled ? StepState.Warn : StepState.Done);
         }
 
         IsoChoice Fallback(string why)
@@ -165,7 +164,7 @@ namespace YathinOS
             string json;
             try
             {
-                json = Net.GetString($"https://api.github.com/repos/{BuildInfo.Repo}/releases/tags/{BuildInfo.Tag}", ct, 15000, "application/vnd.github+json");
+                json = SelfUpdate.FetchRelease(ct, 15000);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -300,24 +299,111 @@ namespace YathinOS
             }
         }
 
-        void DownloadWithUi(string url, string dest, long size, string sha, string what)
+        void DownloadWithUi(string url, string dest, long size, string sha, string what, CancellationToken? token = null)
         {
-            Net.Download(url, dest, size, sha, ct,
-                (have, total, speed) =>
-                {
-                    string t = total > 0 ? $"{Mb(have)} of {Mb(total)}" : Mb(have);
-                    if (speed > 1 && total > have) t += " · " + Eta((total - have) / speed);
-                    ui.Progress(total > 0 ? (double)have / total : (double?)null, t);
-                },
+            Net.Download(url, dest, size, sha, token ?? ct,
+                p => ui.Progress(p.Total > 0 ? (double)p.Have / p.Total : (double?)null, ProgressText(p)),
                 f => ui.Progress(f, $"Checking the {what} download… {f * 100:0}%"));
         }
 
-        static string Mb(long b) => b >= 1L << 30 ? $"{b / (double)(1L << 30):0.00} GB" : $"{b / (double)(1L << 20):0} MB";
-        static string Eta(double s)
+        public static string ProgressText(DlProgress p)
+        {
+            string amount = p.Total > 0 ? $"{Mb(p.Have)} of {Mb(p.Total)}" : Mb(p.Have);
+            switch (p.State)
+            {
+                case "starting": return "Starting… " + amount;
+                case "reconnecting": return "Reconnecting… " + amount;
+                case "offline": return "Waiting for the internet… " + amount + " (carries on by itself)";
+            }
+            string t = amount;
+            if (p.Speed > 0) t += " · " + Speed(p.Speed);
+            if (p.Speed > 0 && p.Total > p.Have) t += " · " + Eta((p.Total - p.Have) / p.Speed);
+            return t;
+        }
+
+        public static string Speed(double bps) => bps >= 1048576 ? $"{bps / 1048576:0.0} MB/s" : $"{Math.Max(1, bps / 1024):0} KB/s";
+        public static string Mb(long b) => b >= 1L << 30 ? $"{b / (double)(1L << 30):0.00} GB" : $"{b / (double)(1L << 20):0} MB";
+        public static string Eta(double s)
         {
             if (s < 60) return "less than a minute left";
             if (s < 3600) return $"about {Math.Ceiling(s / 60):0} min left";
-            return $"about {s / 3600:0.#} hours left";
+            if (s < 36000) return $"about {s / 3600:0.#} hours left";
+            return "many hours left";
+        }
+
+        // ---------------------------------------------------------------------------------------- ISO already on the PC?
+        [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int SHGetKnownFolderPath([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out IntPtr path);
+
+        public static string DownloadsFolder()
+        {
+            try
+            {
+                if (SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero, out var p) == 0)
+                {
+                    string s = System.Runtime.InteropServices.Marshal.PtrToStringUni(p);
+                    System.Runtime.InteropServices.Marshal.FreeCoTaskMem(p);
+                    if (!string.IsNullOrEmpty(s)) return s;
+                }
+            }
+            catch { }
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        }
+
+        /// <summary>Folders where a Yathin OS ISO the user already downloaded may be: Downloads and next to setup.</summary>
+        List<string> IsoSearchDirs()
+        {
+            var dirs = new List<string>();
+            if (!string.IsNullOrEmpty(o.IsoSearchDir)) dirs.Add(o.IsoSearchDir);
+            dirs.Add(DownloadsFolder());
+            try { dirs.Add(Path.GetDirectoryName(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName)); } catch { }
+            return dirs.Where(d => !string.IsNullOrEmpty(d) && Directory.Exists(d) && !string.Equals(Path.GetFullPath(d).TrimEnd('\\'), o.DataDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                       .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>Files that could be the ISO (right name pattern, exact size), not still being written.</summary>
+        IEnumerable<string> IsoCandidates()
+        {
+            foreach (var d in IsoSearchDirs())
+            {
+                string[] files;
+                try { files = Directory.GetFiles(d, "yathinos-*.iso"); } catch { continue; }
+                foreach (var f in files)
+                {
+                    if (!Regex.IsMatch(Path.GetFileName(f), @"^yathinos-.*amd64.*\.iso$", RegexOptions.IgnoreCase)) continue;
+                    try
+                    {
+                        if (new FileInfo(f).Length != iso.Size) continue;
+                        using (new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read)) { }   // a browser still writing it holds it open
+                    }
+                    catch { continue; }
+                    yield return f;
+                }
+            }
+        }
+
+        /// <summary>Checks a found file and moves (same drive) or copies it into setup's folder. Null if it isn't the one.</summary>
+        string AdoptLocalIso(string f, string path, CancellationToken token, bool showUi)
+        {
+            if (showUi) ui.Status("Found Yathin OS on your PC…", "Checking the copy in " + Path.GetFileName(Path.GetDirectoryName(f)) + " so it doesn't need downloading again.");
+            string got = Net.Sha256File(f, token, showUi ? (Action<double>)(x => ui.Progress(x, $"Checking… {x * 100:0}%")) : null);
+            if (got != iso.Sha256) { Log.Info($"found {f} but its SHA-256 is {got}; not it"); return null; }
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+                if (string.Equals(Path.GetPathRoot(Path.GetFullPath(f)), Path.GetPathRoot(o.DataDir), StringComparison.OrdinalIgnoreCase)) File.Move(f, path);
+                else
+                {
+                    if (showUi) ui.Progress(null, "Copying…");
+                    File.Copy(f, path + ".copy", true);
+                    if (File.Exists(path)) File.Delete(path);
+                    File.Move(path + ".copy", path);
+                }
+            }
+            catch (Exception ex) { Log.Warn($"could not move {f}: {ex.Message}"); return null; }
+            File.WriteAllText(path + ".ok", iso.Sha256);
+            Log.Info($"using the Yathin OS ISO already on this PC: {f} -> {path}");
+            return path;
         }
 
         // ---------------------------------------------------------------------------------------- 3. the ISO
@@ -368,11 +454,54 @@ namespace YathinOS
                 File.Delete(path);
                 ui.Status("Downloading Yathin OS…", $"About {Mb(iso.Size)}. You can keep using your PC while it downloads.");
             }
-            DownloadWithUi(iso.Url, path, iso.Size, iso.Sha256, "Yathin OS");
+            // a copy the user already downloaded (Downloads folder or next to setup): use it instead of downloading again
+            foreach (var f in IsoCandidates().ToList())
+            {
+                ct.ThrowIfCancellationRequested();
+                if (AdoptLocalIso(f, path, ct, true) != null) { CleanPart(path); ui.StepChanged(Step.Download, StepState.Done); return path; }
+            }
+            ui.Status("Downloading Yathin OS…", $"Yathin OS {iso.Version ?? ""} is about {Mb(iso.Size)}. You can keep using your PC while it downloads.".Replace("  ", " "));
+            // While it downloads, quietly watch Downloads: if a copy shows up there (e.g. from the web page), use it
+            string found = null;
+            using (var watch = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var watcher = Task.Run(() =>
+                {
+                    while (!watch.IsCancellationRequested)
+                    {
+                        for (int i = 0; i < 50 && !watch.IsCancellationRequested; i++) Thread.Sleep(100);
+                        try
+                        {
+                            foreach (var f in IsoCandidates().ToList())
+                            {
+                                if (watch.IsCancellationRequested || !seen.Add(f)) continue;
+                                string got = Net.Sha256File(f, watch.Token, null);
+                                if (got == iso.Sha256) { found = f; Log.Info("a finished copy appeared at " + f + "; using it"); watch.Cancel(); return; }
+                            }
+                        }
+                        catch { }
+                    }
+                });
+                try { DownloadWithUi(iso.Url, path, iso.Size, iso.Sha256, "Yathin OS", watch.Token); }
+                catch (OperationCanceledException) when (found != null && !ct.IsCancellationRequested) { }
+                finally { watch.Cancel(); try { watcher.Wait(3000); } catch { } }
+            }
+            if (found != null && !File.Exists(path))
+            {
+                if (AdoptLocalIso(found, path, ct, true) == null) { DownloadWithUi(iso.Url, path, iso.Size, iso.Sha256, "Yathin OS"); }
+                CleanPart(path);
+            }
             File.WriteAllText(marker, iso.Sha256);
             Log.Info($"ISO ready: {path}");
             ui.StepChanged(Step.Download, StepState.Done);
             return path;
+        }
+
+        static void CleanPart(string path)
+        {
+            try { File.Delete(path + ".part"); } catch { }
+            Dl.DeleteState(path + ".part");
         }
 
         // ---------------------------------------------------------------------------------------- 4. the virtual machine

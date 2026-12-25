@@ -30,6 +30,7 @@ namespace YathinOS
     {
         public string Title, Body;
         public bool Stop;                    // red (blocking) instead of yellow (heads-up)
+        public bool Info;                    // soft lavender tip: nothing is wrong, setup keeps going
         public List<NoticeButton> Buttons = new List<NoticeButton>();
     }
 
@@ -59,7 +60,9 @@ namespace YathinOS
 
         public static void Init()
         {
-            ServicePointManager.DefaultConnectionLimit = 8;
+            ServicePointManager.DefaultConnectionLimit = 24;
+            ServicePointManager.Expect100Continue = false;
+            ServicePointManager.DnsRefreshTimeout = 15000;   // a Wi-Fi switch or a network that comes back is picked up quickly
             try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288; }   // + TLS 1.3 where the OS has it
             catch (NotSupportedException) { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; }
         }
@@ -117,11 +120,10 @@ namespace YathinOS
             ex?.Message, ex);
 
         /// <summary>
-        /// Download with resume (.part file + HTTP Range, redirects followed by hand so the Range header survives),
-        /// automatic retries, progress, and an optional SHA-256 check. Returns the finished file path.
+        /// Download with resume and parallel pieces (see Dl), automatic retries, progress, and an optional SHA-256 check.
         /// </summary>
         public static void Download(string url, string dest, long expectedSize, string sha256, CancellationToken ct,
-                                    Action<long, long, double> progress, Action<double> hashProgress)
+                                    Action<DlProgress> progress, Action<double> hashProgress)
         {
             string part = dest + ".part";
             Directory.CreateDirectory(Path.GetDirectoryName(dest));
@@ -131,7 +133,7 @@ namespace YathinOS
                 while (true)
                 {
                     ct.ThrowIfCancellationRequested();
-                    try { DownloadOnce(url, part, expectedSize, ct, progress); break; }
+                    try { Dl.Fetch(url, part, expectedSize, ct, progress); break; }
                     catch (OperationCanceledException) { throw; }
                     catch (FriendlyException) { throw; }
                     catch (Exception ex) when (ct.IsCancellationRequested) { throw new OperationCanceledException("cancelled", ex, ct); }
@@ -140,18 +142,18 @@ namespace YathinOS
                         attempt++;
                         Log.Warn($"download attempt {attempt} of {url} failed: {ex.Message}");
                         if (ex is IOException io && IsDiskFull(io)) throw DiskFull(io);
-                        if (ex is WebException we && we.Response is HttpWebResponse hr && (int)hr.StatusCode == 404)
-                            throw new FriendlyException("The download moved", "Setup couldn't find the file it needs on the internet. A newer Yathin OS Setup is probably out: download it again from yathinlooops.pages.dev/os/.", url, ex);
-                        if (attempt >= 6) { if (IsOffline(ex)) throw NoInternet(ex); throw new FriendlyException("The download stopped", "The download kept stopping. Check the internet connection, then press Try again. It continues where it stopped.", ex.Message, ex); }
-                        int wait = new[] { 2, 4, 8, 15, 30 }[Math.Min(attempt - 1, 4)];
-                        for (int s = 0; s < wait * 10; s++) { ct.ThrowIfCancellationRequested(); Thread.Sleep(100); }
+                        if (Dl.IsNotFound(ex))
+                            throw new FriendlyException("The download moved", "Setup couldn't find the file it needs on the internet. Close setup and open it again: it fetches the newest version by itself.", url, ex);
+                        // Dl.Fetch already kept trying for several minutes without getting a single byte
+                        if (attempt >= 2) { if (IsOffline(ex)) throw NoInternet(ex); throw new FriendlyException("The download stopped", "The download kept stopping. Check the internet connection, then press Try again. It continues where it stopped.", ex.Message, ex); }
+                        for (int s = 0; s < 50; s++) { ct.ThrowIfCancellationRequested(); Thread.Sleep(100); }
                     }
                 }
                 if (string.IsNullOrEmpty(sha256)) { ReplaceFile(part, dest); return; }
                 string got = Sha256File(part, ct, hashProgress);
                 if (string.Equals(got, sha256, StringComparison.OrdinalIgnoreCase)) { ReplaceFile(part, dest); return; }
                 Log.Warn($"sha256 mismatch for {Path.GetFileName(dest)}: got {got}, want {sha256}");
-                File.Delete(part);
+                File.Delete(part); Dl.DeleteState(part);
                 if (hashTry >= 1)
                     throw new FriendlyException("The download got mixed up", "The file didn't download correctly twice in a row. Press Try again to download it fresh. If it keeps happening, try another Wi-Fi network.", $"SHA-256 {got} (expected {sha256})");
             }
@@ -161,87 +163,7 @@ namespace YathinOS
         {
             if (File.Exists(to)) File.Delete(to);
             File.Move(from, to);
-        }
-
-        static void DownloadOnce(string url, string part, long expectedSize, CancellationToken ct, Action<long, long, double> progress)
-        {
-            long have = File.Exists(part) ? new FileInfo(part).Length : 0;
-            if (expectedSize > 0 && have > expectedSize) { File.Delete(part); have = 0; }
-            if (expectedSize > 0 && have == expectedSize) { progress?.Invoke(have, expectedSize, 0); return; }
-
-            string u = url;
-            HttpWebResponse resp = null;
-            for (int hop = 0; hop < 10; hop++)
-            {
-                var r = Req(u, 30000);
-                r.AllowAutoRedirect = false;
-                if (have > 0) r.AddRange(have);
-                using (ct.Register(() => { try { r.Abort(); } catch { } }))
-                {
-                    try { resp = (HttpWebResponse)r.GetResponse(); }
-                    catch (WebException we) when (we.Response is HttpWebResponse er && (int)er.StatusCode == 416)
-                    {
-                        er.Close();
-                        Log.Warn("416 range not satisfiable; starting over");
-                        File.Delete(part); have = 0; hop--; continue;
-                    }
-                }
-                int code = (int)resp.StatusCode;
-                if (code >= 300 && code < 400)
-                {
-                    string loc = resp.Headers["Location"];
-                    resp.Close(); resp = null;
-                    if (string.IsNullOrEmpty(loc)) throw new WebException("redirect without Location");
-                    u = new Uri(new Uri(u), loc).AbsoluteUri;
-                    continue;
-                }
-                break;
-            }
-            if (resp == null) throw new WebException("too many redirects");
-            using (resp)
-            {
-                long total;
-                FileMode mode;
-                if (resp.StatusCode == HttpStatusCode.PartialContent && have > 0)
-                {
-                    mode = FileMode.Append;
-                    total = have + resp.ContentLength;
-                    Log.Info($"resuming {Path.GetFileName(part)} at {have} bytes");
-                }
-                else
-                {
-                    mode = FileMode.Create; have = 0;
-                    total = resp.ContentLength;
-                }
-                if (expectedSize > 0 && total > 0 && total != expectedSize)
-                    Log.Warn($"server size {total} differs from expected {expectedSize}");
-                if (total <= 0) total = expectedSize;
-                var sw = Stopwatch.StartNew();
-                long startHave = have, lastReport = 0;
-                var buf = new byte[1 << 20];
-                using (var src = resp.GetResponseStream())
-                using (var fs = new FileStream(part, mode, FileAccess.Write, FileShare.Read, 1 << 20))
-                using (ct.Register(() => { try { resp.Close(); } catch { } }))
-                {
-                    int n;
-                    while ((n = src.Read(buf, 0, buf.Length)) > 0)
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        fs.Write(buf, 0, n);
-                        have += n;
-                        long now = sw.ElapsedMilliseconds;
-                        if (now - lastReport > 250)
-                        {
-                            lastReport = now;
-                            double speed = (have - startHave) / Math.Max(0.5, sw.Elapsed.TotalSeconds);
-                            progress?.Invoke(have, total, speed);
-                        }
-                    }
-                }
-                ct.ThrowIfCancellationRequested();
-                if (total > 0 && have < total) throw new IOException($"connection ended early at {have} of {total} bytes");
-                progress?.Invoke(have, total, 0);
-            }
+            Dl.DeleteState(from);
         }
 
         public static string Sha256File(string path, CancellationToken ct, Action<double> progress)
@@ -310,9 +232,9 @@ namespace YathinOS
         public string SlowVmTip()
         {
             if (Hvci || HvciRunning)
-                return "Tip: Yathin OS starts much faster with Memory integrity off (Windows Security → Device security → Core isolation), then restart the PC.";
+                return "Tip: Yathin OS starts faster with Memory integrity off (Core isolation), then a restart.";
             if (HvFeatures.Count > 0)
-                return "Tip: Yathin OS starts much faster with " + string.Join(", ", HvFeatures) + " turned off (Turn Windows features on or off), then restart the PC.";
+                return "Tip: Yathin OS starts faster with " + string.Join(", ", HvFeatures) + " off (Windows features), then a restart.";
             return "Tip: Windows' own virtual-machine layer is on, so Yathin OS starts slowly. Turning off Memory integrity (Core isolation) and Hyper-V, then restarting, makes it much faster.";
         }
 

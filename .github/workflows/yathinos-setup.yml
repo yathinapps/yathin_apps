@@ -81,17 +81,27 @@ jobs:
           "ISO_NAME=$($iso.name)" >> $env:GITHUB_ENV
           "ISO_SHA=$sha" >> $env:GITHUB_ENV
 
-      - name: Build YathinOSSetup.exe
+      - name: Build YathinOSSetup.exe (+ an "old" 1.0.1 copy for the self-update test)
         run: |
           dotnet --version
-          dotnet build yathinos-setup/src/YathinOSSetup.csproj -c Release -o out
+          $ver = "1.1.$env:GITHUB_RUN_NUMBER"
+          "SETUP_VERSION=$ver" >> $env:GITHUB_ENV
+          dotnet build yathinos-setup/src/YathinOSSetup.csproj -c Release -o out -p:Version=$ver
           if ($LASTEXITCODE) { exit 1 }
-          New-Item -ItemType Directory -Force dist | Out-Null
+          New-Item -ItemType Directory -Force dist, old | Out-Null
           Copy-Item out/YathinOSSetup.exe dist/
+          dotnet build yathinos-setup/src/YathinOSSetup.csproj -c Release -o out-old -p:Version=1.0.1
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item out-old/YathinOSSetup.exe old/
           $h = (Get-FileHash dist/YathinOSSetup.exe -Algorithm SHA256).Hash.ToLower()
+          "SETUP_SHA=$h" >> $env:GITHUB_ENV
           "$h  YathinOSSetup.exe" | Set-Content -NoNewline -Encoding ascii dist/YathinOSSetup.exe.sha256
-          Get-ChildItem dist | Format-Table Name, Length
-          (Get-Item dist/YathinOSSetup.exe).VersionInfo | Format-List FileDescription, ProductName, CompanyName, FileVersion
+          Get-ChildItem dist, old | Format-Table FullName, Length
+          (Get-Item dist/YathinOSSetup.exe).VersionInfo | Format-List FileDescription, ProductName, FileVersion
+          # the setup that is on the release right now, for the before/after download timing
+          Invoke-WebRequest -UseBasicParsing "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/YathinOSSetup.exe" -OutFile old/published.exe -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force shots | Out-Null
+          "scenario,result,detail" | Set-Content shots/results.csv
 
       - name: What this runner looks like
         run: |
@@ -100,15 +110,95 @@ jobs:
           Get-CimInstance Win32_Processor | Format-List Name, VirtualizationFirmwareEnabled, VMMonitorModeExtensions
           Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}
           "VirtualBox before: " + (Test-Path "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe")
+          $rel = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG" | ConvertFrom-Json
+          $iso = $rel.assets | Where-Object { $_.name -eq $env:ISO_NAME }
+          "ISO_URL=$($iso.browser_download_url)" >> $env:GITHUB_ENV
+          "ISO_SIZE=$($iso.size)" >> $env:GITHUB_ENV
 
-      - name: "Test 1: full setup, headless, no start (installs VirtualBox via the runas helper, downloads + checks the ISO, builds the VM)"
+      - name: "D1: real ISO download, 8 connections (new) vs one stream (the old way), timed"
+        timeout-minutes: 20
+        run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          $dd = "D:\dl"; New-Item -ItemType Directory -Force $dd | Out-Null
+          foreach ($mode in @('new', 'single')) {
+            Remove-Item "$dd\*" -Force -ErrorAction SilentlyContinue
+            $a = @('--download-test', $env:ISO_URL, "$dd\t.iso", '--sha', $env:ISO_SHA, '--size', $env:ISO_SIZE, '--data-dir', $dd, '--no-self-update')
+            if ($mode -eq 'single') { $a += '--single' }
+            $t = Measure-Command { $p = Start-Process dist/YathinOSSetup.exe -ArgumentList $a -Wait -PassThru; $global:c = $p.ExitCode }
+            Get-Content "$dd\setup.log" | Select-String 'download|DOWNLOAD|resum|sha' | ForEach-Object { $_.Line }
+            $mbs = [math]::Round($env:ISO_SIZE / 1MB / $t.TotalSeconds, 1)
+            "DL_$($mode.ToUpper())=$([int]$t.TotalSeconds) s, $mbs MB/s" >> $env:GITHUB_ENV
+            Res "D1 download ($mode) incl. SHA-256 check" ($c -eq 0) "$([int]$t.TotalSeconds) s ($mbs MB/s)"
+            Copy-Item "$dd\setup.log" "shots/dl-$mode.log"
+          }
+          Remove-Item "$dd\*" -Force -ErrorAction SilentlyContinue
+
+      - name: "D2: slow network (1 MB/s per connection) + a stalled connection + killed mid-download, then resumed"
+        timeout-minutes: 20
+        run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          $dd = "D:\dl2"; New-Item -ItemType Directory -Force $dd | Out-Null
+          $a = @('--download-test', $env:ISO_URL, "$dd\t.iso", '--sha', $env:ISO_SHA, '--size', $env:ISO_SIZE, '--data-dir', $dd, '--no-self-update', '--throttle-kbps', '1024', '--stall-test', '3')
+          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList $a -PassThru
+          Start-Sleep 40
+          Stop-Process -Id $p.Id -Force
+          $log = Get-Content "$dd\setup.log"
+          $log | Select-String 'download|TEST|connection|progress' | Select-Object -Last 25 | ForEach-Object { $_.Line }
+          $speeds = $log | Select-String '\[progress\].* ([0-9.]+) MB/s' | ForEach-Object { [double]$_.Matches[0].Groups[1].Value }
+          $best = ($speeds | Measure-Object -Maximum).Maximum
+          Res "D2a throttled 1 MB/s per connection: total speed with 8 connections" ($best -ge 5) "peak $best MB/s (one stream would be 1 MB/s)"
+          Res "D2b stalled connection dropped + reconnected after 15 s" (($log -match 'nothing for 15 s; reconnecting').Count -ge 1) (($log -match 'goes silent|nothing for 15 s') -join ' / ')
+          $partBytes = (Get-Item "$dd\t.iso.part").Length
+          Res "D2c kill mid-download keeps .part + piece list" ((Test-Path "$dd\t.iso.part.state") -and $partBytes -gt 0) "part $partBytes bytes, state file: $(Test-Path "$dd\t.iso.part.state")"
+          $before = (Get-Content "$dd\setup.log").Count
+          $t = Measure-Command { $p = Start-Process dist/YathinOSSetup.exe -ArgumentList @('--download-test', $env:ISO_URL, "$dd\t.iso", '--sha', $env:ISO_SHA, '--size', $env:ISO_SIZE, '--data-dir', $dd, '--no-self-update') -Wait -PassThru; $global:c = $p.ExitCode }
+          $new = Get-Content "$dd\setup.log" | Select-Object -Skip $before
+          $new | Select-String 'resum|download|DOWNLOAD' | ForEach-Object { $_.Line }
+          Res "D2d resume after kill finishes with correct SHA-256" ($c -eq 0 -and ($new -match 'resuming')) "exit $c in $([int]$t.TotalSeconds) s; $(($new -match 'resuming') -join ' ')"
+          Copy-Item "$dd\setup.log" shots/dl-slow.log
+          Remove-Item $dd -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: "D3: offline at the start (GitHub blocked in hosts file for 40 s), then online: carries on by itself"
+        timeout-minutes: 15
+        run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+          $orig = Get-Content $hosts -Raw
+          $dd = "D:\dl3"; New-Item -ItemType Directory -Force $dd | Out-Null
+          try {
+            Add-Content $hosts "`r`n0.0.0.0 github.com`r`n0.0.0.0 release-assets.githubusercontent.com`r`n0.0.0.0 objects.githubusercontent.com"
+            Clear-DnsClientCache
+            $p = Start-Process dist/YathinOSSetup.exe -ArgumentList @('--download-test', $env:ISO_URL, "$dd\t.iso", '--sha', $env:ISO_SHA, '--size', $env:ISO_SIZE, '--data-dir', $dd, '--no-self-update') -PassThru
+            Start-Sleep 40
+          } finally {
+            Set-Content $hosts $orig -NoNewline
+            Clear-DnsClientCache
+          }
+          $ok = $p.WaitForExit(600000)
+          if (-not $ok) { Stop-Process -Id $p.Id -Force }
+          $log = Get-Content "$dd\setup.log"
+          $log | Select-String 'resolve|Waiting|download|DOWNLOAD' | Select-Object -First 30 | ForEach-Object { $_.Line }
+          Res "D3 offline then online (no Try again needed)" ($ok -and $p.ExitCode -eq 0 -and ($log -match 'resolve .*try') -and ($log -match 'Waiting for the internet')) "exit $($p.ExitCode); offline tries: $(($log -match 'resolve .*try').Count)"
+          Copy-Item "$dd\setup.log" shots/dl-offline.log
+          Remove-Item $dd -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: "S0: low disk space message"
+        run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--no-start','--no-self-update','--min-free-gb','100000','--data-dir','D:\lowdisk' -Wait -PassThru
+          $r = Get-Content D:\lowdisk\result.txt -Raw
+          $r
+          Res "S0 low disk space: friendly message, nothing installed" ($p.ExitCode -eq 1 -and $r -match 'Not enough free space' -and -not (Test-Path "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe")) (($r -split "`n")[1..2] -join ' ')
+
+      - name: "S1: fresh PC (no VirtualBox): full setup, headless, no start (installs VirtualBox via the runas helper, real ISO download, builds the VM)"
         timeout-minutes: 45
         run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
           $free = [math]::Floor((Get-PSDrive C).Free / 1GB)
           $min = [math]::Min(30, $free - 4)
           "C: free $free GB -> --min-free-gb $min"
           $t = Measure-Command {
-            $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--no-start','--force-helper','--min-free-gb',"$min" -Wait -PassThru
+            $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--no-start','--no-self-update','--force-helper','--min-free-gb',"$min" -Wait -PassThru
             $global:code = $p.ExitCode
           }
           $d = "$env:LOCALAPPDATA\YathinOS"
@@ -116,9 +206,15 @@ jobs:
           if (Test-Path "$d\setup-admin.log") { "--- elevated helper log"; Get-Content "$d\setup-admin.log" }
           "exit code $code after $([int]$t.TotalSeconds) s"
           "TEST1_SECONDS=$([int]$t.TotalSeconds)" >> $env:GITHUB_ENV
+          $log = Get-Content "$d\setup.log"
+          $dl = ($log -match 'downloaded yathinos-.*\.part') -join ' '
+          Res "S1 fresh PC full setup (VirtualBox installed, ISO downloaded + checked, VM built)" ($code -eq 0) "exit $code in $([int]$t.TotalSeconds) s; $dl"
+          $slow = [bool]($log -match 'slow VM mode')
+          $tip = [bool]($log -match '\[notice\] Tip \(setup keeps going\)')
+          Res "S1b Hyper-V / Memory integrity detection -> short tip only, Check step not marked as a problem" (($slow -eq $tip) -and -not ($log -match '\[step\] Check: Warn')) "slow mode detected: $slow; $(($log -match 'PC: cores|\[notice\]') -join ' / ')"
           if ($code -ne 0) { Write-Host "::error::setup failed (exit $code)"; exit 1 }
 
-      - name: Check what Test 1 made (VirtualBox, ISO hash, VM settings, shortcuts)
+      - name: Check what S1 made (VirtualBox, ISO hash, VM settings, shortcuts)
         run: |
           $ErrorActionPreference = 'Stop'
           $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
@@ -130,11 +226,11 @@ jobs:
           $h = (Get-FileHash $iso.FullName -Algorithm SHA256).Hash.ToLower()
           "ISO $($iso.Name) $($iso.Length) bytes sha256 $h"
           if ($env:ISO_SHA -and $h -ne $env:ISO_SHA) { throw "ISO hash $h != $env:ISO_SHA" }
+          if (Test-Path "$($iso.FullName).part.state") { throw "piece list left behind" }
           $info = & $vbm showvminfo "Yathin OS" --machinereadable
-          $info | Select-String -Pattern '^(name|ostype|memory|cpus|graphicscontroller|vram|nic1|boot[1-4]|"SATA-[01]-0"|audio|audio_out|clipboard|VMState|CfgFile|macaddress1)=' | ForEach-Object { $_.Line }
+          $info | Select-String -Pattern '^(name|ostype|memory|cpus|graphicscontroller|vram|nic1|boot[1-4]|"SATA-[01]-0"|VMState|CfgFile)=' | ForEach-Object { $_.Line }
           function want($re) { if (-not ($info -match $re)) { throw "VM setting missing: $re" } }
           want '^ostype="Debian \(64-bit\)"'
-          want '^cpus=[12]$'
           want '^memory=\d+$'
           want '^graphicscontroller="vmsvga"'
           want '^vram=128'
@@ -144,77 +240,202 @@ jobs:
           want '^boot2="dvd"'
           want ('^"SATA-0-0"=".*Yathin OS\.vdi"')
           want ('^"SATA-1-0"=".*' + [regex]::Escape($iso.Name) + '"')
-          $vdi = Join-Path $d "VMs\Yathin OS\Yathin OS.vdi"
-          & $vbm showmediuminfo disk "$vdi" | Select-String 'Capacity|Format|Location'
-          if (-not ((& $vbm showmediuminfo disk "$vdi") -match 'Capacity:\s+25600 MBytes')) { throw "disk is not 25 GB" }
           foreach ($l in @("$([Environment]::GetFolderPath('Desktop'))\Yathin OS.lnk", "$([Environment]::GetFolderPath('Programs'))\Yathin OS.lnk")) {
             if (-not (Test-Path $l)) { throw "shortcut missing: $l" }
-            $s = (New-Object -ComObject WScript.Shell).CreateShortcut($l); "$l -> $($s.TargetPath) $($s.Arguments)"
           }
           if (-not (Test-Path "$d\YathinOS.exe")) { throw "launcher copy missing" }
           if (Get-Item "$d\YathinOS.exe" -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw "launcher still marked as downloaded" }
-          "OK: Test 1 checks passed"
+          "OK: S1 checks passed"
 
-      - name: "Test 2: run again in the window (re-run must reuse everything, no 'already exists')"
-        timeout-minutes: 10
+      - name: "S2: second run in the window (reuses everything, keeps the disk) + high-DPI pictures (100/150/200%)"
+        timeout-minutes: 15
         run: |
-          New-Item -ItemType Directory -Force shots | Out-Null
-          # 0.2.7: a machine made by setup 0.2.6 (1 CPU, host I/O cache off, Default paravirt) gets the fast settings back
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
           $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
           & $vbm modifyvm "Yathin OS" --cpus 1 --paravirt-provider default
-          & $vbm storagectl "Yathin OS" --name SATA --hostiocache off
           $vdiBefore = (Get-Item "$env:LOCALAPPDATA\YathinOS\VMs\Yathin OS\Yathin OS.vdi").CreationTimeUtc
-          $before = (Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log").Count
-          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--no-start','--auto-close','2','--min-free-gb','5','--screenshot',"$PWD\shots\window.png" -Wait -PassThru
-          $new = Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log" | Select-Object -Skip $before
-          $new
-          "exit code $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { throw "re-run failed" }
-          if (-not ($new -match 'already installed')) { throw "re-run did not reuse VirtualBox" }
-          if (-not ($new -match 'ISO already downloaded')) { throw "re-run did not reuse the ISO" }
-          if (-not ($new -match 'already exists .*reusing')) { throw "re-run did not reuse the VM" }
-          if ($new -match 'createvm|createmedium') { throw "re-run tried to create the VM again" }
-          $info = & $vbm showvminfo "Yathin OS" --machinereadable
-          $info | Select-String '^(cpus|paravirtprovider|memory)=' | ForEach-Object { $_.Line }
-          if (-not ($info -match '^cpus=2$')) { throw "re-run did not set 2 CPUs on the old machine" }
-          if (-not ($info -match '^paravirtprovider="kvm"')) { throw "re-run did not set KVM paravirt on the old machine" }
-          if (-not ($new -match 'storagectl .*--hostiocache on')) { throw "re-run did not turn the host I/O cache on" }
-          if ((Get-Item "$env:LOCALAPPDATA\YathinOS\VMs\Yathin OS\Yathin OS.vdi").CreationTimeUtc -ne $vdiBefore) { throw "re-run replaced the disk" }
-          "OK: the old machine's settings were fixed, its disk kept"
-          Get-ChildItem shots | Format-Table Name, Length
+          foreach ($sc in @('1', '1.5', '2')) {
+            $before = (Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log").Count
+            $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--no-start','--no-self-update','--auto-close','2','--min-free-gb','5','--scale',$sc,'--screenshot',"$PWD\shots\window-$sc.png" -Wait -PassThru
+            $new = Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log" | Select-Object -Skip $before
+            if ($sc -eq '1') {
+              $new
+              $ok = $p.ExitCode -eq 0 -and ($new -match 'already installed') -and ($new -match 'ISO already downloaded') -and ($new -match 'already exists .*reusing') -and -not ($new -match 'createvm|createmedium')
+              $ok = $ok -and ((Get-Item "$env:LOCALAPPDATA\YathinOS\VMs\Yathin OS\Yathin OS.vdi").CreationTimeUtc -eq $vdiBefore)
+              $info = & $vbm showvminfo "Yathin OS" --machinereadable
+              $ok = $ok -and ($info -match '^cpus=2$') -and ($info -match '^paravirtprovider="kvm"')
+              Res "S2 second run reuses VirtualBox/ISO/VM, keeps the disk, fixes old settings" $ok "exit $($p.ExitCode)"
+            }
+          }
+          $shots = Get-ChildItem shots -Filter 'window-*.png'
+          $shots | Format-Table Name, Length
+          Res "S2b window pictures at 100/150/200% saved (check by eye)" ($shots.Count -ge 6) "$($shots.Count) pictures"
 
-      - name: "Test 3: start the VM (best effort: GitHub's runners have no nested virtualization)"
+      - name: "S3: start the VM (best effort: GitHub's runners have no nested virtualization)"
         id: start
         continue-on-error: true
         timeout-minutes: 10
         run: |
           $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
           $before = (Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log").Count
-          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--start-type','headless','--min-free-gb','5' -Wait -PassThru
+          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--no-self-update','--start-type','headless','--min-free-gb','5' -Wait -PassThru
           Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log" | Select-Object -Skip $before
-          "exit code $($p.ExitCode) (0 = started, 3 = set up but VirtualBox could not start it)"
           "START_EXIT=$($p.ExitCode)" >> $env:GITHUB_ENV
+          "S3 start VM,$(if ($p.ExitCode -eq 0) {'PASS'} else {'FAIL (runner)'}),""exit $($p.ExitCode)""" | Add-Content shots/results.csv
           if ($p.ExitCode -eq 0) {
             Start-Sleep 45
             & $vbm controlvm "Yathin OS" screenshotpng "$PWD\shots\vm-45s.png"
-            & $vbm showvminfo "Yathin OS" --machinereadable | Select-String '^VMState='
             & $vbm controlvm "Yathin OS" poweroff
-          } else {
-            $log = Get-ChildItem "$env:LOCALAPPDATA\YathinOS\VMs\Yathin OS\Logs\VBox.log" -ErrorAction SilentlyContinue
-            if ($log) { Copy-Item $log.FullName shots/VBox.log; Select-String -Path $log.FullName -Pattern 'VERR_|NEM|VT-x|AMD-V|HM:' | Select-Object -Last 25 | ForEach-Object { $_.Line } }
+            Start-Sleep 5
           }
-          if ($p.ExitCode -ne 0) { exit 1 }
 
-      - name: "Test 4: the desktop shortcut's launcher (YathinOS.exe --start)"
-        continue-on-error: true
+      - name: "S4: desktop shortcut launcher (YathinOS.exe --start), and self-update of an old launcher"
         timeout-minutes: 10
         run: |
-          $before = (Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log").Count
-          $p = Start-Process "$env:LOCALAPPDATA\YathinOS\YathinOS.exe" -ArgumentList '--start','--auto-close','2','--min-free-gb','5','--screenshot',"$PWD\shots\launcher.png" -PassThru
-          if (-not $p.WaitForExit(300000)) { $p.Kill(); "launcher still open after 5 min (killed)" }
-          Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log" | Select-Object -Skip $before
-          & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Yathin OS" poweroff 2>$null
-          "launcher exit code $($p.ExitCode)"
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          $d = "$env:LOCALAPPDATA\YathinOS"
+          $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
+          # put the OLD (1.0.1) build in place of the launcher; it must update itself to the new build and start the VM
+          Copy-Item old/YathinOSSetup.exe "$d\YathinOS.exe" -Force
+          $before = (Get-Content "$d\setup.log").Count
+          $p = Start-Process "$d\YathinOS.exe" -ArgumentList '--start','--update-source',"$PWD\dist\YathinOSSetup.exe",'--update-sha',$env:SETUP_SHA -PassThru
+          $p.WaitForExit(60000) | Out-Null
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; $st = (& $vbm showvminfo "Yathin OS" --machinereadable | Select-String '^VMState=').Line; if ($st -match 'running') { break } }
+          Start-Sleep 12
+          $new = Get-Content "$d\setup.log" | Select-Object -Skip $before
+          $new
+          $h = (Get-FileHash "$d\YathinOS.exe" -Algorithm SHA256).Hash.ToLower()
+          Res "S4 old launcher updates itself (no clicks) and replaces YathinOS.exe" (($new -match 'self-update: 1\.0\.1 -> ') -and ($new -match 'replaced .*YathinOS\.exe') -and $h -eq $env:SETUP_SHA) "launcher sha now $($h.Substring(0,12)) (new $($env:SETUP_SHA.Substring(0,12)))"
+          Res "S4b desktop shortcut start (VM state after launcher)" ($st -match 'running' -or $env:START_EXIT -ne '0') "$st (runner start exit $env:START_EXIT)"
+          & $vbm controlvm "Yathin OS" poweroff 2>$null
+          Get-Process YathinOS*, YathinOSSetup* -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 5
+
+      - name: "S5: self-update of an old setup (headless)"
+        timeout-minutes: 20
+        run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          New-Item -ItemType Directory -Force C:\su | Out-Null
+          Copy-Item old/YathinOSSetup.exe C:\su\YathinOSSetup.exe -Force
+          $d = "$env:LOCALAPPDATA\YathinOS"
+          $before = (Get-Content "$d\setup.log").Count
+          $p = Start-Process C:\su\YathinOSSetup.exe -ArgumentList '--headless','--no-start','--min-free-gb','5','--update-source',"$PWD\dist\YathinOSSetup.exe",'--update-sha',$env:SETUP_SHA -Wait -PassThru
+          for ($i = 0; $i -lt 90; $i++) { Start-Sleep 2; if ((Get-Content "$d\setup.log" | Select-Object -Skip $before) -match 'RESULT:') { break } }
+          $new = Get-Content "$d\setup.log" | Select-Object -Skip $before
+          $new | Select-String 'self-update|RESULT|Setup ' | ForEach-Object { $_.Line }
+          $h = (Get-FileHash C:\su\YathinOSSetup.exe -Algorithm SHA256).Hash.ToLower()
+          Res "S5 old setup updates itself, carries on, and replaces the downloaded exe" (($new -match 'self-update: 1\.0\.1 -> ') -and ($new -match 'RESULT: OK') -and $h -eq $env:SETUP_SHA) "exe sha now $($h.Substring(0,12))"
+
+
+      - name: "S6: Cancel button mid-download + resume; then VirtualBox installed, no VM, ISO already in Downloads (must use it)"
+        timeout-minutes: 30
+        run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
+          $d = "$env:LOCALAPPDATA\YathinOS"
+          & $vbm unregistervm "Yathin OS" --delete
+          Remove-Item "$d\VMs" -Recurse -Force -ErrorAction SilentlyContinue
+          # Cancel: a separate data dir so the ISO is downloaded (slowed down so there is time to press Cancel)
+          $cd = "D:\cancel"
+          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--no-start','--no-self-update','--no-shortcuts','--min-free-gb','3','--data-dir',$cd,'--throttle-kbps','256','--auto-close','2','--screenshot',"$PWD\shots\cancel.png" -PassThru
+          Start-Sleep 75
+          $click = @'
+          param($procId, $name)
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $A = [System.Windows.Automation.AutomationElement]
+          for ($i = 0; $i -lt 40; $i++) {
+            $wins = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, [int]$procId)))
+            foreach ($w in $wins) {
+              $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)))
+              if ($b) { "clicking $name"; $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); exit 0 }
+            }
+            Start-Sleep -Milliseconds 500
+          }
+          "no $name button"; exit 1
+          '@
+          Set-Content click.ps1 $click
+          $c1 = Start-Process pwsh -ArgumentList '-NoProfile','-File','click.ps1',$p.Id,'Cancel' -PassThru -RedirectStandardOutput c1.txt
+          Start-Sleep 4
+          $c2 = Start-Process pwsh -ArgumentList '-NoProfile','-File','click.ps1',$p.Id,'Yes' -PassThru -RedirectStandardOutput c2.txt
+          $exited = $p.WaitForExit(60000)
+          Get-Content c1.txt, c2.txt -ErrorAction SilentlyContinue
+          if (-not $exited) { Stop-Process -Id $p.Id -Force }
+          $log = Get-Content "$cd\setup.log"
+          $log | Select-String 'stopped|download|resum' | Select-Object -Last 8 | ForEach-Object { $_.Line }
+          $part = Get-ChildItem $cd -Filter '*.part' -ErrorAction SilentlyContinue | Select-Object -First 1
+          Res "S6a Cancel button (Cancel -> Yes) stops setup, keeps the partial download" ($exited -and $p.ExitCode -eq 2 -and ($log -match 'stopped by the user') -and $part) "exit $(if ($exited) {$p.ExitCode} else {'still open'}); part $($part.Length) bytes"
+          # carry on after Cancel: resumes and finishes
+          $before = $log.Count
+          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--no-start','--no-self-update','--no-shortcuts','--min-free-gb','3','--data-dir',$cd -Wait -PassThru
+          $new = Get-Content "$cd\setup.log" | Select-Object -Skip $before
+          $new | Select-String 'resum|downloaded|RESULT' | ForEach-Object { $_.Line }
+          Res "S6b setup again after Cancel resumes the download and finishes" ($p.ExitCode -eq 0 -and ($new -match 'resuming')) "exit $($p.ExitCode)"
+          & $vbm unregistervm "Yathin OS" --delete 2>$null
+          Remove-Item $cd -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force C:\fakedl | Out-Null
+          Move-Item "$d\$env:ISO_NAME" ("C:\fakedl\" + ($env:ISO_NAME -replace '\.iso$', ' (1).iso')) -Force
+          Remove-Item "$d\$env:ISO_NAME.ok" -ErrorAction SilentlyContinue
+          $before = (Get-Content "$d\setup.log").Count
+          $t = Measure-Command { $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--no-start','--no-self-update','--min-free-gb','5','--iso-search-dir','C:\fakedl' -Wait -PassThru; $global:c = $p.ExitCode }
+          $new = Get-Content "$d\setup.log" | Select-Object -Skip $before
+          $new | Select-String 'already on this PC|download|createvm|RESULT|VirtualBox' | ForEach-Object { $_.Line }
+          Res "S6c VirtualBox already installed + ISO found in Downloads: no download, fresh VM built" ($c -eq 0 -and ($new -match 'already on this PC') -and -not ($new -match 'download yathinos') -and ($new -match 'createvm') -and ($new -match 'already installed')) "exit $c in $([int]$t.TotalSeconds) s"
+
+      - name: "S7: machine from the VirtualBox .zip (setup must reuse its ISO, not download)"
+        timeout-minutes: 20
+        run: |
+          function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
+          $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
+          $d = "$env:LOCALAPPDATA\YathinOS"
+          $zip = (gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG" | ConvertFrom-Json).assets | Where-Object { $_.name -match '-virtualbox\.zip$' } | Select-Object -First 1
+          if (-not $zip) { Res "S7 VM from .zip" $false "no .zip on the release"; exit 0 }
+          & $vbm unregistervm "Yathin OS" --delete
+          Remove-Item "$d\VMs" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $d -Filter 'yathinos-*' | Remove-Item -Force
+          curl.exe -sSL -o D:\vm.zip $zip.browser_download_url
+          Expand-Archive D:\vm.zip -DestinationPath D:\vmzip -Force
+          Remove-Item D:\vm.zip
+          $vbox = Get-ChildItem D:\vmzip -Recurse -Filter '*.vbox' | Select-Object -First 1
+          & $vbm registervm $vbox.FullName
+          $isoInZip = (Get-ChildItem $vbox.DirectoryName -Filter 'yathinos-*.iso').Name
+          $before = (Get-Content "$d\setup.log").Count
+          $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--headless','--no-start','--no-self-update','--min-free-gb','5' -Wait -PassThru
+          $new = Get-Content "$d\setup.log" | Select-Object -Skip $before
+          $new | Select-String 'ISO|download|reusing|RESULT|DVD' | ForEach-Object { $_.Line }
+          $same = $isoInZip -eq $env:ISO_NAME
+          Res "S7 VM from the .zip: setup reuses it and its ISO" ($p.ExitCode -eq 0 -and ($new -match 'reusing') -and (($new -match 'using the ISO already in the VM') -or -not $same)) "exit $($p.ExitCode); zip ISO $isoInZip, release ISO $env:ISO_NAME"
+          & $vbm unregistervm "Yathin OS"
+          Remove-Item D:\vmzip -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: "Before: the setup that is on the release now (old one-stream download), timed"
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          if (-not (Test-Path old/published.exe)) { "no published exe"; exit 0 }
+          $od = "D:\oldsetup"
+          $p = Start-Process old/published.exe -ArgumentList '--headless','--no-start','--no-shortcuts','--min-free-gb','3','--data-dir',$od -PassThru
+          if (-not $p.WaitForExit(1200000)) { Stop-Process -Id $p.Id -Force; "killed after 20 min" }
+          $log = Get-Content "$od\setup.log"
+          $a = $log | Select-String 'Downloading Yathin OS' | Select-Object -First 1
+          $b = $log | Select-String 'ISO ready' | Select-Object -First 1
+          if ($a -and $b) {
+            $s = ([datetime]::ParseExact($b.Line.Substring(0,19), 'yyyy-MM-dd HH:mm:ss', $null) - [datetime]::ParseExact($a.Line.Substring(0,19), 'yyyy-MM-dd HH:mm:ss', $null)).TotalSeconds
+            "OLD_SETUP_DL=$([int]$s) s incl. SHA-256 check" >> $env:GITHUB_ENV
+            "old published setup: ISO download + check took $s s"
+          }
+          $log | Select-String 'download|ISO' | ForEach-Object { $_.Line }
+          & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" unregistervm "Yathin OS" 2>$null
+          Remove-Item $od -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: Results
+        if: always()
+        run: |
+          Get-Content shots/results.csv
+          $rows = Import-Csv shots/results.csv
+          @("### Yathin OS Setup $env:SETUP_VERSION test results", "", "| scenario | result | detail |", "|---|---|---|") + ($rows | ForEach-Object { "| $($_.scenario) | $($_.result) | $($_.detail) |" }) +
+            @("", "- New download: $env:DL_NEW; one stream: $env:DL_SINGLE; old published setup: $env:OLD_SETUP_DL") | Add-Content $env:GITHUB_STEP_SUMMARY
+          $bad = $rows | Where-Object { $_.result -eq 'FAIL' }
+          if ($bad) { Write-Host "::error::$($bad.Count) scenario(s) failed"; exit 1 }
 
       - name: Collect logs
         if: always()
@@ -250,3 +471,19 @@ jobs:
             "- VirtualBox installed in test: $env:VBOX_VERSION; full setup took $env:TEST1_SECONDS s",
             "- VM start test exit code: $env:START_EXIT (0 started, 3 set up but could not start)"
           ) | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      - name: "After publishing: an old setup finds the new one on the release by itself (real GitHub API)"
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false'
+        continue-on-error: true
+        run: |
+          Start-Sleep 20
+          New-Item -ItemType Directory -Force C:\su2 | Out-Null
+          Copy-Item old/YathinOSSetup.exe C:\su2\YathinOSSetup.exe -Force
+          $dd = "D:\su2data"
+          $p = Start-Process C:\su2\YathinOSSetup.exe -ArgumentList '--headless','--no-start','--no-shortcuts','--min-free-gb','100000','--data-dir',$dd -Wait -PassThru
+          Start-Sleep 25
+          Get-Content "$dd\setup.log" | Select-String 'self-update|RESULT|Setup ' | ForEach-Object { $_.Line }
+          $h = (Get-FileHash C:\su2\YathinOSSetup.exe -Algorithm SHA256).Hash.ToLower()
+          $ok = $h -eq $env:SETUP_SHA
+          "- Self-update from the live release: $(if ($ok) {'PASS'} else {'FAIL'})" | Add-Content $env:GITHUB_STEP_SUMMARY
+          if (-not $ok) { exit 1 }

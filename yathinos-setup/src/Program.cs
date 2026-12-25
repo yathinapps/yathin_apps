@@ -24,6 +24,14 @@ namespace YathinOS
     {
         public bool Headless, NoStart, StartOnly, NoShortcuts, InstallPrereqs, ForceHelper;
         public string StartType = "gui", DataDir, VcRedist, VBoxInstaller, ResultFile, Screenshot;
+        // self-update (see SelfUpdate.cs)
+        public bool NoSelfUpdate, Updated;
+        public int WaitPid;
+        public string Replace, UpdateSource, UpdateSha;
+        // tests
+        public string DownloadTestUrl, DownloadTestDest, DownloadTestSha, IsoSearchDir;
+        public long DownloadTestSize;
+        public double Scale;
         public double MinFreeGb = 30;
         public int AutoClose = -1;
 
@@ -50,6 +58,22 @@ namespace YathinOS
                     case "--vcredist": o.VcRedist = Next(); break;
                     case "--vbox": o.VBoxInstaller = Next(); break;
                     case "--result": o.ResultFile = Next(); break;
+                    case "--no-self-update": o.NoSelfUpdate = true; break;
+                    case "--updated": o.Updated = true; break;
+                    case "--wait-pid": int.TryParse(Next(), out o.WaitPid); break;
+                    case "--replace": o.Replace = Next(); break;
+                    case "--update-source": o.UpdateSource = Next(); break;
+                    case "--update-sha": o.UpdateSha = Next(); break;
+                    case "--download-test": o.DownloadTestUrl = Next(); o.DownloadTestDest = Next(); break;
+                    case "--sha": o.DownloadTestSha = Next(); break;
+                    case "--size": long.TryParse(Next(), out o.DownloadTestSize); break;
+                    case "--single": Dl.ForceSingle = true; break;
+                    case "--connections": int.TryParse(Next(), out Dl.Connections); break;
+                    case "--throttle-kbps": { long k; long.TryParse(Next(), out k); Dl.TestThrottleBps = k * 1024; break; }
+                    case "--stall-test": { long m; long.TryParse(Next(), out m); Dl.TestStallAt = m << 20; break; }
+                    case "--give-up-seconds": int.TryParse(Next(), out Dl.GiveUpSeconds); break;
+                    case "--iso-search-dir": o.IsoSearchDir = Next(); break;
+                    case "--scale": double.TryParse(Next(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out o.Scale); break;
                 }
             }
             if (string.IsNullOrEmpty(o.DataDir))
@@ -61,6 +85,19 @@ namespace YathinOS
 
     static class Program
     {
+        static void CleanUpdates(Options o)
+        {
+            try
+            {
+                string dir = Path.Combine(o.DataDir, "update");
+                if (!Directory.Exists(dir)) return;
+                string self = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                foreach (var f in Directory.GetFiles(dir))
+                    if (!string.Equals(Path.GetFullPath(f), Path.GetFullPath(self), StringComparison.OrdinalIgnoreCase)) { try { File.Delete(f); } catch { } }
+            }
+            catch { }
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -75,8 +112,17 @@ namespace YathinOS
             Log.Info($"Yathin OS Setup {typeof(Program).Assembly.GetName().Version} args: {string.Join(" ", args)}");
             Log.Info($"Windows {Environment.OSVersion.Version}, 64-bit OS: {Environment.Is64BitOperatingSystem}, 64-bit process: {Environment.Is64BitProcess}, admin: {Prereqs.IsAdmin()}");
 
+            if (o.Updated) SelfUpdate.FinishUpdate(o);
+            else CleanUpdates(o);
+
+            if (o.DownloadTestUrl != null)
+                return HeadlessRunner.DownloadTest(o);
             if (o.Headless)
+            {
+                // CI runs headless with --no-self-update; a headless run asked to update (test) does it here
+                if (!o.NoSelfUpdate && SelfUpdate.TryRelaunch(o, args, CancellationToken.None)) return 0;
                 return HeadlessRunner.Run(o);
+            }
 
             bool created;
             using (var mutex = new Mutex(true, @"Local\YathinOSSetup", out created))
@@ -93,12 +139,13 @@ namespace YathinOS
                 Application.SetCompatibleTextRenderingDefault(false);
                 if (o.StartOnly)
                 {
-                    var lf = new LaunchForm(o);
+                    var lf = new LaunchForm(o, args);
                     Application.Run(lf);
                     if (!lf.NeedsSetup) return 0;
                     o.StartOnly = false;
+                    o.NoSelfUpdate = true;   // the launcher already checked
                 }
-                var f = new MainForm(o);
+                var f = new MainForm(o, args);
                 Application.Run(f);
                 return f.ExitCode;
             }
@@ -107,6 +154,35 @@ namespace YathinOS
 
     static class HeadlessRunner
     {
+        /// <summary>--download-test URL DEST [--sha X] [--size N] [--single] [--connections N] [--throttle-kbps N] [--stall-test MB]</summary>
+        public static int DownloadTest(Options o)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            string last = "";
+            long lastLog = 0;
+            try
+            {
+                Net.Download(o.DownloadTestUrl, o.DownloadTestDest, o.DownloadTestSize, o.DownloadTestSha, CancellationToken.None,
+                    p =>
+                    {
+                        string t = Engine.ProgressText(p);
+                        if (sw.ElapsedMilliseconds - lastLog >= 5000 || (p.State != "downloading" && t != last)) { lastLog = sw.ElapsedMilliseconds; Log.Info("[progress] " + t); Console.WriteLine(t); }
+                        last = t;
+                    }, null);
+                double s = sw.Elapsed.TotalSeconds;
+                long len = new FileInfo(o.DownloadTestDest).Length;
+                Log.Info($"DOWNLOAD-TEST OK {len} bytes in {s:0.0} s = {len / s / 1048576:0.0} MB/s");
+                File.WriteAllText(Path.Combine(o.DataDir, "result.txt"), $"ok {len} {s:0.0}\n");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("DOWNLOAD-TEST FAILED: " + ex);
+                File.WriteAllText(Path.Combine(o.DataDir, "result.txt"), "failed\n" + ex.Message + "\n");
+                return 1;
+            }
+        }
+
         class LogUi : IUi
         {
             public void StepChanged(Step s, StepState st) => Log.Info($"[step] {s}: {st}");

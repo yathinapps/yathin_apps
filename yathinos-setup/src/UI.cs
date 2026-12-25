@@ -95,6 +95,9 @@ namespace YathinOS
         readonly Label head, detail, prog, footer;
         readonly BigBar bar;
         readonly FlowLayoutPanel notices, buttons;
+        readonly Panel header;
+        readonly TableLayoutPanel steps;
+        bool fitting, compact;
         readonly Button btnMain, btnCancel;
         readonly LinkLabel logLink;
         readonly Label[] stepGlyph = new Label[5], stepText = new Label[5];
@@ -130,7 +133,7 @@ namespace YathinOS
             Controls.Add(root);
 
             // header
-            var header = new Panel { Size = new Size(W + S(56), S(96)), Margin = Padding.Empty, BackColor = Theme.Night };
+            header = new Panel { Size = new Size(W + S(56), S(96)), Margin = Padding.Empty, BackColor = Theme.Night };
             header.Paint += (s, e) =>
             {
                 var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -138,9 +141,21 @@ namespace YathinOS
                 using (var b2 = new SolidBrush(Color.FromArgb(80, 79, 70, 229))) g.FillEllipse(b2, header.Width * 0.55f, -header.Height * 0.9f, header.Width * 0.6f, header.Height * 2f);
                 using (var b3 = new SolidBrush(Color.FromArgb(60, 8, 145, 178))) g.FillEllipse(b3, header.Width * 0.3f, header.Height * 0.4f, header.Width * 0.5f, header.Height * 1.6f);
                 var logo = Theme.Logo();
-                if (logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(logo, S(28), S(18), S(60), S(60)); logo.Dispose(); }
-                using (var tf = Theme.F(20, FontStyle.Bold)) TextRenderer.DrawText(g, "Yathin OS", tf, new Point(S(100), S(16)), Color.White);
-                using (var sf = Theme.F(10)) TextRenderer.DrawText(g, "Setup  ·  a Yathin Looops app", sf, new Point(S(103), S(56)), Color.FromArgb(233, 213, 255));
+                int ls = compact ? header.Height - S(16) : S(60), ly = (header.Height - ls) / 2;
+                if (logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(logo, S(28), ly, ls, ls); logo.Dispose(); }
+                if (compact)
+                {
+                    using (var tf = Theme.F(15, FontStyle.Bold))
+                    {
+                        var sz = TextRenderer.MeasureText(g, "Yathin OS Setup", tf);
+                        TextRenderer.DrawText(g, "Yathin OS Setup", tf, new Point(S(28) + ls + S(12), (header.Height - sz.Height) / 2), Color.White);
+                    }
+                }
+                else
+                {
+                    using (var tf = Theme.F(20, FontStyle.Bold)) TextRenderer.DrawText(g, "Yathin OS", tf, new Point(S(100), S(16)), Color.White);
+                    using (var sf = Theme.F(10)) TextRenderer.DrawText(g, "Setup  ·  a Yathin Looops app", sf, new Point(S(103), S(56)), Color.FromArgb(233, 213, 255));
+                }
             };
             root.Controls.Add(header);
 
@@ -153,7 +168,7 @@ namespace YathinOS
             prog = new Label { AutoSize = true, MaximumSize = new Size(W, 0), ForeColor = Theme.Muted, Font = Theme.F(9), Margin = new Padding(0, 0, 0, S(14)), Text = " " };
             body.Controls.AddRange(new Control[] { head, detail, bar, prog });
 
-            var steps = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 0, 0, S(8)) };
+            steps = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 0, 0, S(8)) };
             steps.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(30)));
             steps.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             for (int i = 0; i < 5; i++)
@@ -187,7 +202,27 @@ namespace YathinOS
                 Text = "Yathin OS is free. Made by Yathin Pedamallu, a 10-year-old, for Yathin Looops. Setup also installs VirtualBox, a free app by Oracle." };
             body.Controls.Add(footer);
 
-            Shown += (s, e) => StartRun();
+            Shown += (s, e) => { FitToScreen(); StartRun(); };
+            Layout += (s, e) => FitToScreen();
+        }
+
+        /// <summary>Small screens (e.g. 1366×768 at 125-150%): make the window shorter so the buttons stay on screen —
+        /// drop the footer, then a slimmer header, then the step list (the bar and headline still show progress).</summary>
+        void FitToScreen()
+        {
+            if (fitting || !IsHandleCreated || IsDisposed) return;
+            fitting = true;
+            try
+            {
+                var wa = Screen.FromControl(this).WorkingArea;
+                if (Height > wa.Height && footer.Visible) { footer.Visible = false; PerformLayout(); }
+                if (Height > wa.Height && !compact) { compact = true; header.Height = S(56); header.Invalidate(); PerformLayout(); }
+                if (Height > wa.Height && steps.Visible) { steps.Visible = false; PerformLayout(); }
+                if (Top + Height > wa.Bottom || Top < wa.Top) Top = Math.Max(wa.Top, wa.Bottom - Height);
+                if (Left + Width > wa.Right || Left < wa.Left) Left = Math.Max(wa.Left, wa.Right - Width);
+            }
+            catch { }
+            finally { fitting = false; }
         }
 
         Button MakeButton(string text, bool primary)

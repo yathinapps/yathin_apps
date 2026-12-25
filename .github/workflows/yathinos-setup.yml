@@ -247,14 +247,14 @@ jobs:
           if (Get-Item "$d\YathinOS.exe" -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw "launcher still marked as downloaded" }
           "OK: S1 checks passed"
 
-      - name: "S2: second run in the window (reuses everything, keeps the disk) + high-DPI pictures (100/150/200%)"
+      - name: "S2: second run in the window (reuses everything, keeps the disk) + high-DPI pictures (100/125/150/175% on the runner's 1024x768 screen)"
         timeout-minutes: 15
         run: |
           function Res($n, $ok, $d) { "$n,$(if ($ok) {'PASS'} else {'FAIL'}),""$d""" | Add-Content shots/results.csv; "$n -> $ok : $d" }
           $vbm = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
           & $vbm modifyvm "Yathin OS" --cpus 1 --paravirt-provider default
           $vdiBefore = (Get-Item "$env:LOCALAPPDATA\YathinOS\VMs\Yathin OS\Yathin OS.vdi").CreationTimeUtc
-          foreach ($sc in @('1', '1.5', '2')) {
+          foreach ($sc in @('1', '1.25', '1.5', '1.75')) {
             $before = (Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log").Count
             $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--no-start','--no-self-update','--auto-close','2','--min-free-gb','5','--scale',$sc,'--screenshot',"$PWD\shots\window-$sc.png" -Wait -PassThru
             $new = Get-Content "$env:LOCALAPPDATA\YathinOS\setup.log" | Select-Object -Skip $before
@@ -269,7 +269,7 @@ jobs:
           }
           $shots = Get-ChildItem shots -Filter 'window-*.png'
           $shots | Format-Table Name, Length
-          Res "S2b window pictures at 100/150/200% saved (check by eye)" ($shots.Count -ge 6) "$($shots.Count) pictures"
+          Res "S2b window pictures at 100-175% saved (check by eye)" ($shots.Count -ge 8) "$($shots.Count) pictures"
 
       - name: "S3: start the VM (best effort: GitHub's runners have no nested virtualization)"
         id: start
@@ -305,7 +305,7 @@ jobs:
           $new = Get-Content "$d\setup.log" | Select-Object -Skip $before
           $new
           $h = (Get-FileHash "$d\YathinOS.exe" -Algorithm SHA256).Hash.ToLower()
-          Res "S4 old launcher updates itself (no clicks) and replaces YathinOS.exe" (($new -match 'self-update: 1\.0\.1 -> ') -and ($new -match 'replaced .*YathinOS\.exe') -and $h -eq $env:SETUP_SHA) "launcher sha now $($h.Substring(0,12)) (new $($env:SETUP_SHA.Substring(0,12)))"
+          Res "S4 old launcher updates itself (no clicks) and replaces YathinOS.exe" (($new -match 'self-update: 1\.0\.1(\.0)? -> ') -and ($new -match 'replaced .*YathinOS\.exe') -and $h -eq $env:SETUP_SHA) "launcher sha now $($h.Substring(0,12)) (new $($env:SETUP_SHA.Substring(0,12)))"
           Res "S4b desktop shortcut start (VM state after launcher)" ($st -match 'running' -or $env:START_EXIT -ne '0') "$st (runner start exit $env:START_EXIT)"
           & $vbm controlvm "Yathin OS" poweroff 2>$null
           Get-Process YathinOS*, YathinOSSetup* -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -324,7 +324,7 @@ jobs:
           $new = Get-Content "$d\setup.log" | Select-Object -Skip $before
           $new | Select-String 'self-update|RESULT|Setup ' | ForEach-Object { $_.Line }
           $h = (Get-FileHash C:\su\YathinOSSetup.exe -Algorithm SHA256).Hash.ToLower()
-          Res "S5 old setup updates itself, carries on, and replaces the downloaded exe" (($new -match 'self-update: 1\.0\.1 -> ') -and ($new -match 'RESULT: OK') -and $h -eq $env:SETUP_SHA) "exe sha now $($h.Substring(0,12))"
+          Res "S5 old setup updates itself, carries on, and replaces the downloaded exe" (($new -match 'self-update: 1\.0\.1(\.0)? -> ') -and ($new -match 'RESULT: OK') -and $h -eq $env:SETUP_SHA) "exe sha now $($h.Substring(0,12))"
 
 
       - name: "S6: Cancel button mid-download + resume; then VirtualBox installed, no VM, ISO already in Downloads (must use it)"
@@ -346,7 +346,10 @@ jobs:
           for ($i = 0; $i -lt 40; $i++) {
             $wins = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, [int]$procId)))
             foreach ($w in $wins) {
-              $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)))
+              $c1 = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)
+              $c2 = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+              $cond = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($c1, $c2))
+              $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
               if ($b) { "clicking $name"; $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); exit 0 }
             }
             Start-Sleep -Milliseconds 500

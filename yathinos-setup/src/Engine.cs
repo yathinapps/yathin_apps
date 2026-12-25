@@ -410,9 +410,10 @@ namespace YathinOS
         string EnsureIso()
         {
             ct.ThrowIfCancellationRequested();
-            ui.StepChanged(Step.Download, StepState.Active);
             string path = Path.Combine(o.DataDir, iso.Name), marker = path + ".ok";
             ui.Status("Downloading Yathin OS…", $"Yathin OS {iso.Version ?? ""} is about {Mb(iso.Size)}. You can keep using your PC while it downloads.".Replace("  ", " "));
+            ui.Progress(0, "Starting…");
+            ui.StepChanged(Step.Download, StepState.Active);
             // The "Yathin OS" machine from the VirtualBox .zip already has this ISO next to it: use that copy in place
             // (checked once) instead of downloading 1.5 GB again
             if (!File.Exists(path) && VBoxManage != null)

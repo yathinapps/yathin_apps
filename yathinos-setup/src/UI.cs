@@ -192,6 +192,7 @@ namespace YathinOS
             buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, WrapContents = false, Margin = Padding.Empty, Anchor = AnchorStyles.Right };
             btnMain = MakeButton("Try again", true);
             btnCancel = MakeButton("Cancel", false);
+            btnMain.Name = "btnMain"; btnCancel.Name = "btnCancel"; // stable UI Automation ids (CI clicks them)
             btnMain.Click += (s, e) => OnMain();
             btnCancel.Click += (s, e) => OnCancel();
             buttons.Controls.Add(btnMain); buttons.Controls.Add(btnCancel);

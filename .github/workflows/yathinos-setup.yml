@@ -340,28 +340,45 @@ jobs:
           $p = Start-Process dist/YathinOSSetup.exe -ArgumentList '--no-start','--no-self-update','--no-shortcuts','--min-free-gb','3','--data-dir',$cd,'--throttle-kbps','256','--auto-close','2','--screenshot',"$PWD\shots\cancel.png" -PassThru
           Start-Sleep 75
           $click = @'
-          param($procId, $name)
+          param($procId, $name, $autoId)
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
           $A = [System.Windows.Automation.AutomationElement]
+          $T = [System.Windows.Automation.TreeScope]
+          $pc = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, [int]$procId)
+          $byId = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, $autoId)
+          $byName = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)
+          $isBtn = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
           for ($i = 0; $i -lt 40; $i++) {
-            $wins = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, [int]$procId)))
-            foreach ($w in $wins) {
-              $c1 = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)
-              $c2 = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-              $cond = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($c1, $c2))
-              $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-              if ($b) { "clicking $name"; $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); exit 0 }
-            }
+            try {
+              foreach ($w in $A::RootElement.FindAll($T::Children, $pc)) {
+                $b = $null
+                foreach ($e in $w.FindAll($T::Descendants, $isBtn)) {
+                  if ($e.Current.AutomationId -eq $autoId -or $e.Current.Name -eq $name) { $b = $e; break }
+                }
+                if ($b) {
+                  "clicking $name (id '$($b.Current.AutomationId)', name '$($b.Current.Name)', enabled $($b.Current.IsEnabled))"
+                  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); exit 0
+                }
+              }
+            } catch { "try $i error: $($_.Exception.Message)" }
             Start-Sleep -Milliseconds 500
           }
-          "no $name button"; exit 1
+          "no $name button; what this process shows:"
+          try {
+            foreach ($w in $A::RootElement.FindAll($T::Children, $pc)) {
+              "window '$($w.Current.Name)' class $($w.Current.ClassName)"
+              $w.FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Select-Object -First 80 | ForEach-Object { "  $($_.Current.ControlType.ProgrammaticName) '$($_.Current.Name)' id '$($_.Current.AutomationId)'" }
+            }
+          } catch { "dump error: $($_.Exception.Message)" }
+          exit 1
           '@
           Set-Content click.ps1 $click
-          $c1 = Start-Process pwsh -ArgumentList '-NoProfile','-File','click.ps1',$p.Id,'Cancel' -PassThru -RedirectStandardOutput c1.txt
+          $c1 = Start-Process pwsh -ArgumentList '-NoProfile','-File','click.ps1',$p.Id,'Cancel','btnCancel' -PassThru -RedirectStandardOutput c1.txt -RedirectStandardError c1e.txt
           Start-Sleep 4
-          $c2 = Start-Process pwsh -ArgumentList '-NoProfile','-File','click.ps1',$p.Id,'Yes' -PassThru -RedirectStandardOutput c2.txt
+          $c2 = Start-Process pwsh -ArgumentList '-NoProfile','-File','click.ps1',$p.Id,'Yes','6' -PassThru -RedirectStandardOutput c2.txt -RedirectStandardError c2e.txt
           $exited = $p.WaitForExit(60000)
-          Get-Content c1.txt, c2.txt -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Get-Content c1.txt, c1e.txt, c2.txt, c2e.txt -ErrorAction SilentlyContinue
           if (-not $exited) { Stop-Process -Id $p.Id -Force }
           $log = Get-Content "$cd\setup.log"
           $log | Select-String 'stopped|download|resum' | Select-Object -Last 8 | ForEach-Object { $_.Line }
@@ -434,7 +451,9 @@ jobs:
         if: always()
         run: |
           Get-Content shots/results.csv
-          $rows = Import-Csv shots/results.csv
+          # parse by hand: a detail with quotes in it (VMState="running") breaks Import-Csv and hid a FAIL row before
+          $rows = Get-Content shots/results.csv | Select-Object -Skip 1 | ForEach-Object { if ($_ -match '^(.*?),(PASS|FAIL),(.*)$') { [pscustomobject]@{ scenario = $Matches[1]; result = $Matches[2]; detail = $Matches[3].Trim('"') } } }
+          if (-not $rows) { Write-Host "::error::no results"; exit 1 }
           @("### Yathin OS Setup $env:SETUP_VERSION test results", "", "| scenario | result | detail |", "|---|---|---|") + ($rows | ForEach-Object { "| $($_.scenario) | $($_.result) | $($_.detail) |" }) +
             @("", "- New download: $env:DL_NEW; one stream: $env:DL_SINGLE; old published setup: $env:OLD_SETUP_DL") | Add-Content $env:GITHUB_STEP_SUMMARY
           $bad = $rows | Where-Object { $_.result -eq 'FAIL' }

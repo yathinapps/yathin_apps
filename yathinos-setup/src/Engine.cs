@@ -504,7 +504,9 @@ namespace YathinOS
             string dvd = info.TryGetValue("SATA-1-0", out var d1) ? d1 : "none";
             if (!string.Equals(Path.GetFullPath(dvd == "none" || dvd == "emptydrive" || dvd == "" ? "x:\\none" : dvd), Path.GetFullPath(isoPath), StringComparison.OrdinalIgnoreCase))
             {
-                Must(Vbm("storageattach", VmName, "--storagectl", "SATA", "--port", "1", "--device", "0", "--type", "dvddrive", "--medium", isoPath), "putting Yathin OS in the virtual DVD drive");
+                // --tempeject on: the live system ejects its DVD when it shuts down; without this VirtualBox kept the drive empty,
+                // so the next start said "Could not read from the boot medium" (0.2.7)
+                Must(Vbm("storageattach", VmName, "--storagectl", "SATA", "--port", "1", "--device", "0", "--type", "dvddrive", "--medium", isoPath, "--tempeject", "on"), "putting Yathin OS in the virtual DVD drive");
                 if (dvd != "none" && dvd != "emptydrive" && dvd != "" && File.Exists(dvd) && Path.GetDirectoryName(Path.GetFullPath(dvd)).Equals(o.DataDir, StringComparison.OrdinalIgnoreCase)
                     && Regex.IsMatch(Path.GetFileName(dvd), @"^yathinos-.*-amd64\.iso$"))
                 {
@@ -513,7 +515,12 @@ namespace YathinOS
                     try { File.Delete(dvd); File.Delete(dvd + ".ok"); } catch (Exception ex) { Log.Warn(ex.Message); }
                 }
             }
-            else Log.Info("DVD already holds " + isoPath);
+            else
+            {
+                Log.Info("DVD already holds " + isoPath);
+                // machines made by setup 0.2.6 and older: keep the DVD in the drive after the live system ejects it
+                Vbm("storageattach", VmName, "--storagectl", "SATA", "--port", "1", "--device", "0", "--type", "dvddrive", "--medium", isoPath, "--tempeject", "on");
+            }
 
             // tidy older Yathin OS downloads nothing uses any more
             foreach (var f in Directory.GetFiles(o.DataDir, "yathinos-*-amd64.iso*"))

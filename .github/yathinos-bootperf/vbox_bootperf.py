@@ -66,7 +66,8 @@ def make_vm(name, s):
     vbm("storagectl", name, "--name", "SATA", "--add", "sata", "--controller", "IntelAhci", "--portcount", "2",
         "--bootable", "on", "--hostiocache", s["hostiocache"])
     vbm("storageattach", name, "--storagectl", "SATA", "--port", "0", "--device", "0", "--type", "hdd", "--medium", vdi)
-    vbm("storageattach", name, "--storagectl", "SATA", "--port", "1", "--device", "0", "--type", "dvddrive", "--medium", iso)
+    vbm("storageattach", name, "--storagectl", "SATA", "--port", "1", "--device", "0", "--type", "dvddrive", "--medium", iso,
+        "--tempeject", "on")  # the live system ejects its DVD at shutdown; keep it for the next boot (like the .zip/setup VM)
 
 
 def state(name):

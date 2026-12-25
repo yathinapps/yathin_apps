@@ -129,7 +129,7 @@ vbox = f"""<?xml version="1.0"?>
         <AttachedDevice type="HardDisk" hotpluggable="false" port="0" device="0">
           <Image uuid="{B(u_vdi)}"/>
         </AttachedDevice>
-        <AttachedDevice passthrough="false" type="DVD" hotpluggable="false" port="1" device="0">
+        <AttachedDevice passthrough="false" tempeject="true" type="DVD" hotpluggable="false" port="1" device="0">
           <Image uuid="{B(u_iso)}"/>
         </AttachedDevice>
       </StorageController>

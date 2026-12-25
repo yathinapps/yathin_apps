@@ -1,0 +1,254 @@
+name: Yathin AI for Windows
+
+# Builds YathinAI.exe (yathinai-windows/): one small file that opens https://yathinlooops.pages.dev/yathinai/
+# in its own window. Tests it on a Windows runner (first run from a "downloaded" copy, page load, window title,
+# shortcuts, second launch, Google sign-in popup, self-update) and puts it on the release tag yathinai-windows.
+# That release is never marked Latest (Magic Cursor and others rely on their own).
+# Page: https://yathinlooops.pages.dev/yathinai/  ("Download Yathin AI for Windows")
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload YathinAI.exe to the release (off = test run only)"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ["yathinai-windows/**", ".github/workflows/yathinai-windows.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yathinai-windows
+  cancel-in-progress: false
+
+jobs:
+  app:
+    name: Build, test on Windows and publish YathinAI.exe
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: yathinai-windows
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: yathinai-windows
+
+      - name: Build YathinAI.exe (and a +1 copy for the self-update test)
+        run: |
+          # build number = 1000 + run number, so it only ever goes up
+          $b = 1000 + [int]$env:GITHUB_RUN_NUMBER
+          "BUILD=$b" >> $env:GITHUB_ENV
+          function Build($n, $out) {
+            (Get-Content yathinai-windows/src/BuildInfo.cs -Raw) -replace 'Build = \d+;', "Build = $n;" | Set-Content -NoNewline yathinai-windows/src/BuildInfo.cs
+            dotnet build yathinai-windows/src/YathinAI.csproj -c Release -o $out "-p:Version=1.0.$n" | Out-Host
+            if ($LASTEXITCODE) { throw "build $n failed" }
+          }
+          Build ($b + 1) out-next
+          Remove-Item -Recurse -Force yathinai-windows/src/obj, yathinai-windows/src/bin -ErrorAction SilentlyContinue
+          Build $b out
+          New-Item -ItemType Directory -Force dist, feed-next | Out-Null
+          Copy-Item out/YathinAI.exe dist/
+          Copy-Item out-next/YathinAI.exe feed-next/
+          $h = (Get-FileHash dist/YathinAI.exe -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item dist/YathinAI.exe).Length
+          "$h  YathinAI.exe" | Set-Content -NoNewline -Encoding ascii dist/YathinAI.exe.sha256
+          "build=$b`nsha256=$h`nsize=$size`n" | Set-Content -NoNewline -Encoding ascii dist/YathinAI.version.txt
+          $h2 = (Get-FileHash feed-next/YathinAI.exe -Algorithm SHA256).Hash.ToLower()
+          "build=$($b+1)`nsha256=$h2`nsize=$((Get-Item feed-next/YathinAI.exe).Length)`n" | Set-Content -NoNewline -Encoding ascii feed-next/YathinAI.version.txt
+          "SHA=$h" >> $env:GITHUB_ENV
+          "SIZE=$size" >> $env:GITHUB_ENV
+          Get-ChildItem dist, feed-next | Format-Table FullName, Length
+          (Get-Item dist/YathinAI.exe).VersionInfo | Format-List FileDescription, ProductName, CompanyName, FileVersion
+          Get-Content dist/YathinAI.version.txt
+
+      - name: What this runner looks like
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          if (Test-Path $k) { "web engine runtime: " + (Get-ItemProperty $k).pv } else { "web engine runtime: (machine key not found)" }
+
+      - name: "Test 1: first run from a downloaded copy (copies itself, shortcuts, opens the page)"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force shots, "$env:RUNNER_TEMP\Downloads" | Out-Null
+          $dl = "$env:RUNNER_TEMP\Downloads\YathinAI.exe"
+          Copy-Item dist/YathinAI.exe $dl
+          # mark it as downloaded from the internet, like a browser does
+          Set-Content -Path $dl -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/"
+          $d = "$env:LOCALAPPDATA\YathinAI"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          $psi = New-Object System.Diagnostics.ProcessStartInfo $dl, "--no-update --exit-after 75 --screenshot `"$PWD\shots\page.png`""
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          if (-not $p.WaitForExit(30000)) { throw "the downloaded copy didn't hand over to the installed copy" }
+          "downloaded copy exit code $($p.ExitCode)"
+          $exe = "$d\YathinAI.exe"
+          if (-not (Test-Path $exe)) { throw "not copied to $exe" }
+          if (Get-Item $exe -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw "installed copy still marked as downloaded" }
+          $app = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            $app = Get-Process YathinAI -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Select-Object -First 1
+            if ($app -and $app.MainWindowHandle -ne 0 -and (Select-String -Path "$d\app.log" -Pattern 'page probe:' -Quiet)) { break }
+            Start-Sleep 1
+          }
+          if (-not $app) { Get-Content "$d\app.log"; throw "installed copy isn't running" }
+          $app.Refresh()
+          "window title: '$($app.MainWindowTitle)'"
+          if ($app.MainWindowTitle -ne 'Yathin AI') { Get-Content "$d\app.log"; throw "window title is '$($app.MainWindowTitle)'" }
+          "APP_PID=$($app.Id)" >> $env:GITHUB_ENV
+          Start-Sleep 9
+          # a picture of the whole window, title bar and icon included
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class W { [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rr, B; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }
+          "@
+          [W]::SetForegroundWindow($app.MainWindowHandle) | Out-Null; Start-Sleep 1
+          $r = New-Object W+R; [W]::GetWindowRect($app.MainWindowHandle, [ref]$r) | Out-Null
+          $bmp = New-Object System.Drawing.Bitmap ([Math]::Max(1, $r.Rr - $r.L)), ([Math]::Max(1, $r.B - $r.T))
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+          $bmp.Save("$PWD\shots\window.png")
+          $log = Get-Content "$d\app.log"
+          $log
+          if (-not ($log -match 'loaded https://yathinlooops\.pages\.dev/yathinai/ ok=True status=200')) { throw "page didn't load" }
+          if (-not ($log -match 'page probe: .*Yathin AI')) { throw "page title not Yathin AI" }
+          foreach ($l in @("$([Environment]::GetFolderPath('Desktop'))\Yathin AI.lnk", "$([Environment]::GetFolderPath('Programs'))\Yathin AI.lnk")) {
+            if (-not (Test-Path $l)) { throw "shortcut missing: $l" }
+            $s = (New-Object -ComObject WScript.Shell).CreateShortcut($l); "$l -> $($s.TargetPath)"
+            if ($s.TargetPath -ne $exe) { throw "shortcut points at $($s.TargetPath)" }
+          }
+          if (-not (Test-Path "$d\WebView2")) { throw "no saved web data folder" }
+          "OK: Test 1"
+
+      - name: "Test 2: second launch brings the open window forward and exits"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $d = "$env:LOCALAPPDATA\YathinAI"
+          $n = (Get-Content "$d\app.log").Count
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "$d\YathinAI.exe", "--no-update"
+          $psi.UseShellExecute = $false
+          $t = Measure-Command { $p = [System.Diagnostics.Process]::Start($psi); if (-not $p.WaitForExit(20000)) { $p.Kill(); throw "second launch didn't exit" } }
+          "second launch exit $($p.ExitCode) after $([int]$t.TotalMilliseconds) ms"
+          Start-Sleep 2
+          $new = Get-Content "$d\app.log" | Select-Object -Skip $n
+          $new
+          if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
+          if (-not ($new -match 'second launch: asking')) { throw "no second-launch line" }
+          if (-not ($new -match 'brought to front by a second launch')) { throw "the open window wasn't brought forward" }
+          if (-not (Get-Process -Id $env:APP_PID -ErrorAction SilentlyContinue)) { throw "first window closed" }
+          if (@(Get-Process YathinAI -ErrorAction SilentlyContinue).Count -ne 1) { Get-Process YathinAI | Format-Table Id, Path; throw "more than one app process" }
+          "OK: Test 2"
+          # close it now (instead of waiting for --exit-after)
+          Stop-Process -Id $env:APP_PID; Start-Sleep 3
+
+      - name: "Test 3: sign-in data is kept (web storage survives a restart) + Google sign-in popup"
+        continue-on-error: true
+        run: |
+          $d = "$env:LOCALAPPDATA\YathinAI"
+          $n = (Get-Content "$d\app.log").Count
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "$d\YathinAI.exe", "--no-update --google-test --exit-after 60 --screenshot `"$PWD\shots\page2.png`""
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $p.WaitForExit(90000) | Out-Null
+          $new = Get-Content "$d\app.log" | Select-Object -Skip $n
+          $new
+          $g = ($new | Select-String 'google-test page:' | Select-Object -Last 1).Line
+          if (-not ($new -match 'popup opened for accounts\.google\.com')) { Write-Host "::warning::window.open to Google didn't open the in-app popup"; exit 1 }
+          if ($g -match 'may not be secure|browser or app may not|disallowed_useragent|isn.t supported') { Write-Host "::warning::Google refuses sign-in in the app window: $g"; "GOOGLE=blocked" >> $env:GITHUB_ENV }
+          elseif ($g -match "find your Google Account|Couldn.t find|Enter a valid|Enter your password|Try again|verify|robot") { "GOOGLE=answers ($g)" >> $env:GITHUB_ENV; "OK: Google answered normally in the app window" }
+          else { "GOOGLE=unclear" >> $env:GITHUB_ENV; Write-Host "::warning::Google answer unclear: $g" }
+
+      - name: "Test 4: self-update (installed build N finds build N+1, checks it, swaps, restarts into it)"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $d = "$env:LOCALAPPDATA\YathinAI"
+          Get-Process YathinAI -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 2
+          $n = (Get-Content "$d\app.log").Count
+          $next = [int]$env:BUILD + 1
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "$d\YathinAI.exe", "--update-feed `"$PWD\feed-next`" --exit-after 60"
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep 1
+            $new = Get-Content "$d\app.log" | Select-Object -Skip $n
+            if (($new -match "start build $next") -and ($new -match 'loaded https://yathinlooops\.pages\.dev/yathinai/ ok=True') -and ($new -match "update: up to date \(build $next")) { $ok = $true; break }
+          }
+          Start-Sleep 2
+          $new = Get-Content "$d\app.log" | Select-Object -Skip $n
+          $new
+          if (-not $ok) { throw "self-update didn't finish" }
+          if (-not ($new -match "update: build $next swapped in")) { throw "no swap line" }
+          if (-not ($new -match 'restarting into')) { throw "no restart line" }
+          $v = (Get-Item "$d\YathinAI.exe").VersionInfo.FileBuildPart
+          "installed exe build now $v"
+          if ($v -ne $next) { throw "installed exe is build $v" }
+          if (Test-Path "$d\YathinAI.exe.old") { throw "old exe not cleaned up" }
+          $app = Get-Process YathinAI | Where-Object { $_.Path -eq "$d\YathinAI.exe" } | Select-Object -First 1
+          if (-not $app) { throw "updated app not running" }
+          "OK: Test 4"
+          Get-Process YathinAI -ErrorAction SilentlyContinue | Stop-Process
+
+      - name: "Test 5: run straight from the download folder without the installed copy's files (one-file check)"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\solo" | Out-Null
+          Copy-Item dist/YathinAI.exe "$env:RUNNER_TEMP\solo\"
+          $dd = "$env:RUNNER_TEMP\solo-data"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "$env:RUNNER_TEMP\solo\YathinAI.exe", "--no-install --no-shortcuts --no-update --data-dir `"$dd`" --exit-after 25"
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $p.WaitForExit(60000) | Out-Null
+          $log = Get-Content "$dd\app.log"; $log
+          if (-not ($log -match 'loaded https://yathinlooops\.pages\.dev/yathinai/ ok=True')) { throw "didn't load from a lone exe" }
+          if (Get-ChildItem "$env:RUNNER_TEMP\solo" -Filter *.dll) { throw "dlls written next to the exe" }
+          "OK: Test 5"
+
+      - name: Collect logs
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Copy-Item "$env:LOCALAPPDATA\YathinAI\*.log" shots/ -ErrorAction SilentlyContinue
+          Copy-Item "$env:LOCALAPPDATA\YathinAI\*.png" shots/ -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yathinai-windows-test
+          path: |
+            shots/
+            dist/
+
+      - name: Upload YathinAI.exe to the release (never marked Latest)
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false'
+        run: |
+          gh release view $env:TAG -R $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE) {
+            gh release create $env:TAG -R $env:GITHUB_REPOSITORY --title "Yathin AI for Windows" --latest=false --target $env:GITHUB_SHA --notes "Yathin AI for Windows. Open YathinAI.exe, click More info, then Run anyway."
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          # exe first, the version file last: apps only see the new build once its exe is there
+          gh release upload $env:TAG dist/YathinAI.exe dist/YathinAI.exe.sha256 --clobber -R $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE) { exit 1 }
+          gh release upload $env:TAG dist/YathinAI.version.txt --clobber -R $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE) { exit 1 }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/YathinAI.exe"
+          Start-Sleep 5
+          Invoke-WebRequest -UseBasicParsing $url -OutFile check.exe
+          if ((Get-FileHash check.exe -Algorithm SHA256).Hash.ToLower() -ne $env:SHA) { throw "downloaded exe differs from the built one" }
+          @(
+            "### Yathin AI for Windows (build $env:BUILD)",
+            "- EXE: $url ($env:SIZE bytes)",
+            "- SHA-256: ``$env:SHA``",
+            "- Google in the app window: $env:GOOGLE"
+          ) | Add-Content $env:GITHUB_STEP_SUMMARY

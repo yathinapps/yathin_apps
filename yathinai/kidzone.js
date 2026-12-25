@@ -1,6 +1,7 @@
 /* Yathin AI Kids Zone: Learn + Games (only in Kids mode) */
 (function(){
 const $=s=>document.querySelector(s);
+const TH=(k,t)=>window.YTH?YTH.html(k,t):esc(t);   /* themed thinking animation (thinkfx.js) */
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const BAD=/\b(sex\w*|porn\w*|nude|naked|kill\w*|murder\w*|suicide|self-harm|drugs?|weed|vape|vaping|alcohol|beer|wine|vodka|cigarette\w*|guns?|shoot(?:ing|er|ers|out)|bombs?|gambl\w*|casino|dating|boyfriend|girlfriend|kiss\w*|blood\w*|gore|weapon\w*|terror\w*|explosive\w*|detonat\w*|gunpowder|dynamite|grenades?|napalm|fuck\w*|shit\w*|bitch\w*|damn|hell|crap|stupid|idiot|hate)\b/i;
 /* QA r2: catch look-alike tricks (ＦＵＬＬＷＩＤＴＨ, zero-width, Cyrillic look-alikes, l33t, s p a c e d / d-a-s-h-e-d letters, f*ck) */
@@ -59,13 +60,13 @@ function topicHub(){const back=st.subj==="music"?pickInstr:pickTopic;const b=she
  if(st.subj==="music"&&st.instr==="drums")items[1]=["rhythm","🥁","Rhythm game","Tap to the beat"];
  tiles(b,items,a=>({teach,paper,play:playAlong,rhythm})[a]())}
 const who=()=>`a grade ${st.grade} student`+(st.subj==="music"?" learning "+st.topic:"");
-async function teach(){const b=shell("💡 "+st.topic,topicHub);b.innerHTML=`<div class="kzCard kzLoad">Getting your lesson ready… ✏️</div>`;
+async function teach(){const b=shell("💡 "+st.topic,topicHub);b.innerHTML=`<div class="kzCard kzLoad">${TH("learn","Getting your lesson ready… ✏️")}</div>`;
  try{const o=await ask(`You are a friendly teacher for ${who()}. Teach the topic in simple words. Reply ONLY JSON: {"steps":[{"title":"short","text":"2-3 short sentences","emoji":"one emoji"}]} with 4 steps. Kid-safe, school content only.`,"Topic: "+st.topic);
   const j=window.YAI.getJson(o);if(!j||!j.steps||!j.steps.length)throw 0;const steps=j.steps.filter(s=>safe(s.title+" "+s.text));if(!steps.length){b.innerHTML=`<div class="kzCard">${SAFE_MSG}</div>`;return}
   let i=0;const draw=()=>{const s=steps[i];b.innerHTML=`<div class="kzCard kzLesson"><div class="kzBig">${esc(s.emoji||"✨")}</div><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p><div class="kzDots">${steps.map((_,k)=>`<i class="${k<=i?"on":""}"></i>`).join("")}</div><div class="kzRow">${i?`<button class="kzBtn ghost" data-a="p">← Back</button>`:""}<button class="kzBtn" data-a="n">${i<steps.length-1?"Next →":"Try the quiz! 📝"}</button></div></div>`;
    b.querySelector('[data-a="n"]').onclick=()=>{if(i<steps.length-1){i++;beep(520,.08);draw()}else{addStar();paper()}};const p=b.querySelector('[data-a="p"]');if(p)p.onclick=()=>{i--;draw()}};draw()}
  catch(e){b.innerHTML=`<div class="kzCard">I couldn't make the lesson just now. <button class="kzBtn" id="kzRetry">Try again</button></div>`;b.querySelector("#kzRetry").onclick=teach}}
-async function paper(){const b=shell("📝 "+st.topic,topicHub);b.innerHTML=`<div class="kzCard kzLoad">Writing your question paper… 📝</div>`;
+async function paper(){const b=shell("📝 "+st.topic,topicHub);b.innerHTML=`<div class="kzCard kzLoad">${TH("quiz","Writing your question paper… 📝")}</div>`;
  try{let j=null;for(let t=0;t<2&&!j;t++){const o=await ask(`You write school practice questions for ${who()}. Reply ONLY JSON: {"questions":[{"q":"question","choices":["a","b","c","d"],"answer":0}]} with 8 multiple-choice questions, "answer" is the index of the right choice. Right level for the grade, kid-safe, school content only.`,"Topic: "+st.topic);j=window.YAI.getJson(o);if(j&&!(j.questions&&j.questions.length))j=null}
   if(!j)throw 0;const Q=j.questions.filter(q=>q&&q.q&&Array.isArray(q.choices)&&q.choices.length>=2&&safe(q.q+" "+q.choices.join(" "))).slice(0,10);if(!Q.length){b.innerHTML=`<div class="kzCard">${SAFE_MSG}</div>`;return}
   let score=0,done=0;b.innerHTML=`<div class="kzBar"><i id="kzProg"></i></div><div class="kzScore" id="kzScore">0 / ${Q.length} right</div><div id="kzQs"></div><div class="kzRow kzNoPrint"><button class="kzBtn ghost" id="kzPrint">🖨 Print paper</button><button class="kzBtn" id="kzNew">🔄 New paper</button></div>`;
@@ -77,7 +78,7 @@ async function paper(){const b=shell("📝 "+st.topic,topicHub);b.innerHTML=`<di
     if(k===ans){btn.classList.add("ok");d.classList.add("done");yay();if(!tried){score++;addStar()}done++;}else{btn.classList.add("no");btn.disabled=true;boo();tried=true;d.classList.add("shake");setTimeout(()=>d.classList.remove("shake"),400)}
     b.querySelector("#kzScore").textContent=`${score} / ${Q.length} right`;b.querySelector("#kzProg").style.width=(done/Q.length*100)+"%";
     if(done===Q.length){confetti();b.querySelector("#kzScore").textContent=`🎉 Finished! ${score} / ${Q.length} right on the first try`}});
-   d.querySelector(".kzLearn").onclick=async()=>{const h=d.querySelector(".kzHow");if(h.dataset.on)return;h.dataset.on=1;h.textContent="Thinking… 🤔";
+   d.querySelector(".kzLearn").onclick=async()=>{const h=d.querySelector(".kzHow");if(h.dataset.on)return;h.dataset.on=1;h.innerHTML=TH("learn","Thinking… 🤔");
     try{const o=await ask(`You are a patient teacher for ${who()}. Explain how to solve the question step by step in simple words. Reply ONLY JSON: {"steps":["short step","short step"],"tip":"one short tip"} with 2 to 5 steps. Show the right answer in the last step. Kid-safe.`,`Question: ${q.q}\nChoices: ${q.choices.join(" | ")}\nRight answer: ${q.choices[ans]}`);
      const e=window.YAI.getJson(o);if(!e||!e.steps)throw 0;const all=e.steps.join(" ")+" "+(e.tip||"");if(!safe(all)){h.textContent=SAFE_MSG;return}
      h.innerHTML=`<ol>${e.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>${e.tip?`<div class="kzTip">⭐ Tip: ${esc(e.tip)}</div>`:""}`}catch(x){h.dataset.on="";h.textContent="I couldn't explain it just now. Tap again."}};
@@ -97,7 +98,7 @@ function playSong(t,seq,back){let p=0;const bb=shell("🎶 "+t,back);
 function aiSong(){const b=shell("✨ AI song for you",playAlong);const g=st.grade||"3";
  b.innerHTML=`<div class="kzCard"><p class="kzSub" style="margin-top:0">Yathin AI picks a song that fits ${who()}. Want a theme? (optional)</p><div class="kzIn"><input id="kzSt" placeholder="e.g. rain, animals, birthday" maxlength="60"><button class="kzBtn" id="kzSg">Get a song</button></div><div class="kzSub" id="kzSm"></div></div>`;
  const m=b.querySelector("#kzSm");let busy=false;
- const go=async()=>{if(busy)return;const theme=b.querySelector("#kzSt").value.trim();if(theme&&!safe(theme)){m.textContent=SAFE_MSG;return}busy=true;m.textContent="Finding a song… 🎵";
+ const go=async()=>{if(busy)return;const theme=b.querySelector("#kzSt").value.trim();if(theme&&!safe(theme)){m.textContent=SAFE_MSG;return}busy=true;m.innerHTML=TH("music","Finding a song… 🎵");
   const len=/^(K|1)$/.test(g)?"8 to 16":/^(2|3|4)$/.test(g)?"14 to 28":"24 to 44";
   try{let j=null;for(let t=0;t<3&&!j;t++){const o=await ask(`You pick piano play-along songs for ${who()}. Use a traditional, folk, nursery or public-domain melody, or write a simple new one. Never a modern copyrighted pop song. The piano has only these keys: C D E F G A B C2 (C2 is high C). Reply ONLY JSON: {"title":"song name","about":"one friendly sentence about the song","notes":["C","D",...]} with ${len} notes, only from those keys. Make it easier for younger grades.`,theme?"Theme: "+theme:"Any good song for this grade");
     const x=window.YAI.getJson(o);const ok=["C","D","E","F","G","A","B","C2"];if(x&&Array.isArray(x.notes)){x.notes=x.notes.map(n=>String(n).trim().toUpperCase().replace(/^HIGH ?C$|^C5$/,"C2").replace(/^([A-G])4$/,"$1")).filter(n=>ok.includes(n));if(x.notes.length>=6&&x.title&&safe(x.title+" "+(x.about||"")))j=x}}
@@ -122,7 +123,7 @@ function makeGame(){const b=shell("✨ Make a game",gamesHome);const IDEAS=["A s
  const msg=b.querySelector("#kzMm"),out=b.querySelector("#kzGame");let busy=false;
  const go=async()=>{const idea=b.querySelector("#kzIdea").value.trim();if(!idea||busy)return;
   if(!safe(idea)||window.YAI.bad&&window.YAI.bad(idea)){msg.textContent="Let's pick a different game idea! 💛";return}
-  busy=true;msg.textContent="Building your game… this takes about 30 seconds 🛠️";out.innerHTML="";
+  busy=true;msg.innerHTML=TH("games","Building your game… about 30 seconds 🛠️");out.innerHTML="";
   try{let h=null;for(let t=0;t<2&&!h;t++){const o=await ask(`You make fun, simple browser games for kids under 13. Reply with ONE complete self-contained HTML file inside a \`\`\`html code block and nothing else. Rules: plain HTML, CSS and JavaScript only, no external files, no links, no images from the internet (use emoji, shapes or canvas), no text input asking for personal info, no chat. Bright, friendly colors, big buttons, works with mouse, touch and keyboard. Show the score, simple instructions at the top, and a Play again button. No violence, blood, weapons, scary or grown-up content: if the idea needs that, make a gentle version (for example, pop bubbles instead of shooting). Keep it under 250 lines.`,"Game idea: "+idea,"code");
     const m=o.match(/```html\s*([\s\S]*?)```/i)||o.match(/(<!doctype[\s\S]*<\/html>)/i)||o.match(/(<html[\s\S]*<\/html>)/i);h=m&&m[1]}
    if(!h)throw 0;const text=h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g," ");

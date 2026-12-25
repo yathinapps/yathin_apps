@@ -205,7 +205,10 @@ function bubble(cls, t, m) {
 }
 async function summarizeAI(t) { if (offlineOnly() || lockedUntil()) return ""; try { const r = await fetch(BRAIN, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 2, mode: "sum", signedIn: !guest(), auth: sessTok(), messages: [{ role: "user", content: t.slice(0, 4000) }] }) }); if (!r.ok) return ""; const x = await r.text(); const m = x.match(/^data: (.*)$/m); return JSON.parse(m[1]).choices[0].delta.content } catch (e) { return "" } }
 let stEl = null;
-function pill(t) { if (!CL) return; if (t == null) { stEl && stEl.remove(); stEl = null; return } if (!stEl) { stEl = el("div", { class: "st", role: "status" }); CL.append(stEl) } stEl.textContent = t; stEl.scrollIntoView({ block: "end" }) }
+/* themed thinking animation per tab (../yathinai/thinkfx.js); the first text shown is the one asked for, then it rotates */
+const THK = { "3d": "model", chat: "chat", code: "code", image: "image", physics: "physics", learn: "learn", games: "games", shop: "shop" };
+function pill(t) { if (!CL) return; if (window.YTH) { if (t == null) { if (stEl) { YTH.stop(stEl); stEl = null } return } if (stEl && stEl.classList.contains("thk")) { YTH.set(stEl, t); stEl.scrollIntoView({ block: "end" }); return } if (stEl) stEl.remove(); const k = tab === "chat" && isKid() ? "kids" : (THK[tab] || "chat"); stEl = YTH.el(k, [t].concat(YTH.steps[k].slice(1))); CL.append(stEl); stEl.scrollIntoView({ block: "end" }); return }
+  if (t == null) { stEl && stEl.remove(); stEl = null; return } if (!stEl) { stEl = el("div", { class: "st", role: "status" }); CL.append(stEl) } stEl.textContent = t; stEl.scrollIntoView({ block: "end" }) }
 function setBusy(on, fn) { busy = on; stopFn = on ? fn : null; $("#stopBtn").classList.toggle("hidden", !on); $("#sendBtn").disabled = on; if (!on) pill(null) }
 $("#stopBtn").onclick = () => { stopFn && stopFn(); setBusy(false) };
 

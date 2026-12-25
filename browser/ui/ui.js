@@ -37,6 +37,8 @@ const P = {
   incog: 'M17.06 13c-1.86 0-3.42 1.33-3.82 3.1-.95-.41-1.82-.3-2.48-.01C10.35 14.31 8.79 13 6.94 13 4.77 13 3 14.79 3 17s1.77 4 3.94 4c2.06 0 3.74-1.62 3.9-3.68.34-.24 1.23-.69 2.32.02.18 2.05 1.84 3.66 3.9 3.66 2.17 0 3.94-1.79 3.94-4s-1.77-4-3.94-4zM6.94 19.86c-1.56 0-2.81-1.28-2.81-2.86s1.26-2.86 2.81-2.86c1.56 0 2.81 1.28 2.81 2.86s-1.25 2.86-2.81 2.86zm10.12 0c-1.56 0-2.81-1.28-2.81-2.86s1.25-2.86 2.81-2.86 2.82 1.28 2.82 2.86-1.27 2.86-2.82 2.86zM22 10.5H2V12h20v-1.5zm-6.47-7.87c-.22-.49-.78-.75-1.31-.58L12 2.79l-2.23-.74-.05-.01c-.53-.15-1.09.13-1.29.64L6 9h12l-2.44-6.32-.03-.05z'
 };
 const svg = (d, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}"><path d="${d}"/></svg>`;
+// Loading indicator: the Prism rings with the ball travelling ring to ring. With reduced motion the still icon pulses gently instead.
+const LOADER = '<picture class="ldr"><source media="(prefers-reduced-motion: reduce)" srcset="icon.png"><img src="prism-loader-small.svg" alt=""></picture>';
 const DOTS = '<svg viewBox="0 0 24 24">' + [5, 12, 19].map(y => [5, 12, 19].map(x => `<circle cx="${x}" cy="${y}" r="2.2"/>`).join('')).join('') + '</svg>';
 document.body.insertAdjacentHTML('afterbegin', '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="prismgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c4dff"/><stop offset=".5" stop-color="#448aff"/><stop offset="1" stop-color="#00bcd4"/></linearGradient></defs></svg>');
 
@@ -124,7 +126,7 @@ function renderTabs() {
     const favKey = t.loading ? 'loading' : (t.favicon || (t.internal ? 'internal' : 'globe'));
     if (fav.dataset.key !== favKey) {
       fav.dataset.key = favKey;
-      if (t.loading) fav.innerHTML = '<span class="spinner"></span>';
+      if (t.loading) fav.innerHTML = LOADER;
       else if (t.favicon) {
         fav.innerHTML = '';
         const img = new Image();
@@ -163,13 +165,21 @@ function renderNav() {
   $('#reload').title = n.loading ? 'Stop loading' : 'Reload (Ctrl+R)';
   if (document.activeElement !== $('#url')) $('#url').value = n.display;
   const sec = $('#sec');
-  sec.className = 'sec ' + n.secure;
-  if (n.isNewTab) { sec.innerHTML = svg(P.search); sec.title = 'Search or type a URL'; }
-  else if (n.secure === 'https') { sec.innerHTML = svg(P.lock); sec.title = 'Connection is secure (HTTPS)'; }
-  else if (n.secure === 'http') { sec.innerHTML = svg(P.info); sec.title = 'Your connection to this site is not secure'; }
-  else if (n.secure === 'danger') { sec.innerHTML = svg(P.warn); sec.title = 'Prism blocked a dangerous site'; }
-  else if (n.secure === 'internal') { sec.innerHTML = '<img src="icon.png" alt="">'; sec.title = 'Prism page'; }
-  else { sec.innerHTML = svg(P.info); sec.title = ''; }
+  const secLoading = n.loading && !n.isNewTab && n.secure !== 'danger';
+  sec.className = 'sec ' + (secLoading ? 'loading' : n.secure);
+  // the Prism loader sits in the security icon's spot while the page loads (kept, not re-created, so it keeps moving)
+  if (secLoading) {
+    if (sec.dataset.key !== 'loading') { sec.dataset.key = 'loading'; sec.innerHTML = LOADER; }
+    sec.title = 'Loading…';
+  } else {
+    sec.dataset.key = '';
+    if (n.isNewTab) { sec.innerHTML = svg(P.search); sec.title = 'Search or type a URL'; }
+    else if (n.secure === 'https') { sec.innerHTML = svg(P.lock); sec.title = 'Connection is secure (HTTPS)'; }
+    else if (n.secure === 'http') { sec.innerHTML = svg(P.info); sec.title = 'Your connection to this site is not secure'; }
+    else if (n.secure === 'danger') { sec.innerHTML = svg(P.warn); sec.title = 'Prism blocked a dangerous site'; }
+    else if (n.secure === 'internal') { sec.innerHTML = '<img src="icon.png" alt="">'; sec.title = 'Prism page'; }
+    else { sec.innerHTML = svg(P.info); sec.title = ''; }
+  }
   const z = Math.round(n.zoom * 100);
   $('#zoom-badge').hidden = z === 100;
   $('#zoom-badge').textContent = z + '%';

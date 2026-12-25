@@ -444,18 +444,29 @@
     }
     function render(t) {
       var e = t.hist[t.idx];
-      if (t.pane) t.pane.remove(); t.frame = null;
+      if (t.pane) t.pane.remove(); t.frame = null; tabLoading(t, false);
       var pane;
       if (e.kind === "ntp") pane = ntp(t);
       else if (e.kind === "self") pane = selfCard();
       else if (e.kind === "page") {
         pane = h("div"); var f = h("iframe", { src: e.path, title: "Prism page" });
-        f.addEventListener("load", function () { onFrameLoad(t, f); });
-        pane.appendChild(f); t.frame = f;
+        // Prism's loader: the tab icon becomes the rings with the travelling ball, and a slow first load (> 0.45 s)
+        // gets the big centred loader over the page. Reduced motion: the still icon pulses gently instead.
+        var ld = h("div", { class: "p-loader", role: "progressbar", "aria-label": "Loading page", html: '<picture><source media="(prefers-reduced-motion: reduce)" srcset="' + A + 'prism.webp"><img src="' + A + 'prism-loader.svg" alt=""></picture>' });
+        var ldT = setTimeout(function () { ld.classList.add("on"); }, 450);
+        tabLoading(t, true);
+        f.addEventListener("load", function () { clearTimeout(ldT); ld.remove(); tabLoading(t, false); onFrameLoad(t, f); });
+        pane.appendChild(f); pane.appendChild(ld); t.frame = f;
       } else pane = extCard(e);
       t.pane = pane; pane.style.display = t === cur ? "" : "none"; view.appendChild(pane);
       t.tabEl.querySelector("span").textContent = titleOf(e);
       if (t === cur) sync();
+    }
+    function tabLoading(t, on) {
+      var img = t.tabEl.querySelector("img"); if (!img) return;
+      var still = !on || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+      img.src = A + (still ? "prism.webp" : "prism-loader-small.svg");
+      img.classList.toggle("pulse", on && still);
     }
     function onFrameLoad(t, f) {
       var e = t.hist[t.idx];

@@ -359,6 +359,7 @@ class PrismWindow {
       windows.delete(this);
       for (const t of this.tabs) { try { t.wc.close(); } catch (e) {} }
       if (this.overlay) { try { this.overlay.webContents.close(); } catch (e) {} }
+      if (this.loader) { try { this.loader.webContents.close(); } catch (e) {} }
       if (incognito) this.ses.clearStorageData().catch(() => {});
     });
     this.win.webContents.on('before-input-event', (e, input) => handleShortcut(this, e, input));
@@ -376,7 +377,7 @@ class PrismWindow {
       webPreferences: { session: this.ses, preload: path.join(__dirname, 'preload-page.js'), contextIsolation: true, sandbox: true, spellcheck: true, scrollBounce: true }
     });
     view.setBackgroundColor(themeColors(this.incognito).bg);
-    const tab = { id: ++tabSeq, view, wc: view.webContents, title: 'New Tab', url: '', favicon: null, loading: false, audible: false };
+    const tab = { id: ++tabSeq, view, wc: view.webContents, title: 'New Tab', url: '', favicon: null, loading: false, audible: false, painted: false, bigLoad: false };
     this.wireTab(tab);
     if (typeof index === 'number') this.tabs.splice(index, 0, tab); else this.tabs.push(tab);
     tab.wc.loadURL(url).catch(() => {});
@@ -400,10 +401,17 @@ class PrismWindow {
     });
     wc.on('page-favicon-updated', (e, favs) => { tab.favicon = favs && favs[0]; this.queueState(); });
     wc.on('did-start-loading', () => { tab.loading = true; this.queueState(); });
-    wc.on('did-stop-loading', () => { tab.loading = false; this.queueState(); });
+    wc.on('did-stop-loading', () => { tab.loading = false; this.endBigLoad(tab); this.queueState(); });
     wc.on('did-start-navigation', (e) => {
-      if (e.isMainFrame && !e.isSameDocument) { blockedCount.set(wc.id, 0); tab.favicon = null; }
+      if (e.isMainFrame && !e.isSameDocument) {
+        blockedCount.set(wc.id, 0); tab.favicon = null;
+        // Big centred loader only for a slow first load: a tab that has shown nothing yet, or one leaving the new tab page
+        const cur = wc.getURL();
+        if (/^https?:/i.test(e.url) && (!tab.painted || !cur || cur.startsWith(NEWTAB))) this.startBigLoad(tab);
+      }
     });
+    wc.on('dom-ready', () => { if (/^https?:/i.test(wc.getURL())) { tab.painted = true; this.endBigLoad(tab); } else if (wc.getURL()) tab.painted = true; });
+    wc.on('did-fail-load', (e, code, desc, url, isMain) => { if (isMain && code !== -3) this.endBigLoad(tab); });
     wc.on('did-navigate', (e, url) => {
       tab.url = url;
       try { topHost.set(wc.id, protection.registrable(new URL(url).hostname)); } catch (x) {}
@@ -463,6 +471,7 @@ class PrismWindow {
     }
     this.active = tab;
     this.win.contentView.addChildView(tab.view);
+    this.syncLoader();
     if (this.overlay) this.win.contentView.addChildView(this.overlay); // keep on top
     this.relayout();
     if (!this.win.isDestroyed() && this.win.isFocused()) tab.wc.focus();
@@ -482,6 +491,7 @@ class PrismWindow {
       const next = this.tabs[i] || this.tabs[i - 1];
       if (next) this.activate(next.id);
     }
+    this.endBigLoad(tab);
     try { tab.wc.close(); } catch (e) {}
     blockedCount.delete(tab.wc.id); topHost.delete(tab.wc.id);
     if (!this.tabs.length) { this.win.close(); return; }
@@ -496,12 +506,47 @@ class PrismWindow {
     this.queueState();
   }
 
+  // ---- big loading state: the Prism rings with the ball hopping ring to ring, over a tab's blank first load ----
+  startBigLoad(tab) {
+    clearTimeout(tab.bigTimer);
+    tab.bigLoad = false;
+    tab.bigTimer = setTimeout(() => { tab.bigLoad = true; this.syncLoader(); }, SMOKE ? 50 : 450); // only when it is slow
+  }
+
+  endBigLoad(tab) {
+    clearTimeout(tab.bigTimer);
+    if (!tab.bigLoad) return;
+    tab.bigLoad = false;
+    this.syncLoader();
+  }
+
+  syncLoader() {
+    if (this.win.isDestroyed()) return;
+    const want = !!(this.active && this.active.bigLoad && !this.htmlFull);
+    if (want) {
+      if (!this.loader) {
+        this.loader = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, javascript: false } });
+        this.loader.setBackgroundColor(themeColors(this.incognito).bg);
+        this.loader.webContents.loadFile(path.join(ROOT, 'pages', 'loading.html'));
+      }
+      this.loader.setBackgroundColor(themeColors(this.incognito).bg);
+      this.win.contentView.addChildView(this.loader); // above the tab
+      if (this.overlay) this.win.contentView.addChildView(this.overlay);
+      this.loader.setBounds(this.active.view.getBounds());
+      this.loaderShown = true;
+    } else if (this.loaderShown) {
+      try { this.win.contentView.removeChildView(this.loader); } catch (e) {}
+      this.loaderShown = false;
+    }
+  }
+
   relayout() {
     if (this.win.isDestroyed()) return;
     const [w, h] = this.win.getContentSize();
     if (this.active) {
       if (this.htmlFull) this.active.view.setBounds({ x: 0, y: 0, width: w, height: h });
       else this.active.view.setBounds({ x: 0, y: this.layout.top, width: Math.max(100, w - this.layout.right), height: Math.max(50, h - this.layout.top) });
+      if (this.loaderShown && this.loader) this.loader.setBounds(this.active.view.getBounds());
     }
     if (this.overlay) this.positionOverlay();
   }

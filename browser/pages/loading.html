@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'">
+<title>Loading…</title>
+<style>
+  /* transparent: the view's own background is the theme colour (light, dark or incognito) */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  .box { display: flex; flex-direction: column; align-items: center; transform: translateY(-6vh); opacity: 0; animation: in .35s ease-out .05s forwards; }
+  img { width: 132px; height: 132px; display: block; }
+  @keyframes in { to { opacity: 1; } }
+  /* Reduced motion: no travelling ball, just the still logo breathing gently (picture swaps in prism-mark.svg) */
+  @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .box { animation: none; opacity: 1; }
+    img { animation: pulse 2.4s ease-in-out infinite; }
+  }
+</style>
+</head>
+<body>
+<div class="box" role="progressbar" aria-label="Loading page"><picture><source media="(prefers-reduced-motion: reduce)" srcset="prism-mark.svg"><img src="prism-loader.svg" alt=""></picture></div>
+</body>
+</html>

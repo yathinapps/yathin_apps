@@ -1,4 +1,11 @@
-**Prism by Cue · Cue Prism 1.0.5**: a fast, private web browser by Yathin Looops. Created by Yathin Pedamallu.
+**Prism by Cue · Cue Prism 1.0.6**: a fast, private web browser by Yathin Looops. Created by Yathin Pedamallu.
+
+What's new in 1.0.6
+- New Cue Prism logo: four overlapping see-through rings in green, blue, cyan and purple with a glowing cyan ball, for the app icon (taskbar, dock, Start menu) and the new "Cue Prism" name logo. The new tab page now shows the logo above the name.
+- New loading animation: while a page loads, the tab icon and the spot for the padlock in the address bar show the Prism rings with the ball travelling from ring to ring.
+- When a page is slow to show anything (more than about half a second on its first load, or when leaving the new tab page), a big Prism loader sits in the middle of the window until the page appears.
+- If your computer is set to reduce motion, Prism shows the still logo with a gentle fade in and out instead of the moving ball.
+- 1.0.1 to 1.0.5 users get this update automatically.
 
 What's new in 1.0.5
 - Sign in with Google works again on Windows. Google blocks sign-in inside app windows ("Couldn't sign you in. This browser or app may not be secure"), so Prism now opens the sign-in page in your own web browser. Sign in there, and Prism picks it up right away; the browser tab says "You're signed in to Prism. You can close this tab." While Prism waits, a small window offers Open the page again and Cancel, and the wait ends by itself after 5 minutes.
@@ -40,10 +47,10 @@ What's new in 1.0.1
 
 | Download | For |
 |---|---|
-| `CuePrism-Setup-1.0.3.exe` | Windows 10/11 installer (updates itself) |
-| `CuePrism-Portable-1.0.3.exe` | Windows portable (no install) |
-| `CuePrism-1.0.3.dmg` | macOS (Intel + Apple Silicon) |
-| `CuePrism-1.0.3.AppImage` | Linux (any distro, x64, updates itself) |
-| `cue-prism_1.0.3_amd64.deb` | Debian / Ubuntu / Yathin OS |
+| `CuePrism-Setup-1.0.6.exe` | Windows 10/11 installer (updates itself) |
+| `CuePrism-Portable-1.0.6.exe` | Windows portable (no install) |
+| `CuePrism-1.0.6.dmg` | macOS (Intel + Apple Silicon) |
+| `CuePrism-1.0.6.AppImage` | Linux (any distro, x64, updates itself) |
+| `cue-prism_1.0.6_amd64.deb` | Debian / Ubuntu / Yathin OS |
 
 The apps are free and not code-signed, so Windows and macOS show a warning the first time you open them. See the [README](https://github.com/yathinapps/yathin_apps/tree/main/browser#readme) for the one-time steps.

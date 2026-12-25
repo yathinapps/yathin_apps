@@ -218,6 +218,13 @@ a.btn.primary { color: var(--accent-fg); }
 .p-tab.on { background: #fdfcff; }
 :root[data-theme="dark"] .p-tab.on { background: #2b2930; } :root[data-theme="dark"] .p-tab:hover { background: rgba(255,255,255,.06); }
 .p-tab img { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+.p-loader { display: grid; place-items: center; background: #fdfcff; opacity: 0; pointer-events: none; transition: opacity .3s ease-out; }
+:root[data-theme="dark"] .p-loader { background: #2b2930; }
+.p-loader.on { opacity: 1; pointer-events: auto; }
+.p-loader img { width: 120px; height: 120px; display: block; transform: translateY(-6%); }
+@keyframes p-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.p-tab img.pulse { animation: p-pulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .p-loader.on img { animation: p-pulse 2.4s ease-in-out infinite; } .p-loader { transition: none; } }
 .p-tab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .p-tab .x { border: 0; background: none; width: 20px; height: 20px; border-radius: 50%; padding: 0; font-size: 14px; line-height: 20px; flex: none; }
 .p-tab .x:hover { background: rgba(0,0,0,.1); }
@@ -243,7 +250,7 @@ a.btn.primary { color: var(--accent-fg); }
 .p-ntp { overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 8vh 20px 30px; background: radial-gradient(ellipse at 20% 0%, #efe6ff 0, transparent 50%), radial-gradient(ellipse at 90% 0%, #e2f4fb 0, transparent 45%); }
 :root[data-theme="dark"] .p-ntp { background: radial-gradient(ellipse at 20% 0%, #2c2342 0, transparent 50%), radial-gradient(ellipse at 90% 0%, #16303a 0, transparent 45%); }
 .ntp-brand { display: flex; align-items: center; gap: 18px; }
-.ntp-brand img { width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 6px 20px rgba(60,40,120,.25); }
+.ntp-brand img { width: 72px; height: 72px; }
 .ntp-brand h1 { margin: 0; font-size: 52px; line-height: 1; background: linear-gradient(90deg, #7c4dff, #2bb5e8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ntp-brand small { color: #6b6870; font-size: 14px; }
 .ntp-search { margin-top: 32px; width: min(620px, 100%); display: flex; align-items: center; gap: 12px; padding: 0 20px; height: 54px; border-radius: 999px; border: 1.5px solid #6750a4; background: #fff; box-shadow: 0 6px 18px rgba(103,80,164,.12); }

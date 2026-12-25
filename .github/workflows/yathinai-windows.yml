@@ -151,7 +151,25 @@ jobs:
           # close it now (instead of waiting for --exit-after)
           Stop-Process -Id $env:APP_PID; Start-Sleep 3
 
-      - name: "Test 3: sign-in data is kept (web storage survives a restart) + Google sign-in popup"
+      - name: "Test 3a: the page's saved data (where sign-in lives) survives a restart"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $d = "$env:LOCALAPPDATA\YathinAI"
+          function Once($js) {
+            $n = (Get-Content "$d\app.log").Count
+            $psi = New-Object System.Diagnostics.ProcessStartInfo "$d\YathinAI.exe", "--no-update --exit-after 12 --eval `"$js`""
+            $psi.UseShellExecute = $false
+            $p = [System.Diagnostics.Process]::Start($psi); $p.WaitForExit(60000) | Out-Null; Start-Sleep 2
+            $l = (Get-Content "$d\app.log" | Select-Object -Skip $n | Select-String 'eval: ' | Select-Object -Last 1).Line
+            "  $l"; return $l
+          }
+          $a = Once "localStorage.setItem('yai-ci-keep','kept-123');'set'"
+          $b = Once "localStorage.getItem('yai-ci-keep')"
+          Once "localStorage.removeItem('yai-ci-keep');'removed'" | Out-Null
+          if ($b -notmatch 'kept-123') { throw "saved data was lost after a restart" }
+          "OK: Test 3a"
+
+      - name: "Test 3b: Google sign-in popup in the app window"
         continue-on-error: true
         run: |
           $d = "$env:LOCALAPPDATA\YathinAI"

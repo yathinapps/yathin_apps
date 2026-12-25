@@ -210,6 +210,10 @@ namespace YathinAI
                 Log.W("page probe: " + probe);
             }
             catch (Exception e) { Log.W("probe failed: " + e.Message); }
+            if (!string.IsNullOrEmpty(opt.Eval))
+            {
+                try { Log.W("eval: " + await cw.ExecuteScriptAsync(opt.Eval)); } catch (Exception e) { Log.W("eval failed: " + e.Message); }
+            }
             if (!string.IsNullOrEmpty(opt.Screenshot)) _ = Shot(opt.Screenshot, 6000);
             if (opt.GoogleTest) _ = GoogleTest();
         }
@@ -239,13 +243,18 @@ namespace YathinAI
         async Task GoogleTest()
         {
             await Task.Delay(1500);
-            await web.CoreWebView2.ExecuteScriptAsync("window.open('https://accounts.google.com/ServiceLogin?hl=en&continue=https%3A%2F%2Fyathinlooops.pages.dev%2Fyathinai%2F','g_test','width=480,height=640')");
+            await web.CoreWebView2.ExecuteScriptAsync("window.open('https://accounts.google.com/signin?hl=en','g_test','width=480,height=640')");
             for (int i = 0; i < 40 && Popups.Count == 0; i++) await Task.Delay(250);
             if (Popups.Count == 0) { Log.W("google-test: no popup opened"); return; }
             var p = Popups[0];
             await p.Ready;
             await p.WaitLoaded(20000);
-            await Task.Delay(2500);
+            for (int i = 0; i < 30; i++)
+            {
+                await Task.Delay(500);
+                if ((await p.Exec("!!document.querySelector('input[type=email],#identifierId')")) == "true") break;
+            }
+            Log.W("google-test at " + await p.Exec("location.host+location.pathname"));
             string r1 = await p.Exec("(function(){var i=document.querySelector('input[type=email],#identifierId');if(!i)return 'no-email-box: '+document.body.innerText.slice(0,200);i.focus();i.value='yathinai.app.ci.no.such.user.71@gmail.com';i.dispatchEvent(new Event('input',{bubbles:true}));var b=document.querySelector('#identifierNext button,#identifierNext');if(b)b.click();else{i.form&&i.form.submit()}return 'typed'})()");
             Log.W("google-test step1: " + r1);
             await Task.Delay(9000);

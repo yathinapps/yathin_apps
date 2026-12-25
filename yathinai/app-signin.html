@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data: https://*.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Sign in to Yathin AI</title>
+<!-- The Yathin AI Windows app (YathinAI.exe) opens this page in the user's own browser when they pick
+     "Use your web browser instead" for Google sign-in. The app listens on 127.0.0.1:PORT for this one sign-in.
+     The Google credential goes ONLY to that local address, by a top-level navigation; it is never sent
+     anywhere else and never stored here. Made by Yathin Pedamallu (a 10-year-old), Yathin Looops. -->
+<style>
+html,body{margin:0;height:100%;font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;background:#fdfbff;color:#1c1b22}
+@media(prefers-color-scheme:dark){html,body{background:#131318;color:#e6e1f0}.card{background:#1f1f27!important}}
+body{display:grid;place-items:center}
+.card{background:#fff;border-radius:28px;padding:34px 30px;width:min(380px,88vw);text-align:center;box-shadow:0 6px 30px rgba(60,40,140,.14)}
+.bar{height:5px;width:120px;margin:0 auto 18px;border-radius:3px;background:linear-gradient(90deg,#ff3b30,#ff9500,#ffd60a,#34c759,#0ab4ff,#5856d6,#af52de)}
+h1{font-size:22px;margin:0 0 6px}p{margin:0 0 22px;color:#6b6780;font-size:14px}
+#gbtn{display:flex;justify-content:center;min-height:44px}
+#msg{margin-top:16px;font-size:13px;color:#b3261e;min-height:18px}
+small{display:block;margin-top:18px;color:#8b869c;font-size:12px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="bar"></div>
+  <h1>Sign in to Yathin AI</h1>
+  <p>Use your Google account. You'll go right back to the Yathin AI app.</p>
+  <div id="gbtn">Loading Google…</div>
+  <div id="msg"></div>
+  <small>Same account as Yathin AI on yathinlooops.pages.dev</small>
+</div>
+<script>
+(function () {
+  var GCID = '148201480683-9894qd6i7mjoqmrujbvq50k0pekqtafs.apps.googleusercontent.com';
+  var q = new URLSearchParams(location.search);
+  var portS = q.get('port') || '', state = q.get('state') || '';
+  var port = /^[0-9]{1,5}$/.test(portS) ? parseInt(portS, 10) : 0;
+  var msg = document.getElementById('msg'), btn = document.getElementById('gbtn');
+  // Drop port/state from the address bar and history; they stay in this page's memory only.
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  if (!(port >= 1024 && port <= 65535) || !/^[A-Za-z0-9]{16,128}$/.test(state)) {
+    btn.textContent = '';
+    msg.textContent = 'Open this page from the Yathin AI app: click Sign in there.';
+    return;
+  }
+  function done(cred) {
+    if (!/^[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+$/.test(cred)) { msg.textContent = "Google didn't send a valid sign-in. Please try again."; return; }
+    msg.style.color = '#188038';
+    msg.textContent = 'Signing you in to Yathin AI…';
+    // Top-level GET navigation to the app's own loopback listener (not fetch: Chrome's private-network rules can block that).
+    location.replace('http://127.0.0.1:' + port + '/cb?state=' + encodeURIComponent(state) + '&cred=' + encodeURIComponent(cred));
+  }
+  var s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onerror = function () { btn.textContent = ''; msg.textContent = "Couldn't reach Google. Check your connection and reload this page."; };
+  s.onload = function () {
+    btn.textContent = '';
+    google.accounts.id.initialize({
+      client_id: GCID, ux_mode: 'popup', auto_select: false, itp_support: true,
+      callback: function (r) { if (r && r.credential) done(r.credential); }
+    });
+    google.accounts.id.renderButton(btn, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', width: 280 });
+  };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

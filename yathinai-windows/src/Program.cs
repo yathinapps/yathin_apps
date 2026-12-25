@@ -16,6 +16,7 @@
 //   --update-feed <url|dir>  where YathinAI.version.txt + YathinAI.exe live (default the GitHub release)
 //   --exit-after <sec>    close by itself (CI)
 //   --screenshot <png>    save a picture of the page once it has loaded (CI)
+//   --eval <js>           run this in the page once it has loaded and log the answer (CI)
 //   --google-test         open Google's sign-in in the in-app popup and log what Google answers (CI)
 using System;
 using System.Collections.Generic;
@@ -34,7 +35,7 @@ namespace YathinAI
 {
     public class Options
     {
-        public string DataDir, Url = "https://yathinlooops.pages.dev/yathinai/", Feed = BuildInfo.Feed, Screenshot;
+        public string DataDir, Url = "https://yathinlooops.pages.dev/yathinai/", Feed = BuildInfo.Feed, Screenshot, Eval;
         public bool NoInstall, NoShortcuts, NoUpdate, GoogleTest;
         public int ExitAfter = -1;
         public List<string> Raw = new List<string>();
@@ -57,6 +58,7 @@ namespace YathinAI
                     case "--exit-after": int.TryParse(Next(), out o.ExitAfter); break;
                     case "--screenshot": o.Screenshot = Next(); break;
                     case "--google-test": o.GoogleTest = true; break;
+                    case "--eval": o.Eval = Next(); break;
                 }
             }
             if (string.IsNullOrEmpty(o.DataDir))

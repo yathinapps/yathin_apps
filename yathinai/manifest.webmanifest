@@ -1,0 +1,17 @@
+{
+  "id": "/yathinai/",
+  "name": "Yathin AI",
+  "short_name": "Yathin AI",
+  "description": "Free AI for chat, code, printable 3D models and physics experiments. Made by Yathin Pedamallu, a 10-year-old. Part of Yathin Looops.",
+  "start_url": "/yathinai/",
+  "scope": "/yathinai/",
+  "display": "standalone",
+  "background_color": "#fbf6ff",
+  "theme_color": "#fbf6ff",
+  "categories": ["productivity", "education", "utilities"],
+  "icons": [
+    { "src": "/yathinai/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/yathinai/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/yathinai/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -2,11 +2,11 @@
    as the preview, mixes the sound (volume 0–300%, fades, speed), and encodes H.264 + AAC into an MP4
    that streams straight to a file on disk (File System Access) or to OPFS, then downloads. */
 import { Output, Mp4OutputFormat, StreamTarget, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, VideoSampleSink, AudioSampleSink, canEncodeAudio, canEncodeVideo } from 'mediabunny';
-import { Renderer } from './render.js?v=3';
-import { drawText } from './effects.js?v=3';
-import { S, layersAt, srcTime, fadeGain, track, end, duration, outSize } from './model.js?v=3';
-import { MEDIA } from './media.js?v=3';
-import * as store from './store.js?v=3';
+import { Renderer } from './render.js?v=4';
+import { drawText } from './effects.js?v=4';
+import { S, layersAt, srcTime, fadeGain, track, end, duration, outSize } from './model.js?v=4';
+import { MEDIA } from './media.js?v=4';
+import * as store from './store.js?v=4';
 
 const SR = 48000;
 let aacReady = null;
@@ -62,7 +62,7 @@ class ClipAudio {
 
 export function check() {
   const probs = [];
-  for (const c of S.p.clips) { if (!c.media) continue; const m = MEDIA.get(c.media); if (!m) probs.push('A clip’s file is missing: reconnect it in Media.'); else if (m.noDecode) probs.push(m.name + ' can’t be exported (convert it to MP4 first).') }
+  for (const c of S.p.clips) { if (!c.media) continue; const m = MEDIA.get(c.media); if (!m) probs.push('Some clips’ videos aren’t connected: press “Reconnect your videos” first.'); else if (m.noDecode) probs.push(m.name + ' can’t be exported (convert it to MP4 first).') }
   if (!S.p.clips.length) probs.push('Add a clip first.');
   return [...new Set(probs)];
 }

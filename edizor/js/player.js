@@ -1,10 +1,10 @@
 /* Preview engine. Video/sound plays from the original files through the browser's own player
    (streamed from disk, never loaded whole); every frame is drawn through the WebGL compositor,
    and each clip's sound goes through a Web Audio gain (0–300%). */
-import { Renderer } from './render.js?v=3';
-import { drawText } from './effects.js?v=3';
-import { S, layersAt, clipAt, srcTime, speedAt, fadeGain, track, end, duration, outSize } from './model.js?v=3';
-import { MEDIA, url } from './media.js?v=3';
+import { Renderer } from './render.js?v=4';
+import { drawText } from './effects.js?v=4';
+import { S, layersAt, clipAt, srcTime, speedAt, fadeGain, track, end, duration, outSize } from './model.js?v=4';
+import { MEDIA, url } from './media.js?v=4';
 
 export class Player {
   constructor(canvas) {
@@ -71,6 +71,10 @@ export class Player {
     }
     // free players of files no longer used anywhere
     for (const id of [...this.pool.keys()]) if (!S.p.clips.some(c => c.media === id)) this.dropMedia(id);
+    // many files on the timeline: keep only a few idle players around (each one holds decoder memory, and browsers cap how many can exist)
+    if (this.pool.size > 6) { this.idle = this.idle || new Map(); const now = performance.now(), idle = [];
+      for (const [id, arr] of this.pool) { if (byMedia.has(id) || arr.some(e => e.clip)) { this.idle.set(id, now); continue } idle.push([this.idle.get(id) || 0, id]) }
+      idle.sort((a, b) => a[0] - b[0]); while (this.pool.size > 6 && idle.length) { const id = idle.shift()[1]; this.dropMedia(id); this.idle.delete(id) } }
   }
   src(c, lt, m) {
     if (c.text) {

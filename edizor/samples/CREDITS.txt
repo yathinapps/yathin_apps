@@ -1,0 +1,7 @@
+Sample photos used only for the animated previews in Edizor's effect, transition and text libraries.
+Both come from Wikimedia Commons, resized to 640x360 WebP.
+
+eiffel.webp     "Eiffel Tower sunset skyline (Unsplash).jpg" by Pedro Kümmel, CC0 1.0 (public domain dedication)
+                https://commons.wikimedia.org/wiki/File:Eiffel_Tower_sunset_skyline_(Unsplash).jpg
+goldengate.webp "GoldenGateBridge-001.jpg" by Rich Niewiroski Jr., CC BY 2.5 (https://creativecommons.org/licenses/by/2.5/)
+                https://commons.wikimedia.org/wiki/File:GoldenGateBridge-001.jpg  (cropped and resized)

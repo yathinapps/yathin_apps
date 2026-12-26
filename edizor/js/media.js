@@ -1,7 +1,7 @@
 /* Media: import, probe, thumbnails, waveforms, proxies. Files are read in small slices
    (mediabunny BlobSource), so a 2-hour video never has to fit in memory. */
 import { Input, BlobSource, ALL_FORMATS, CanvasSink, AudioSampleSink, Output, Mp4OutputFormat, StreamTarget, Conversion } from 'mediabunny';
-import * as store from './store.js?v=3';
+import * as store from './store.js?v=4';
 
 export const MEDIA = new Map();
 const VID = /\.(mp4|m4v|mov|webm|mkv|ogv|avi|3gp)$/i, AUD = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i, IMG = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i;
@@ -19,7 +19,8 @@ export async function addFile(file, opt = {}) {
   const kind = kindOf(file); if (!kind) throw new Error(file.name + ' is not a video, sound or picture file.');
   const m = { id: opt.id || uid('m'), name: file.name, kind, size: file.size, type: file.type, lastModified: file.lastModified, file, handle: opt.handle || null, opfs: opt.opfs || null, status: 'probing', dur: 0, w: 0, h: 0, rot: 0, hasVideo: false, hasAudio: false };
   MEDIA.set(m.id, m); emit(m);
-  try { await probe(m) } catch (e) { m.status = 'error'; m.error = e.message || String(e); emit(m); throw e }
+  // a file that can't be read never stays behind as a half-loaded entry (its clips then count as offline, with a reconnect)
+  try { await probe(m) } catch (e) { m.status = 'error'; m.error = e.message || String(e); if (MEDIA.get(m.id) === m) MEDIA.delete(m.id); emit(m); throw e }
   m.status = 'ready'; emit(m);
   return m;
 }

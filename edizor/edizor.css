@@ -127,3 +127,10 @@ h3{font-size:14px;margin:4px 0 10px}h4{font-size:12.5px;margin:14px 0 6px;color:
 @media (max-width:760px){#frame{display:none}}
 #frame{flex:0 0 auto;width:auto;max-width:150px}.addend.mini{min-height:22px;padding:1px 10px;font-size:11.5px}
 @media (max-width:760px){.bar .brand span{display:none}#theme{display:none}#exportBtn{padding:6px 10px;white-space:nowrap}#ya-slot{min-width:0;overflow:hidden;flex:0 1 auto}}
+
+/* v3: reconnect banner, gaps */
+.missbar{position:absolute;left:10px;right:10px;top:10px;z-index:6;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:rgba(17,17,24,.94);color:#fff;border:1px solid #f59e0b;border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.missbar .mt{min-width:0;flex:1 1 260px}.missbar b{display:block;font-size:14px}.missbar small{display:block;font-size:12px;color:#d4d4dd;margin-top:2px}
+.missbar .mb{display:flex;flex-wrap:wrap;gap:6px}.missbar .mb button:not(.primary){background:#26262f;color:#fff;border-color:#3a3a46}
+@media (max-width:760px){.missbar{left:4px;right:4px;top:4px;padding:8px}.missbar small{font-size:11px}.missbar .mb button{min-height:30px;padding:3px 9px;font-size:12.5px}}
+.tcard{position:relative;overflow:hidden}.tcard canvas.fxprev{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}.tcard.prev>span{visibility:hidden}

@@ -13,7 +13,7 @@
   <meta property="og:title" content="Edizor – free video editor in your browser">
   <meta property="og:description" content="Cut, beat-sync, 250+ effects, text animations and MP4 export. Free, made by Yathin Pedamallu (10) for Yathin Looops.">
   <meta property="og:image" content="https://yathinlooops.pages.dev/edizor/edizor_icon.png">
-  <link rel="stylesheet" href="edizor.css?v=3">
+  <link rel="stylesheet" href="edizor.css?v=4">
   <script type="importmap">{"imports":{"mediabunny":"./lib/mediabunny.min.mjs"}}</script>
 </head>
 <body>
@@ -133,13 +133,14 @@
         <div id="aiOut" class="aiout"></div>
         <p class="tiny">Yathin AI uses your free Yathin AI account (sign in at the top). Only the clip names, lengths and words you type are sent, never your videos. Auto captions download a small speech model (~40 MB) and listen on your device.</p>
       </section>
-      <p class="credit">Edizor · part of <a href="../">Yathin Looops</a><br>made by Yathin Pedamallu, a 10-year-old</p>
+      <p class="credit">Edizor · part of <a href="../">Yathin Looops</a><br>made by Yathin Pedamallu, a 10-year-old<br><small>Preview photos: <a href="https://commons.wikimedia.org/wiki/File:Eiffel_Tower_sunset_skyline_(Unsplash).jpg" target="_blank" rel="noopener">Eiffel Tower</a> by Pedro Kümmel (CC0) · <a href="https://commons.wikimedia.org/wiki/File:GoldenGateBridge-001.jpg" target="_blank" rel="noopener">Golden Gate Bridge</a> by Rich Niewiroski Jr. (<a href="https://creativecommons.org/licenses/by/2.5/" target="_blank" rel="noopener">CC BY 2.5</a>), via Wikimedia Commons</small></p>
     </aside>
 
     <main class="stage">
       <div class="view" id="view">
         <canvas id="screen" aria-label="Video preview"></canvas>
         <div id="xfBox" class="xfbox" hidden title="Drag to move · drag the corner to resize"><i class="h"></i></div>
+        <div id="missBar" class="missbar" hidden role="alert"><div class="mt"><b>🔗 Reconnect your videos</b><small id="missText"></small></div><div class="mb"><button id="missGo" class="primary">🔗 Reconnect your videos</button><button id="missDir" hidden>📁 Pick their folder</button><button id="missNew">🆕 Start new project</button><button id="missX" class="ib" title="Hide" aria-label="Hide this message">✕</button></div></div>
         <div id="empty" class="empty"><div><div class="big">🎬</div><b>Drop a video or music here</b><p>or</p><button id="emptyImport" class="primary">+ Import media</button><p class="tiny">Free · no sign-up · your files stay on your device</p></div></div>
       </div>
       <div class="transport">
@@ -168,6 +169,7 @@
       <button id="del" title="Delete (Del)">🗑 <span>Delete</span></button>
       <button id="dup" class="hide-s" title="Duplicate (Ctrl+D)">📑 <span>Duplicate</span></button>
       <button id="ripple" title="Ripple: deleting closes the gap">↤ <span>Ripple</span></button>
+      <button id="closeGaps" title="Close all gaps on the main video track (hover a gap to delete just that one)">⇤ <span>Close gaps</span></button>
       <button id="snap" title="Snap to clips, playhead and beats">🧲 <span>Snap</span></button>
       <span class="sep hide-s"></span>
       <button id="addV" class="hide-s" title="Add a video track">+🎬</button>
@@ -207,7 +209,7 @@
 <script src="../ya-safe.js"></script>
 <script>window.YA_ACCOUNT={css:"top:auto;right:auto;left:12px;bottom:12px"}</script>
 <script src="../ya-account.js" defer></script>
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/app.js?v=4"></script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-edizor/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("edz_seen")){localStorage.setItem("edz_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
 </body>
 </html>

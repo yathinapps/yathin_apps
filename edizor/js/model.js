@@ -1,7 +1,7 @@
 /* Project model: tracks, clips, edits (split, trim, delete, ripple, move), undo/redo, and the layer list
    that both the preview and the export draw. */
-import { rampInt, rampAt, subRamp, clipPasses, getFx } from './effects.js?v=3';
-import { MEDIA, uid } from './media.js?v=3';
+import { rampInt, rampAt, subRamp, clipPasses, getFx } from './effects.js?v=4';
+import { MEDIA, uid } from './media.js?v=4';
 
 export const ASPECTS = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5] };
 export function blank() {
@@ -40,7 +40,15 @@ export function fadeGain(c, lt) { let g = 1; if (c.fadeIn > 0 && lt < c.fadeIn) 
 export function addTrack(kind) { const n = S.p.tracks.filter(t => t.kind === kind).length + 1, t = { id: uid('t'), kind, name: (kind === 'video' ? 'Video ' : kind === 'audio' ? 'Audio ' : 'Text ') + n };
   // video/text tracks go above the first video track, audio at the bottom
   if (kind === 'audio') S.p.tracks.push(t); else { const i = S.p.tracks.findIndex(x => x.kind !== 'text'); S.p.tracks.splice(kind === 'text' ? 0 : Math.max(0, i), 0, t) } return t }
-export function firstTrack(kind) { return S.p.tracks.find(t => t.kind === kind) || addTrack(kind) }
+// the main video track is the bottom one (the base layer); extra video tracks added later sit above it
+export function mainVideo() { const v = S.p.tracks.filter(t => t.kind === 'video'); return v[v.length - 1] || null }
+export function firstTrack(kind) { return (kind === 'video' ? mainVideo() : S.p.tracks.find(t => t.kind === kind)) || addTrack(kind) }
+// empty space on a track (including before its first clip)
+export function gapsOf(tid) { const out = []; let e = 0; for (const c of trackClips(tid)) { if (c.start > e + 1 / 50) out.push({ track: tid, t0: e, t1: c.start }); e = Math.max(e, end(c)) } return out }
+export function gapAt(tid, t) { return gapsOf(tid).find(g => t >= g.t0 - 1e-6 && t <= g.t1 + 1e-6) || null }
+// delete a gap: every clip after it on that track moves left by the gap's length
+export function closeGap(tid, t0, t1) { const d = t1 - t0; if (!(d > 0)) return 0; for (const c of S.p.clips) if (c.track === tid && c.start >= t1 - 1e-6) c.start = Math.max(0, +(c.start - d).toFixed(6)); return d }
+export function closeAllGaps(tid) { let n = 0; for (const g of gapsOf(tid).reverse()) { closeGap(tid, g.t0, g.t1); n++ } return n }
 function free(tid, start, dur, except) { for (const c of S.p.clips) if (c.track === tid && c !== except && c.start < start + dur - 1e-6 && end(c) > start + 1e-6) return false; return true }
 export function trackFor(kind, start, dur) { for (const t of S.p.tracks) if (t.kind === kind && free(t.id, start, dur)) return t; return addTrack(kind) }
 

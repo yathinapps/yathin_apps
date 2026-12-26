@@ -1,8 +1,8 @@
 /* Canvas timeline: ruler, tracks, clips with thumbnails / waveforms, playhead, beat markers.
    Drag to move (snaps to clips, playhead and beats), drag edges to trim, click the ruler to seek. */
-import { S, track, end, srcTime, commit, place, trim, clipAt, changed, maxDur } from './model.js?v=3';
-import { MEDIA, thumb, peaksAt } from './media.js?v=3';
-import { getFx } from './effects.js?v=3';
+import { S, track, end, srcTime, commit, place, trim, clipAt, changed, maxDur, gapAt } from './model.js?v=4';
+import { MEDIA, thumb, peaksAt } from './media.js?v=4';
+import { getFx } from './effects.js?v=4';
 
 const HW = 132, RH = 26, ROWH = { video: 62, audio: 48, text: 34 }, CATC = { beat: '#facc15', style: '#a78bfa', motion: '#38bdf8', transition: '#f472b6', speed: '#fb923c', text: '#34d399' };
 const STEPS = [.1, .25, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
@@ -14,7 +14,11 @@ export class Timeline {
     canvas.addEventListener('wheel', e => this.wheel(e), { passive: false }); canvas.addEventListener('dblclick', e => this.dbl(e));
     canvas.addEventListener('dragover', e => { e.preventDefault(); this.dropHint = this.hit(e); this.redraw() }); canvas.addEventListener('dragleave', () => { this.dropHint = null; this.redraw() });
     canvas.addEventListener('drop', e => this.drop(e));
-    canvas.addEventListener('pointermove', e => { if (!this.drag) { const h = this.hit(e); canvas.style.cursor = h.edge ? 'ew-resize' : h.clip ? 'grab' : h.ruler ? 'text' : 'default' } });
+    canvas.addEventListener('pointermove', e => { if (!this.drag) { const h = this.hit(e); canvas.style.cursor = h.gapBtn ? 'pointer' : h.edge ? 'ew-resize' : h.clip ? 'grab' : h.ruler ? 'text' : 'default';
+      const g = h.gapBtn || h.gap || null; if (!sameGap(g, this.hoverGap)) { this.hoverGap = g; this.redraw() } } });
+    canvas.addEventListener('pointerleave', () => { if (this.hoverGap) { this.hoverGap = null; this.redraw() } });
+    // right-click: a menu for the gap or clip under the pointer
+    canvas.addEventListener('contextmenu', e => { const h = this.hit(e); if (h.gap || h.gapBtn || h.clip) { e.preventDefault(); if (h.clip && !S.sel.has(h.clip.id)) this.ui.select(h.clip); this.ui.context && this.ui.context(h, e) } });
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
   }
   get hw() { return this.compact ? 64 : HW }
@@ -30,11 +34,13 @@ export class Timeline {
   hit(e) {
     const r = this.c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = this.xt(x), out = { x, y, t };
     if (y < RH) { out.ruler = true; return out }
+    for (const gb of this.gapBtns || []) if (x >= gb.x && x <= gb.x + gb.w && y >= gb.y && y <= gb.y + gb.h) { out.gapBtn = gb.gap; return out }
     if (x < this.hw) { out.head = true }
     for (const row of this.rows()) if (y >= row.y && y < row.y + row.h) { out.row = row; break }
     if (out.row && !out.head) {
       const cs = S.p.clips.filter(c => c.track === out.row.t.id);
-      for (const c of cs) { const x0 = this.tx(c.start), x1 = this.tx(end(c)); if (x >= x0 - 4 && x <= x1 + 4) { const ew = Math.min(8, (x1 - x0) / 4); if (x <= x0 + ew && x >= x0 - 4) { out.clip = c; out.edge = 'l' } else if (x >= x1 - ew && x <= x1 + 4) { out.clip = c; out.edge = 'r' } else if (x > x0 && x < x1) { out.clip = c; out.edge = null } if (out.clip && out.edge == null && y > out.row.y + out.row.h - 12) { const fe = this.fxHit(c, x); if (fe) out.fx = fe } if (out.clip) break } }
+      for (const c of cs.sort((a, b) => a.start - b.start)) { const x0 = this.tx(c.start), x1 = this.tx(end(c)); if (x >= x0 - 4 && x <= x1 + 4) { const ew = Math.min(8, (x1 - x0) / 4); if (x <= x0 + ew && x >= x0 - 4) { out.clip = c; out.edge = 'l' } else if (x >= x1 - ew && x <= x1 + 4) { out.clip = c; out.edge = 'r' } else if (x > x0 && x < x1) { out.clip = c; out.edge = null } if (out.clip && out.edge == null && y > out.row.y + out.row.h - 12) { const fe = this.fxHit(c, x); if (fe) out.fx = fe } if (out.clip) break } }
+      if (!out.clip && !out.row.t.lock) out.gap = gapAt(out.row.t.id, t);
     }
     return out;
   }
@@ -44,7 +50,9 @@ export class Timeline {
   }
   snapT(t, skip, extra) { if (!S.snap) return t; const lim = 8 / this.pps; let best = t, bd = lim; for (const p of this.snaps(skip)) { for (const off of extra || [0]) { const d = Math.abs(t + off - p); if (d < bd) { bd = d; best = p - off } } } this.snapLine = best !== t ? best : null; return best }
   down(e) {
-    if (e.button === 2) return; const h = this.hit(e); this.c.setPointerCapture && this.c.setPointerCapture(e.pointerId);
+    if (e.button === 2) return; const h = this.hit(e);
+    if (h.gapBtn) { e.preventDefault(); this.ui.deleteGap && this.ui.deleteGap(h.gapBtn); return }
+    this.c.setPointerCapture && this.c.setPointerCapture(e.pointerId); this.selGap = null;
     if (h.ruler || (!h.row && !h.head)) { this.drag = { kind: 'scrub' }; this.p.seek(Math.max(0, h.t)); this.redraw(); return }
     if (h.head && h.row) { this.headClick(h); return }
     if (h.clip) {
@@ -54,7 +62,7 @@ export class Timeline {
       else this.drag = { kind: 'move', c: h.clip, x0: h.x, y0: h.y, t0: h.t, moved: false, orig: [...S.sel].map(id => S.p.clips.find(c => c.id === id)).filter(Boolean).map(c => ({ c, start: c.start, track: c.track })) };
       this.redraw(); return;
     }
-    this.ui.select(null); this.drag = { kind: 'scrub' }; this.p.seek(Math.max(0, h.t)); this.redraw();
+    this.ui.select(null); if (h.gap) this.selGap = h.gap; this.drag = { kind: 'scrub' }; this.p.seek(Math.max(0, h.t)); this.redraw();
   }
   headClick(h) {
     const t = h.row.t, lx = h.x, iy = h.y - h.row.y; const icons = this.headIcons(h.row);
@@ -116,6 +124,17 @@ export class Timeline {
     // clips
     x.save(); x.beginPath(); x.rect(this.hw, RH, W - this.hw, H - RH); x.clip();
     for (const r of rows) for (const c of S.p.clips) if (c.track === r.t.id && end(c) >= t0 && c.start <= t1) this.drawClip(c, r, C);
+    this.gapBtns = [];
+    for (const g of [this.selGap, this.hoverGap]) { if (!g || this.drag) continue; const r = rows.find(r => r.t.id === g.track); if (!r || !gapAt(g.track, (g.t0 + g.t1) / 2)) continue;
+      const a = Math.max(this.hw, this.tx(g.t0)), b = Math.min(W, this.tx(g.t1)); if (b < a - 1) continue; const on = sameGap(g, this.selGap);
+      x.fillStyle = on ? 'rgba(255,61,113,.22)' : 'rgba(255,61,113,.1)'; x.fillRect(a, r.y + 1, Math.max(2, b - a), r.h - 2);
+      x.strokeStyle = 'rgba(255,61,113,.8)'; x.setLineDash([4, 3]); x.lineWidth = 1; x.strokeRect(a + .5, r.y + 1.5, Math.max(2, b - a) - 1, r.h - 3); x.setLineDash([]);
+      // the button: a pill with a label when there's room, a small round ✕ otherwise
+      const big = b - a >= 104, bw = big ? 96 : 22, bh = 22, bx = (a + b) / 2 - bw / 2, by = r.y + r.h / 2 - bh / 2;
+      rr(x, bx, by, bw, bh, 11); x.fillStyle = '#ff3d71'; x.fill(); x.fillStyle = '#fff'; x.font = '600 11.5px system-ui, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center';
+      x.fillText(big ? '🗑 Delete gap' : '✕', bx + bw / 2, by + bh / 2 + .5); x.textAlign = 'start';
+      this.gapBtns.unshift({ x: bx, y: by, w: bw, h: bh, gap: g }); if (sameGap(this.selGap, this.hoverGap)) break;
+    }
     if (this.snapLine != null) { const sx = Math.round(this.tx(this.snapLine)) + .5; x.strokeStyle = '#facc15'; x.setLineDash([4, 3]); x.beginPath(); x.moveTo(sx, RH); x.lineTo(sx, H); x.stroke(); x.setLineDash([]) }
     if (this.dropHint && this.dropHint.row) { const r = this.dropHint.row; x.strokeStyle = '#8b5cf6'; x.lineWidth = 2; x.strokeRect(this.hw + 1, r.y + 1, W - this.hw - 2, r.h - 2); const dx = this.tx(this.dropHint.t); x.beginPath(); x.moveTo(dx, r.y); x.lineTo(dx, r.y + r.h); x.stroke() }
     x.restore();
@@ -154,7 +173,7 @@ export class Timeline {
     }
     if (c.text) { x.fillStyle = '#fff7ed'; x.font = '600 12px system-ui, sans-serif'; x.textBaseline = 'middle'; x.fillText('T  ' + c.text.content.replace(/\n/g, ' '), Math.max(x0, this.hw) + 6, y + h / 2) }
     else { x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(x0, y, w, 13); x.fillStyle = '#fff'; x.font = '600 10.5px system-ui, sans-serif'; x.textBaseline = 'middle';
-      let label = c.name || (m && m.name) || 'clip'; if (c.vol != null && Math.abs(c.vol - 1) > .001) label += '  🔊' + Math.round(c.vol * 100) + '%'; if (c.ramp) label += '  🏎'; if ((c.speed || 1) !== 1) label += '  ' + c.speed + '×'; if (!m) label = '⚠ missing: ' + label;
+      let label = c.name || (m && m.name) || 'clip'; if (c.vol != null && Math.abs(c.vol - 1) > .001) label += '  🔊' + Math.round(c.vol * 100) + '%'; if (c.ramp) label += '  🏎'; if ((c.speed || 1) !== 1) label += '  ' + c.speed + '×'; if (c.media && !m) label = 'offline · ' + label;
       x.fillText(label, Math.max(x0, this.hw) + 5, y + 7) }
     // effects strip
     for (const e of c.fx || []) { const d = getFx(e.type); if (!d) continue; const a = this.tx(c.start + (e.at || 0)), b = this.tx(c.start + (e.at || 0) + (e.d || .3)); x.fillStyle = CATC[d.cat] || '#fff'; x.globalAlpha = this.ui.selFx === e.id ? 1 : .85; x.fillRect(a, y + h - 6, Math.max(3, b - a), 5); x.globalAlpha = 1 }
@@ -170,3 +189,5 @@ function rr(x, a, b, w, h, r) { r = Math.min(r, w / 2, h / 2); x.beginPath(); x.
 function niceStep(s) { for (const v of [.25, .5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600]) if (v >= s) return v; return 1200 }
 function lab(t, step) { const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; const ss = step < 1 ? s.toFixed(step < .5 ? 2 : 1) : String(Math.round(s)); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + (s < 10 ? '0' : '') + ss }
 function fmt(t) { const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + s.toFixed(2).padStart(5, '0') }
+
+function sameGap(a, b) { return a === b || (!!a && !!b && a.track === b.track && Math.abs(a.t0 - b.t0) < 1e-6 && Math.abs(a.t1 - b.t1) < 1e-6) }

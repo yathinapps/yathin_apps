@@ -1,16 +1,16 @@
 /* Edizor app: panels, inspector, keyboard, autosave, beat sync, Yathin AI and export wiring. */
-import { EFFECTS, CATS, PRESETS, POPULAR, presetFromWords, getFx, FONTS, COUNTS, autoKeys } from './effects.js?v=3';
-import * as FXP from './fxpreview.js?v=3';
-import { analyzeRef } from './reference.js?v=3';
-import { check as exportCheck, exportMp4 } from './export.js?v=3';
-import { S, blank, commit, resetHistory, undo, redo, canUndo, canRedo, onChange, changed, clip, track, trackClips, end, duration, clipAt, appendMedia, newText, splitAt, deleteClips, duplicate, addEffect, addTrack, firstTrack, place, prevAdj, maxDur, srcTime, srcOffset, fmt, ASPECTS, trackFor, newClip } from './model.js?v=3';
-import { MEDIA, addFile, onMedia, kindOf, url, makeProxy, loadProxy, decodeMono, forget, meta, uid } from './media.js?v=3';
-import { Player } from './player.js?v=3';
-import { Timeline } from './timeline.js?v=3';
-import { detectBeats } from './beats.js?v=3';
-import * as store from './store.js?v=3';
-import * as AI from './ai.js?v=3';
-import * as YT from './youtube.js?v=3';
+import { EFFECTS, CATS, PRESETS, POPULAR, presetFromWords, getFx, FONTS, COUNTS, autoKeys } from './effects.js?v=4';
+import * as FXP from './fxpreview.js?v=4';
+import { analyzeRef } from './reference.js?v=4';
+import { check as exportCheck, exportMp4 } from './export.js?v=4';
+import { S, blank, commit, resetHistory, undo, redo, canUndo, canRedo, onChange, changed, clip, track, trackClips, end, duration, clipAt, appendMedia, newText, splitAt, deleteClips, duplicate, addEffect, addTrack, firstTrack, mainVideo, gapsOf, gapAt, closeGap, closeAllGaps, place, prevAdj, maxDur, srcTime, srcOffset, fmt, ASPECTS, trackFor, newClip } from './model.js?v=4';
+import { MEDIA, addFile, onMedia, kindOf, url, makeProxy, loadProxy, decodeMono, forget, meta, uid } from './media.js?v=4';
+import { Player } from './player.js?v=4';
+import { Timeline } from './timeline.js?v=4';
+import { detectBeats } from './beats.js?v=4';
+import * as store from './store.js?v=4';
+import * as AI from './ai.js?v=4';
+import * as YT from './youtube.js?v=4';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -29,9 +29,10 @@ let player;
 try { player = new Player($('#screen')) } catch (e) { document.body.innerHTML = '<div class="fatal"><h1>Edizor needs WebGL 2</h1><p>' + esc(e.message) + '</p><p>Try Chrome or Edge on a computer.</p></div>'; throw e }
 const ui = {
   selFx: null,
-  select(c, add, fx) { if (!c) { S.sel.clear(); ui.selFx = null } else { if (!add) S.sel.clear(); if (add && S.sel.has(c.id)) S.sel.delete(c.id); else S.sel.add(c.id); ui.selFx = fx ? fx.id : null } tl.redraw(); inspect(); if (fx && isPhone()) openTab('edit') },
+  select(c, add, fx) { if (c && c.media && !MEDIA.get(c.media) && missHidden) { missHidden = false; renderMiss() } if (c) tl.selGap = null; if (!c) { S.sel.clear(); ui.selFx = null } else { if (!add) S.sel.clear(); if (add && S.sel.has(c.id)) S.sel.delete(c.id); else S.sel.add(c.id); ui.selFx = fx ? fx.id : null } tl.redraw(); inspect(); if (fx && isPhone()) openTab('edit') },
   inspect: () => inspect(), onZoom: v => { $('#zoom').value = Math.log(v) }, editText: c => { ui.select(c); openTab('edit'); setTimeout(() => { const ta = $('#insp textarea'); ta && ta.focus() }, 50) },
   dropFx(id, c, t) { applyFx(id, c, t) }, dropMedia(id, t, tr) { const m = MEDIA.get(id); if (m) addMediaToTimeline(m, t, tr) }, importFiles(dt, t, tr) { importFromDrop(dt, t, tr) }, afterDraw() { placeAddEnd() },
+  deleteGap(g) { deleteGap(g) }, context(h, e) { tlMenu(h, e) },
 };
 const tl = new Timeline($('#tl'), player, ui);
 player.onTime = t => { $('#tcur').textContent = fmt(t, true); tl.redraw(); if (player.playing) tl.follow(); $('#play').textContent = player.playing ? '⏸' : '▶'; $('#play').setAttribute('aria-label', player.playing ? 'Pause' : 'Play') };
@@ -51,15 +52,17 @@ $('#fileInput').accept = ACCEPT;
 async function pickFiles(opt = {}) {
   if (window.showOpenFilePicker && !navigator.webdriver) {
     try { const hs = await showOpenFilePicker({ multiple: true, id: 'edizor-media', types: [{ description: 'Videos, sound and pictures', accept: { 'video/*': ['.mp4', '.m4v', '.mov', '.webm', '.mkv'], 'audio/*': ['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.opus', '.flac'], 'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp'] } }] });
-      const items = []; for (const h of hs) items.push({ file: await h.getFile(), handle: h }); await importMany(items, null, null, opt.mode); return } catch (e) { if (e.name === 'AbortError') return }
+      const items = []; for (const h of hs) items.push({ file: await h.getFile(), handle: h }); if (opt.mode === 'relink') await relinkFiles(items); else await importMany(items, null, null, opt.mode); return } catch (e) { if (e.name === 'AbortError') return }
   }
   pickFiles.mode = opt.mode || null; $('#fileInput').click();
 }
-$('#fileInput').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; const mode = pickFiles.mode; pickFiles.mode = null; await importMany(fs.map(f => ({ file: f })), null, null, mode) };
+$('#fileInput').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; const mode = pickFiles.mode; pickFiles.mode = null; if (mode === 'relink') await relinkFiles(fs.map(f => ({ file: f }))); else await importMany(fs.map(f => ({ file: f })), null, null, mode) };
+// cancelling the file dialog leaves no stale mode behind
+$('#fileInput').addEventListener('cancel', () => { pickFiles.mode = null });
 // read one file into the media list (and, unless noPlace, onto the timeline)
 async function importOne(file, handle, at, noPlace) {
   if (!kindOf(file)) { toast(file.name + ' isn’t a video, sound or picture.', 3500, 'err'); return null }
-  if (relinkWaiting(file, handle)) return null;
+  const waiting = missFor(file); if (waiting) { await relink(waiting, file, handle); return null }
   try {
     const m = await addFile(file, { handle });
     if (m.warn) toast(m.warn, 6000, 'warn');
@@ -162,12 +165,22 @@ function reorder(c, dir) {
   b.start = a.start; a.start = end(b) + Math.max(0, gap); const ta = a.tr; a.tr = b.tr; b.tr = ta; if (!prevAdj(b)) b.tr = null;
   ui.select(c); commit();
 }
-async function keepCopy(m) { // a private copy in OPFS so the project reopens after a reload (only when there's no file handle)
-  if (m.handle || m.opfs || !store.hasOPFS || m.size > 2 * 1024 ** 3) return;
-  if (await store.room() < m.size * 1.3) return;
-  m.copying = 0; renderMedia();
-  try { await store.opfsWrite('edizor-media', m.id, m.file, p => { m.copying = p; if (Math.random() < .1) renderMedia() }); m.opfs = m.id; delete m.copying; saveMedia() } catch (e) { delete m.copying }
-  renderMedia();
+// a private copy of every imported file in OPFS (the browser's own disk), so the project reopens after a reload
+// even when the browser forgets its permission to the original file. One copy at a time, streamed (never in memory).
+const copyQ = []; let copyBusy = false;
+function keepCopy(m) { if (!m || m.opfs || !store.hasOPFS || copyQ.includes(m)) return; copyQ.push(m); pumpCopy() }
+async function pumpCopy() {
+  if (copyBusy) return; copyBusy = true;
+  try {
+    while (copyQ.length) {
+      const m = copyQ.shift(); if (MEDIA.get(m.id) !== m || m.opfs || !m.file) continue;
+      if (await store.room() < m.size * 1.15 + 64e6) { m.noCopy = true; renderMedia(); continue }
+      m.copying = 0; renderMedia();
+      try { await store.opfsWrite('edizor-media', m.id, m.file, p => { const q = Math.floor(p * 20); if (q !== m.cq) { m.cq = q; m.copying = p; renderMedia() } }); m.opfs = m.id }
+      catch (e) { console.warn('copy', m.name, e); await store.opfsRemove('edizor-media', m.id) }
+      delete m.copying; delete m.cq; saveMedia(); renderMedia();
+    }
+  } finally { copyBusy = false }
 }
 ['dragenter', 'dragover'].forEach(t => $('#view').addEventListener(t, e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('#view').classList.add('drop') } }));
 ['dragleave', 'drop'].forEach(t => $('#view').addEventListener(t, () => $('#view').classList.remove('drop')));
@@ -180,10 +193,10 @@ function renderMedia() {
   const missing = (window.__missing || []);
   box.innerHTML = (list.length || missing.length ? '' : '<p class="muted">No media yet. Import an MP4, MP3 or picture, or drop files anywhere. Long videos (2 hours+) are fine: they stay on your disk.</p>') +
     list.map(m => `<div class="mcard" draggable="true" data-id="${m.id}"><div class="mth">${m.thumb ? `<img src="${m.thumb}" alt="">` : `<span>${m.kind === 'audio' ? '🎵' : m.kind === 'image' ? '🖼️' : '🎬'}</span>`}${m.dur ? `<em>${fmt(m.dur)}</em>` : ''}</div>
-      <div class="mi"><b title="${esc(m.name)}">${esc(m.name)}</b><small>${m.status === 'probing' ? 'Reading…' : m.status === 'error' ? '⚠ ' + esc(m.error) : (m.w ? m.w + '×' + m.h + ' · ' : '') + size(m.size) + (m.copying != null ? ' · saving copy ' + Math.round(m.copying * 100) + '%' : m.proxyUrl ? ' · preview copy ✓' : '')}</small>${m.warn ? `<small class="warn">${esc(m.warn)}</small>` : ''}</div>
+      <div class="mi"><b title="${esc(m.name)}">${esc(m.name)}</b><small>${m.status === 'probing' ? 'Reading…' : m.status === 'error' ? '⚠ ' + esc(m.error) : (m.w ? m.w + '×' + m.h + ' · ' : '') + size(m.size) + (m.copying != null ? ' · saving a copy ' + Math.round(m.copying * 100) + '%' : m.opfs ? ' · saved on this device ✓' : m.noCopy ? ' · not enough space to keep a copy' : '') + (m.proxyUrl ? ' · preview copy ✓' : '')}</small>${m.warn ? `<small class="warn">${esc(m.warn)}</small>` : ''}</div>
       <div class="mact"><button data-a="add" title="Add to timeline at the playhead">+</button><button data-a="more" title="More">⋯</button></div></div>`).join('') +
-    missing.map(x => `<div class="mcard miss"><div class="mth"><span>⚠️</span></div><div class="mi"><b>${esc(x.name)}</b><small>Needs reconnecting</small></div></div>`).join('');
-  $('#relink').hidden = !missing.length; $('#relink').textContent = '🔗 Reconnect ' + missing.length + ' file' + (missing.length > 1 ? 's' : '');
+    missing.map(x => `<div class="mcard miss"><div class="mth"><span>🔗</span></div><div class="mi"><b>${esc(x.name)}</b><small>Not connected · ${x.size ? size(x.size) : 'size unknown'}</small></div></div>`).join('');
+  $('#relink').hidden = !missing.length; $('#relink').textContent = '🔗 Reconnect your videos (' + missing.length + ')'; renderMiss();
 }
 const size = b => b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
 onMedia(() => { renderMedia(); tl.redraw(); player.dirty = true });
@@ -304,6 +317,10 @@ const TEXTS = [['Title', { size: .12, font: 'Bold', anim: 'pop', y: .45 }], ['Su
   ['BIG HYPE', { size: .16, font: 'Impact', anim: 'letters', color: '#ffe600' }], ['Neon', { size: .1, font: 'Clean', anim: 'neon', color: '#ff4fd8', strokeColor: 'none' }], ['Typewriter', { size: .07, font: 'Mono', anim: 'typewriter', stroke: .04 }],
   ['Bouncy', { size: .1, font: 'Fun', anim: 'bounce', color: '#7dd3fc' }], ['Lower third', { size: .05, font: 'Clean', anim: 'slide_in', x: .3, y: .82, box: 'rgba(124,58,237,.85)', stroke: 0 }], ['Glitch', { size: .11, font: 'Bold', anim: 'glitch' }], ['Karaoke', { size: .07, font: 'Bold', anim: 'karaoke' }]];
 $('#textGrid').innerHTML = TEXTS.map(([n, o], i) => `<button class="tcard" data-i="${i}" style="--c:${o.color || '#fff'}"><span style="font-family:${o.font === 'Impact' ? 'Impact,sans-serif' : o.font === 'Mono' ? 'monospace' : o.font === 'Fun' ? '"Comic Sans MS",cursive' : 'system-ui'}">${esc(n)}</span></button>`).join('');
+// hover a text style: it plays its animation live on the sample word, like the effect cards
+$('#textGrid').addEventListener('pointerover', e => { const b = e.target.closest('.tcard'); if (b && e.pointerType !== 'touch') { const o = TEXTS[+b.dataset.i][1]; FXP.startText(b, Object.assign({ anim: 'pop' }, o, { x: .5, y: .5 })) } });
+$('#textGrid').addEventListener('pointerout', e => { const b = e.target.closest('.tcard'); if (b && !b.contains(e.relatedTarget)) FXP.stop() });
+$('#textGrid').addEventListener('pointerleave', () => FXP.stop());
 $('#textGrid').onclick = e => { const b = e.target.closest('.tcard'); if (!b) return; const [n, o] = TEXTS[+b.dataset.i]; addText(n === 'BIG HYPE' ? 'LET’S GO!' : n === 'Caption' ? 'Your caption here' : n, o) };
 function addText(content, o, at, dur) { const c = newText(content, at == null ? player.t : at, dur || 3); Object.assign(c.text, o || {}); S.p.clips.push(c); ui.select(c); commit(); if (!isPhone()) openTab('edit'); return c }
 
@@ -320,6 +337,7 @@ function inspect() {
     return;
   }
   const c = sel[0], m = c.media ? MEDIA.get(c.media) : null, isA = m && m.kind === 'audio', hasSound = m && m.hasAudio;
+  if (c.media && !m) { box.innerHTML = `<h3>Offline clip</h3><p>This clip’s file (<b>${esc(c.name)}</b>) isn’t connected right now, so it can’t play or export.</p><button class="primary wide" data-act="reconnect">🔗 Reconnect your videos</button><div class="btns"><button data-act="del" class="danger">🗑 Delete clip</button></div>`; return }
   let h = `<h3>${c.text ? 'Text' : isA ? 'Sound' : m && m.kind === 'image' ? 'Picture' : 'Video'} clip ${sel.length > 1 ? `<small>(+${sel.length - 1} more selected)</small>` : ''}</h3>`;
   h += row('Start', `<input type="number" data-k="start" step="0.01" min="0" value="${c.start.toFixed(2)}">`) + row('Length', `<input type="number" data-k="dur" step="0.01" min="0.1" value="${c.dur.toFixed(2)}">`);
   if (c.text) {
@@ -387,6 +405,7 @@ $('#insp').addEventListener('click', e => {
   if (a === 'delfx') { const id = b.closest('.fxrow').dataset.e; c.fx = c.fx.filter(f => f.id !== id); commit() }
   if (a === 'notr') { c.tr = null; commit() }
   if (a === 'noramp') { const src = srcOffset(c, c.dur); c.ramp = null; c.rampId = null; c.dur = Math.min(src / (c.speed || 1), maxDur(c)); commit() }
+  if (a === 'reconnect') { missHidden = false; reconnectAll(); return }
   if (a === 'earlier') reorder(c, -1); if (a === 'later') reorder(c, 1);
   if (b.dataset.lay) { applyLayout(b.dataset.lay, b.dataset.lay === 'full' ? [...S.sel].map(clip).filter(Boolean) : null); return }
   if (a === 'split') doSplit(); if (a === 'dup') { const r = duplicate(c); ui.select(r); commit() } if (a === 'del') doDelete();
@@ -394,7 +413,7 @@ $('#insp').addEventListener('click', e => {
 
 // ───────── "+ Add videos" at the end of the main track ─────────
 function placeAddEnd() {
-  const b = $('#addEnd'); if (!b || !tl.W) return; const T = S.p.tracks.find(t => t.kind === 'video'); const row = T && tl.rows().find(r => r.t === T);
+  const b = $('#addEnd'); if (!b || !tl.W) return; const T = mainVideo(); const row = T && tl.rows().find(r => r.t === T);
   let x = tl.tx(T ? trackEnd(T.id) : 0) + 10; const clamped = x > tl.W - 140; b.classList.toggle('mini', clamped);
   const bw = b.offsetWidth || 120, bh = b.offsetHeight || 34; x = Math.max(tl.hw + 6, Math.min(tl.W - bw - 8, x));
   // past the visible end it waits in the ruler corner, so it never covers a clip
@@ -433,7 +452,7 @@ $('#xfBox').addEventListener('pointermove', e => {
 const xfEnd = () => { if (!xfDrag.on) return; xfDrag.on = false; commit(); };
 $('#xfBox').addEventListener('pointerup', xfEnd); $('#xfBox').addEventListener('pointercancel', xfEnd);
 $('#xfBox').addEventListener('wheel', e => { const c = clip([...S.sel][0]); if (!c || !c.xf) return; e.preventDefault(); c.xf.s = Math.max(.05, Math.min(4, (c.xf.s || 1) * Math.exp(-e.deltaY * .0015))); player.dirty = true; updateXfBox(); clearTimeout(xfEnd.h); xfEnd.h = setTimeout(() => commit(), 300) }, { passive: false });
-onChange(() => { updateXfBox(); placeAddEnd() });
+onChange(() => { updateXfBox(); placeAddEnd(); renderMiss() });
 setInterval(updateXfBox, 250); window.addEventListener('resize', () => { updateXfBox(); placeAddEnd() });
 $('#autoTr').innerHTML += EFFECTS.filter(e => e.cat === 'transition').map(e => `<option value="${e.id}">${e.ic} ${esc(e.name)}</option>`).join('');
 
@@ -600,7 +619,24 @@ function applyRef(r) {
 
 // ───────── edit actions ─────────
 function doSplit() { const made = splitAt(player.t, S.sel.size ? S.sel : null); if (!made.length) { toast('Put the playhead inside a clip to split it.', 2500, 'warn'); return } commit(); toast('Split ✂') }
-function doDelete() { if (!S.sel.size) return; deleteClips(S.sel, S.ripple); commit() }
+function doDelete() { if (!S.sel.size) { if (tl.selGap) deleteGap(tl.selGap); return } deleteClips(S.sel, S.ripple); commit() }
+// ───────── gaps: delete one (later clips on that track move left), or close them all on the main video track ─────────
+function deleteGap(g) {
+  const cur = g && gapAt(g.track, (g.t0 + g.t1) / 2); tl.selGap = null; tl.hoverGap = null;
+  if (!cur) { tl.redraw(); return false } const t = track(cur.track); if (t && t.lock) { toast('That track is locked 🔒', 2000, 'warn'); return false }
+  const d = closeGap(cur.track, cur.t0, cur.t1); commit(); toast('Gap deleted (' + d.toFixed(2) + ' s)'); return true;
+}
+function closeGapsAll() {
+  const T = mainWithClips() || mainVideo(); if (!T) return 0; if (T.lock) { toast('The main video track is locked 🔒', 2000, 'warn'); return 0 }
+  const n = closeAllGaps(T.id); tl.selGap = null; if (n) { commit(); toast('Closed ' + n + ' gap' + (n > 1 ? 's' : '') + ' on the main video track') } else toast('No gaps on the main video track'); return n;
+}
+$('#closeGaps').onclick = closeGapsAll;
+function tlMenu(h, e) {
+  const at = { getBoundingClientRect: () => ({ left: e.clientX, bottom: e.clientY }) }, g = h.gapBtn || h.gap;
+  if (g) { menu([['🗑 Delete gap', () => deleteGap(g)], ['⇤ Close all gaps (main video track)', closeGapsAll]], at); return }
+  const c = h.clip; if (!c) return;
+  menu([['✂ Split at playhead', doSplit], ['📑 Duplicate', () => { ui.select(duplicate(c)); commit() }], ['🗑 Delete', () => { deleteClips(new Set(S.sel.size ? S.sel : [c.id]), S.ripple); commit() }], ['↤ Delete and close the gap', () => { deleteClips(new Set(S.sel.size ? S.sel : [c.id]), true); commit() }]], at);
+}
 $('#split').onclick = doSplit; $('#split2').onclick = doSplit; $('#del').onclick = doDelete;
 $('#dup').onclick = () => { const c = clip([...S.sel][0]); if (c) { ui.select(duplicate(c)); commit() } };
 $('#ripple').onclick = () => { S.ripple = !S.ripple; $('#ripple').classList.toggle('on', S.ripple); toast(S.ripple ? 'Ripple on: deleting closes the gap' : 'Ripple off') };
@@ -614,7 +650,7 @@ $('#full').onclick = () => { const v = $('#view'); document.fullscreenElement ? 
 $('#pname').onchange = e => { S.p.name = e.target.value.trim().slice(0, 80) || 'My video'; commit() };
 $('#aspect').onchange = e => { S.p.aspect = e.target.value; commit(); player.resize() };
 $('#import').onclick = () => pickFiles(); $('#import2').onclick = () => pickFiles(); $('#emptyImport').onclick = () => pickFiles(); $('#addEnd').onclick = () => pickFiles({ mode: 'append' });
-$('#newp').onclick = async () => { if (S.p.clips.length && !confirm('Start a new project? This one is replaced (your files stay on your disk).')) return; player.pause(); S.p = blank(); S.sel.clear(); resetHistory(); changed('new'); toast('New project') };
+$('#newp').onclick = () => newProject();
 
 document.addEventListener('keydown', e => {
   const tg = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(tg.tagName) && !(tg.type === 'range' || tg.type === 'checkbox');
@@ -628,6 +664,7 @@ document.addEventListener('keydown', e => {
   if (mod) return;
   if (k === 's') { e.preventDefault(); doSplit() }
   else if (k === 'delete' || k === 'backspace') { e.preventDefault(); doDelete() }
+  else if (k === 'escape' && tl.selGap) { tl.selGap = null; tl.redraw() }
   else if (k === 'arrowleft') { e.preventDefault(); player.seek(player.t - (e.shiftKey ? 1 : 1 / 30)) }
   else if (k === 'arrowright') { e.preventDefault(); player.seek(player.t + (e.shiftKey ? 1 : 1 / 30)) }
   else if (k === 'home') player.seek(0); else if (k === 'end') player.seek(duration());
@@ -664,12 +701,14 @@ $('#beatApply').onclick = async () => {
   if ($('#beatCut').checked && videoTrackClips().length) snapCuts(videoTrackClips()[0].track, S.p.beats);
   barTransitions($('#beatCut').checked ? 'tr_flash' : null); commit(); toast('🥁 Done: ' + (videoTrackClips().length - 1) + ' cuts on the beats');
 };
-function videoTrackClips() { const t = S.p.tracks.find(t => t.kind === 'video' && trackClips(t.id).length); return t ? trackClips(t.id) : [] }
+// the main (bottom) video track when it has clips, else the lowest video track that has some
+function mainWithClips() { const v = S.p.tracks.filter(t => t.kind === 'video' && trackClips(t.id).length); return v[v.length - 1] || null }
+function videoTrackClips() { const t = mainWithClips(); return t ? trackClips(t.id) : [] }
 function applyBeats(o) {
   const beats = (S.p.beats || []).filter((b, i) => i % Math.max(1, o.every) === 0); if (!beats.length) return 0;
   let cuts = 0, fxn = 0; const minLen = beatMin();
   if (o.cut) {
-    const vt = S.p.tracks.find(t => t.kind === 'video' && trackClips(t.id).length);
+    const vt = mainWithClips();
     if (vt) for (const c of trackClips(vt.id)) {
       // never make a shot shorter than about one beat
       const inner = []; let last = c.start; for (const b of beats) if (b >= last + minLen && b <= end(c) - minLen) { inner.push(b); last = b } if (!inner.length) continue;
@@ -824,7 +863,7 @@ $('#capAuto').onclick = () => aiBusy($('#capAuto'), () => autoCaptions(true, (h,
 
 // ───────── export ─────────
 let exportCtl = null, lastExport = null;
-$('#exportBtn').onclick = () => { const probs = (window.__exportCheck || (() => []))(); $('#expDlg').showModal(); $('#expMsg').textContent = ''; $('#expDone').hidden = true; $('#expProg').hidden = true; $('#expGo').disabled = false; $('#expSave').hidden = !window.showSaveFilePicker; $('#expLen').textContent = fmt(duration(), true) };
+$('#exportBtn').onclick = () => { const probs = exportCheck(); $('#expDlg').showModal(); $('#expMsg').textContent = probs.join(' '); $('#expDone').hidden = true; $('#expProg').hidden = true; $('#expGo').disabled = false; $('#expSave').hidden = !window.showSaveFilePicker; $('#expLen').textContent = fmt(duration(), true) };
 $('#expClose').onclick = () => { if (exportCtl) exportCtl.abort(); $('#expDlg').close() };
 $('#expGo').onclick = async () => {
   const probs = exportCheck(); if (probs.length) { $('#expMsg').textContent = probs.join(' '); return }
@@ -855,34 +894,107 @@ $('#ytBtn').onclick = async () => {
 // ───────── autosave / restore ─────────
 let saveT = null;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 700) }
-async function save() { try { await store.set('project', JSON.parse(JSON.stringify(S.p))); $('#saved').textContent = 'Saved'; $('#saved').title = 'Saved on this device ' + new Date().toLocaleTimeString() } catch (e) { $('#saved').textContent = 'Not saved' } }
+// an edit made just before closing or reloading the tab is never lost
+const flushSave = () => { if (saveT) { clearTimeout(saveT); saveT = null; save() } };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave() }); window.addEventListener('pagehide', flushSave);
+async function save() { saveT = null; try { await store.set('project', JSON.parse(JSON.stringify(S.p))); $('#saved').textContent = 'Saved'; $('#saved').title = 'Saved on this device ' + new Date().toLocaleTimeString() } catch (e) { $('#saved').textContent = 'Not saved' } }
 async function saveMedia() { try { const list = [...MEDIA.values()].filter(m => m.status === 'ready').map(meta).concat(window.__missing || []); await store.set('media', list) } catch (e) { console.warn('media save', e) } }
-function relinkWaiting(file, handle) {
-  const miss = window.__missing || []; const i = miss.findIndex(x => x.name === file.name && (!x.size || x.size === file.size)); if (i < 0) return false;
-  const x = miss.splice(i, 1)[0]; addFile(file, { id: x.id, handle: handle || x.handle, opfs: x.opfs }).then(m => { if (x.proxy) { m.proxy = x.proxy; loadProxy(m).then(() => player.reloadMedia(m)) } keepCopy(m); saveMedia(); renderMedia(); player.sync(true); player.dirty = true; tl.redraw(); toast('Reconnected ' + file.name) }).catch(e => toast(e.message, 4000, 'err'));
-  renderMedia(); return true;
+// ───────── files that can't be opened right now: one banner, one button, all clips at once ─────────
+const MISS = () => window.__missing || (window.__missing = []);
+const low = s => String(s || '').toLowerCase(), stem = s => low(s).replace(/\.[^.]+$/, '').replace(/\s*\(\d+\)$|[\s_\-]*copy$/g, '').replace(/[^a-z0-9]+/g, '');
+function missFor(file) { return MISS().find(x => low(x.name) === low(file.name) && (!x.size || x.size === file.size)) || null }
+let missHidden = false;
+function renderMiss() {
+  // a missing file no clip uses any more is simply dropped
+  const used = new Set(S.p.clips.map(c => c.media)); window.__missing = MISS().filter(x => used.has(x.id));
+  const miss = MISS(), n = miss.length, bar = $('#missBar'); if (!bar) return;
+  bar.hidden = !n || missHidden; if (!n) return;
+  const ids = new Set(miss.map(x => x.id)), nc = S.p.clips.filter(c => ids.has(c.media)).length;
+  $('#missText').textContent = `${nc} clip${nc > 1 ? 's' : ''} use${nc > 1 ? '' : 's'} ${n} file${n > 1 ? 's' : ''} this browser can’t open right now: ${miss.slice(0, 4).map(x => x.name).join(', ')}${n > 4 ? ' and ' + (n - 4) + ' more' : ''}. Pick ${n > 1 ? 'them' : 'it'} once and every clip comes back.`;
+  $('#missDir').hidden = !window.showDirectoryPicker;
 }
-$('#relink').onclick = async () => {
-  const miss = (window.__missing || []).slice();
-  for (const x of miss) if (x.handle) { try { if (await x.handle.requestPermission({ mode: 'read' }) === 'granted') relinkWaiting(await x.handle.getFile(), x.handle) } catch (e) { } }
-  if ((window.__missing || []).length) { toast('Pick the missing files: ' + window.__missing.map(x => x.name).join(', '), 5000); pickFiles() }
-};
+// connect one missing file to a real file: its clips (same id) come back, and a private copy is kept for next time
+async function relink(x, file, handle) {
+  if (!MISS().includes(x)) return false;
+  try {
+    const m = await addFile(file, { id: x.id, handle: handle || x.handle || null });
+    window.__missing = MISS().filter(y => y !== x);
+    if (x.proxy) { m.proxy = x.proxy; await loadProxy(m).catch(() => { }) }
+    player.reloadMedia(m); keepCopy(m); saveMedia(); renderMedia(); player.sync(true); player.dirty = true; tl.redraw(); inspect();
+    return true;
+  } catch (e) { toast(file.name + ': ' + e.message, 4000, 'err'); return false }
+}
+function quickDur(file) { return new Promise(ok => { const k = kindOf(file); if (!k || k === 'image') return ok(0); const el = document.createElement(k === 'audio' ? 'audio' : 'video'), u = URL.createObjectURL(file); el.preload = 'metadata'; el.muted = true;
+  const fin = d => { URL.revokeObjectURL(u); el.removeAttribute('src'); ok(d) }; el.onloadedmetadata = () => fin(isFinite(el.duration) ? el.duration : 0); el.onerror = () => fin(0); setTimeout(() => fin(0), 8000); el.src = u }) }
+// match picked files to every missing file: name + size, then name, then size, then similar name, then length
+async function relinkFiles(items) {
+  const before = MISS().length; let left = items.filter(i => i && i.file);
+  const take = async (x, it) => { left = left.filter(i => i !== it); return relink(x, it.file, it.handle) };
+  const rules = [(x, f) => low(x.name) === low(f.name) && x.size === f.size, (x, f) => low(x.name) === low(f.name), (x, f) => x.size && x.size === f.size, (x, f) => stem(x.name) && stem(x.name) === stem(f.name)];
+  for (const rule of rules) for (const x of MISS().slice()) { const it = left.find(i => rule(x, i.file)); if (it) await take(x, it) }
+  if (MISS().length && left.length) for (const it of left.slice()) { const k = kindOf(it.file); if (!k) continue; const d = await quickDur(it.file); const x = MISS().find(x => (x.kind === 'audio') === (k === 'audio') && x.dur && Math.abs(x.dur - d) < .3); if (x) await take(x, it) }
+  if (MISS().length === 1 && left.length === 1 && kindOf(left[0].file)) await take(MISS()[0], left[0]);
+  const got = before - MISS().length;
+  for (const it of left) await importOne(it.file, it.handle || null, null, true);
+  if (MISS().length) { missHidden = false; renderMiss(); toast(`Reconnected ${got} of ${before}. Still missing: ${MISS().map(x => x.name).slice(0, 3).join(', ')}${MISS().length > 3 ? '…' : ''}`, 6000, 'warn') }
+  else if (got) toast('✓ All videos reconnected');
+  return got;
+}
+async function permissionPass() { // files Edizor still has a link to: ask the browser once, no file picking needed
+  let n = 0; for (const x of MISS().filter(x => x.handle)) { try { let st = await x.handle.queryPermission({ mode: 'read' }); if (st !== 'granted') st = await x.handle.requestPermission({ mode: 'read' }); if (st === 'granted' && await relink(x, await x.handle.getFile(), x.handle)) n++ } catch (e) { } } return n;
+}
+async function reconnectAll() {
+  const before = MISS().length; if (!before) return;
+  const n = await permissionPass();
+  if (!MISS().length) { toast('✓ ' + (n > 1 ? 'All ' + n + ' videos' : 'Video') + ' reconnected'); return }
+  toast('Pick the missing file' + (MISS().length > 1 ? 's (select them all at once)' : '') + ': ' + MISS().slice(0, 3).map(x => x.name).join(', ') + (MISS().length > 3 ? '…' : ''), 6000);
+  pickFiles({ mode: 'relink' });
+}
+async function reconnectFolder() {
+  let dir; try { dir = await showDirectoryPicker({ id: 'edizor-media', mode: 'read' }) } catch (e) { return }
+  const job = busy('Looking for your videos in ' + dir.name + '…'), items = [], want = new Set(MISS().map(x => low(x.name))), sizes = new Set(MISS().map(x => x.size).filter(Boolean)); let seen = 0;
+  async function walk(d, depth) { for await (const h of d.values()) { if (job.signal.aborted || seen > 20000) return; seen++; if (h.kind === 'directory') { if (depth < 3) await walk(h, depth + 1); continue }
+    const f = kindOf({ name: h.name, type: '' }) ? await h.getFile().catch(() => null) : null; if (f && (want.has(low(f.name)) || sizes.has(f.size))) items.push({ file: f, handle: h }) } }
+  try { await walk(dir, 0) } finally { job.done() }
+  if (!items.length) { toast('None of the missing files are in that folder.', 4000, 'warn'); return }
+  await relinkFiles(items);
+}
+// the first click anywhere asks the browser to let Edizor read the files it already knows (one permission prompt)
+function armFirstClick() {
+  if (!MISS().some(x => x.handle)) return;
+  const h = async e => { if (e.target.closest && e.target.closest('#missBar,#newp,#relink')) return; document.removeEventListener('pointerdown', h, true); const n = await permissionPass(); if (n) toast('✓ Reconnected ' + n + ' file' + (n > 1 ? 's' : '') + (MISS().length ? ', ' + MISS().length + ' still missing' : '')) };
+  document.addEventListener('pointerdown', h, true);
+}
+$('#relink').onclick = reconnectAll; $('#missGo').onclick = reconnectAll; $('#missDir').onclick = reconnectFolder;
+$('#missX').onclick = () => { missHidden = true; renderMiss() };
+$('#missNew').onclick = () => newProject();
+function newProject(force) {
+  if (!force && S.p.clips.length && !confirm('Start a new, empty project? The current one is replaced (your files stay on your disk).')) return false;
+  player.pause(); S.p = blank(); S.sel.clear(); tl.selGap = null; window.__missing = []; missHidden = false; resetHistory(); changed('new'); renderMedia(); saveMedia(); toast('New project'); return true;
+}
 async function restore() {
   let p = null, metas = [];
   try { p = await store.get('project'); metas = (await store.get('media')) || [] } catch (e) { }
   if (p && p.tracks) { S.p = Object.assign(blank(), p) }
   resetHistory(); window.__missing = [];
+  // older projects: a clip whose file was never listed still gets a reconnect entry (named after the clip)
+  const known = new Set(metas.map(x => x.id));
+  for (const c of S.p.clips) if (c.media && !known.has(c.media)) { known.add(c.media); const t = track(c.track); metas.push({ id: c.media, name: c.name || 'video', kind: t && t.kind === 'audio' ? 'audio' : 'video', size: 0, dur: 0 }) }
+  const late = [];
   for (const x of metas) {
-    let f = null;
-    if (x.opfs) f = await store.opfsFile('edizor-media', x.opfs);
+    const used = S.p.clips.some(c => c.media === x.id); let f = null, fromCopy = false;
+    // the private copy (also found by id for projects saved before the copy was recorded)
+    f = await store.opfsFile('edizor-media', x.opfs || x.id); if (f && x.size && f.size !== x.size) f = null; fromCopy = !!f;
     if (!f && x.handle) { try { if (await x.handle.queryPermission({ mode: 'read' }) === 'granted') f = await x.handle.getFile() } catch (e) { } }
     // the private copy is stored under its id (no extension), so give it back its real name and type
     if (f && f.name !== x.name) f = new File([f], x.name, { type: x.type || f.type, lastModified: x.lastModified || Date.now() });
-    if (f) { try { const m = await addFile(f, { id: x.id, handle: x.handle, opfs: x.opfs }); if (x.proxy) { m.proxy = x.proxy; await loadProxy(m) } } catch (e) { window.__missing.push(x) } }
-    else if (S.p.clips.some(c => c.media === x.id)) window.__missing.push(x);
+    if (f) { try { const m = await addFile(f, { id: x.id, handle: x.handle, opfs: fromCopy ? (x.opfs || x.id) : null }); if (x.proxy) { m.proxy = x.proxy; await loadProxy(m).catch(() => { }) } if (!m.opfs) late.push(m) } catch (e) { if (used) MISS().push(x) } }
+    else if (used) MISS().push(x);
   }
-  changed('load'); renderMedia(); setTimeout(() => tl.fit(), 50);
-  if (window.__missing.length) toast(window.__missing.length + ' file(s) need reconnecting (Media → Reconnect).', 5000, 'warn');
+  changed('load'); renderMedia(); saveMedia(); setTimeout(() => tl.fit(), 50);
+  late.forEach(keepCopy); armFirstClick();
+  // tidy the private disk: copies of files no project uses any more
+  if (store.hasOPFS) { const keep = new Set([...MEDIA.keys(), ...MISS().map(x => x.opfs || x.id)]); for (const n of await store.opfsList('edizor-media')) if (!keep.has(n) && !copyQ.some(m => m.id === n)) store.opfsRemove('edizor-media', n) }
 }
 store.persist();
 
@@ -891,4 +1003,4 @@ openTab(isPhone() ? '' : 'media'); if (isPhone()) document.body.dataset.tab = ''
 restore().then(() => { $('#boot').remove() });
 setTimeout(() => { try { window.YAAccount && YAAccount.mount($('#ya-slot')) } catch (e) { } }, 600);
 // test hook (used by the automated checks; harmless for people)
-window.EDZ = { exportCheck, autoBeat, beatAudit, snapCuts, makeCaptions, beatSlideshow, loadRef, applyRef, getRef: () => REF, autoCaptions, tapNow, finishTap, tap, S, MEDIA, player, tl, applyFx, applyBeats, applyPreset, applyPopular, applyLayout, reorder, importMany, placeMany, detect, importOne, addText, doSplit, commit, undo, redo, COUNTS, getFx, store, EFFECTS, FXP, ui };
+window.EDZ = { relinkFiles, reconnectAll, newProject, deleteGap, closeGapsAll, renderMiss, missing: () => MISS(), copyQ, saveMedia, exportCheck, autoBeat, beatAudit, snapCuts, makeCaptions, beatSlideshow, loadRef, applyRef, getRef: () => REF, autoCaptions, tapNow, finishTap, tap, S, MEDIA, player, tl, applyFx, applyBeats, applyPreset, applyPopular, applyLayout, reorder, importMany, placeMany, detect, importOne, addText, doSplit, commit, undo, redo, COUNTS, getFx, store, EFFECTS, FXP, ui };

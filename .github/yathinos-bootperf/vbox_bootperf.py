@@ -76,7 +76,7 @@ def state(name):
     return m.group(1) if m else "?"
 
 
-def frames(name, prefix, count):
+def frames(name, prefix, count, action=None):
     """Screenshots as fast as VBoxManage takes them, then how much each frame differs from the one before
     (animated wallpaper / overview animation; 0.00 everywhere = nothing moved)."""
     t0 = time.time(); shots = []
@@ -84,6 +84,8 @@ def frames(name, prefix, count):
         f = os.path.join(out, f"{prefix}-{i}.png")
         vbm("controlvm", name, "screenshotpng", f, check=False, quiet=True)
         shots.append((f, time.time() - t0))
+        if i == 0 and action:            # frame 0 before the key, the rest while it happens
+            action()
     try:
         from PIL import Image, ImageChops, ImageStat
     except ImportError:
@@ -127,8 +129,8 @@ def boot(name, n, max_s=1800):
             frames(name, os.path.join(out, f"{name}-{n}-burst"), 6)
         if not sup and "YB super" in txt:
             sup = True
-            vbm("controlvm", name, "keyboardputscancode", "e0", "5b", "e0", "db", check=False, quiet=True)  # Super
-            frames(name, os.path.join(out, f"{name}-{n}-super"), 6)
+            frames(name, os.path.join(out, f"{name}-{n}-super"), 6, lambda: vbm(
+                "controlvm", name, "keyboardputscancode", "e0", "5b", "e0", "db", check=False, quiet=True))  # Super
             vbm("controlvm", name, "keyboardputscancode", "e0", "5b", "e0", "db", check=False, quiet=True)
         if el >= nxt:
             vbm("controlvm", name, "screenshotpng", os.path.join(out, f"{name}-{n}-{int(el):04d}s.png"), check=False, quiet=True)

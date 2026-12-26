@@ -63,7 +63,11 @@ anim() {
     gsettings=[$(r gsettings get org.gnome.desktop.interface enable-animations)] \
     gtk=[$(r gdbus call --session --dest org.gtk.Settings --object-path /org/gtk/Settings --method org.freedesktop.DBus.Properties.Get org.gtk.Settings EnableAnimations)]
   o ext$1 $(r gnome-extensions list --enabled)
-  o wallpaper$1 running=$(pgrep -fc yathin-live-wallpaper) off=$(cat /run/user/$uid/yathin-live-wallpaper.off 2>/dev/null | tr ' ' _) \
+  # CPU in a 10 s window (not the lifetime average ps shows): Xorg, gnome-shell, the live wallpaper, all
+  cpu() { for p in $(pgrep -x Xorg) $(pgrep -x gnome-shell) $(pgrep -f live_wallpaper.py); do echo "$p $(awk '{print $14+$15}' /proc/$p/stat 2>/dev/null)"; done; }
+  a=$(cpu); t1=$(awk '{print $1+$2+$3+$4+$5+$6+$7}' /proc/stat | head -1); sleep 10; b=$(cpu)
+  o cpu10s$1 $(echo "$a" | while read p v; do n=$(echo "$b" | awk -v p=$p '$1==p{print $2}'); [ -n "$n" ] && echo "$(ps -o comm= -p $p 2>/dev/null | cut -c1-12)($(ps -o user= -p $p | cut -c1-6))=$(( (n - v) * 10 ))%"; done | tr '\n' ' ') load $(cut -d' ' -f1 /proc/loadavg)
+  o wallpaper$1 running=$(pgrep -fc 'live_wallpaper.py') off=$(cat /run/user/$uid/yathin-live-wallpaper.off 2>/dev/null | tr ' ' _) \
     load $(cut -d' ' -f1-3 /proc/loadavg) shell-cpu $(ps -o pcpu= -C gnome-shell | tr '\n' ' ')
 }
 if [ -n "$D" ]; then
@@ -147,18 +151,23 @@ s.sendall(sys.stdin.read().encode()+b'\n'); time.sleep(1); s.close()" 2>/dev/nul
 shot() { rm -f "$W/q.ppm"; mon "screendump $W/q.ppm"; sleep 1
   python3 -c "from PIL import Image; Image.open('$W/q.ppm').save('$OUT/$1.png')" 2>/dev/null; }
 frames() {   # prefix, count: screendumps as fast as the monitor allows, then how much each frame differs from the last
-  python3 - "$W/mon" "$OUT/$1" "$2" <<'PY' | tee -a "$SUM"
+  python3 - "$W/mon" "$OUT/$1" "$2" "${3:-}" <<'PY' | tee -a "$SUM"
 import socket, sys, time
 from PIL import Image, ImageChops, ImageStat
-mon, pre, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+mon, pre, n, act = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 s = socket.socket(socket.AF_UNIX); s.connect(mon); time.sleep(.2); s.recv(65536)
 t0 = time.time(); names = []
 for i in range(n):
     p = "/tmp/yb-frame-%d.ppm" % i
-    s.sendall(("screendump %s\n" % p).encode()); time.sleep(.25)
+    s.sendall(("screendump %s\n" % p).encode()); time.sleep(.1)
     try: s.recv(65536)
     except Exception: pass
     names.append((p, time.time() - t0))
+    if i == 0 and act:                      # e.g. "sendkey meta_l": frame 0 is before it, the rest show it happen
+        for c in act.split(";"):
+            s.sendall((c.strip() + "\n").encode()); time.sleep(.05)
+        try: s.recv(65536)
+        except Exception: pass
 s.close(); time.sleep(.5)
 prev = None; out = []
 for i, (p, t) in enumerate(names):
@@ -189,8 +198,8 @@ run_boot() {   # name, max seconds, qemu args...
     kill -0 $QPID 2>/dev/null || { say "$name: qemu exited after ${el}s"; break; }
     [ $el -ge $next ] && { shot "$name-$(printf %04d $el)s"; next=$((next + (el < 120 ? 20 : 60))); }
     if [ -z "$bs" ] && grep -aq 'YB burst' "$OUT/$name-serial.log"; then bs=1; frames "$name-burst" 6; fi
-    if [ -z "$sp" ] && grep -aq 'YB super' "$OUT/$name-serial.log"; then sp=1; mon "sendkey meta_l"; frames "$name-super" 6; mon "sendkey meta_l"; fi
-    if [ -z "$ck" ] && grep -aq 'YB click' "$OUT/$name-serial.log"; then ck=1; mon "mouse_move 40 30"; sleep 1; mon "mouse_button 1"; frames "$name-click" 4; mon "mouse_button 0"; fi
+    if [ -z "$sp" ] && grep -aq 'YB super' "$OUT/$name-serial.log"; then sp=1; frames "$name-super" 8 "sendkey meta_l"; mon "sendkey meta_l"; fi
+    if [ -z "$ck" ] && grep -aq 'YB click' "$OUT/$name-serial.log"; then ck=1; mon "mouse_move 40 30"; frames "$name-click" 5 "mouse_button 1;mouse_button 0"; fi
     grep -aq 'YB done' "$OUT/$name-serial.log" && break
     [ $el -ge $max ] && { say "$name: no 'YB done' after ${max}s"; break; }
     sleep 3

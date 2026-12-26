@@ -621,9 +621,10 @@ class SettingsWindow(Adw.ApplicationWindow):
         srow.add_suffix(sc)
         pg.add(srow)
 
-        crow = arow("Pointer color", "White and black show on everything; colors are easy to spot")
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=3,
-                           column_spacing=6, row_spacing=6, valign=Gtk.Align.CENTER, homogeneous=True)
+        pg.add(arow("Pointer color", "White and black show on everything; colors are easy to spot"))
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=9, min_children_per_line=3,
+                           column_spacing=6, row_spacing=6, homogeneous=True, margin_start=10, margin_end=10,
+                           margin_top=2, margin_bottom=10)
         self.ptr_buttons = {}
         cur = yc.gs_get(yc.IFACE, "cursor-theme", "Adwaita") or "Adwaita"
         for theme, label, hexcol in yc.pointer_themes():
@@ -636,11 +637,12 @@ class SettingsWindow(Adw.ApplicationWindow):
             b.connect("clicked", lambda _b, t=theme, lb=label: self.on_pointer_color(t, lb))
             flow.append(b)
             self.ptr_buttons[theme] = b
-        crow.add_suffix(flow)
+        crow = Adw.PreferencesRow(activatable=False, child=flow)   # its own row: room for every color
         pg.add(crow)
         mouse = "org.gnome.desktop.peripherals.mouse"
-        pg.add(scale_row("Pointer speed", "Slow to fast (mouse and touchpad)", -1, 1, 0.1,
-                         float(yc.gs_get(mouse, "speed", 0.0) or 0.0), self.on_pointer_speed))
+        sprow = scale_row("Pointer speed", "Slow to fast (mouse and touchpad)", -1, 1, 0.1,
+                          float(yc.gs_get(mouse, "speed", 0.0) or 0.0), self.on_pointer_speed)
+        pg.add(sprow)
         r, _ = switch_row("Click highlight", "A ring flashes where you click",
                           bool(yc.gs_get(yc.POINTER_SCHEMA, "click-highlight", False)),
                           lambda v: yc.gs_set(yc.POINTER_SCHEMA, "click-highlight", v))
@@ -658,7 +660,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         ts.set_value(tsf)
         ts.set_digits(2)
         ts.set_draw_value(False)
-        for v, label in ((0.8, "A"), (1.0, None), (1.5, None), (2.0, "A")):
+        for v, label in ((0.8, "Small"), (1.0, None), (1.5, None), (2.0, "Largest")):
             ts.add_mark(v, Gtk.PositionType.BOTTOM, label)
         ts.set_size_request(260, -1)
         ts.set_valign(Gtk.Align.CENTER)

@@ -11,6 +11,7 @@
 - [Plant Doc](https://yathinlooops.pages.dev/plantdoc/): plant photo health check
 - [What to Wear](https://yathinlooops.pages.dev/whattowear/): outfit ideas from the weather
 - [Finko](https://yathinlooops.pages.dev/finko/): virtual robot pet
+- [Edizor](https://yathinlooops.pages.dev/edizor/): free in-browser video editor; split/trim long videos, 100+ beat effects, auto beat sync, captions, MP4 export
 - [Smart Canvas](https://yathinlooops.pages.dev/smartcanvas/): infinite whiteboard; Yathin AI turns notes into a mind map, outline or timeline
 - [FaceVoice Cursor](https://yathinlooops.pages.dev/facevoice/): hands-free mouse with nose tracking, blink clicks and offline voice commands (version 1.2)
 

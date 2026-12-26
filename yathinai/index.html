@@ -656,7 +656,7 @@ async function makeSite(q){
  if(!j)throw new Error("The plan didn't come out right. Try asking a little differently.");
  if(old&&j.name!==old.name)j=swapName(j,old.name,j.name);
  j.kid=isKid();cur.spec=j;const html=YSite.render(j);
- const ga=typeof j.ask==="string"&&j.ask.trim()?"**Got it:** "+j.ask.trim().slice(0,240)+"\n":"",ex=window.YCK?YCK.extrasText(q,"",isKid()):"";
+ const ga=typeof j.ask==="string"&&j.ask.trim()?"**Got it:** "+j.ask.trim().replace(/^(website request|request)\s*:\s*/i,"").slice(0,240)+"\n":"",ex=window.YCK?YCK.extrasText(q,"",isKid()):"";
  return{text:"",store:`${ga}Here's **${j.name}**: ${j.tagline||""}${ex?"\n"+ex:""}\n\`\`\`html\n${html}\n\`\`\``}}
 async function makeImg(){
  const msgs=cur.msgs.slice(-6).map(m=>({role:m.role,content:m.content}));

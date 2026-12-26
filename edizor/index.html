@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <script>if(location.hostname==="yathinapps.github.io"){location.replace("https://yathinlooops.pages.dev"+location.pathname.replace(/^\/yathin_apps/,"")+location.search+location.hash)}</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Edizor – free video editor in your browser · Yathin Looops</title>
+  <meta name="description" content="Edizor is a free video editor that runs in your browser: cut, trim, 130+ effects and transitions, beat sync, text animations, volume up to 300% and MP4 export. Long videos stay on your disk. Made by Yathin Pedamallu.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://yathinlooops.pages.dev/edizor/">
+  <meta name="theme-color" content="#0f0f14">
+  <link rel="icon" type="image/png" href="edizor_icon.png">
+  <link rel="apple-touch-icon" href="edizor_icon.png">
+  <meta property="og:title" content="Edizor – free video editor in your browser">
+  <meta property="og:description" content="Cut, beat-sync, 130+ effects, text animations and MP4 export. Free, made by Yathin Pedamallu (10) for Yathin Looops.">
+  <meta property="og:image" content="https://yathinlooops.pages.dev/edizor/edizor_icon.png">
+  <link rel="stylesheet" href="edizor.css?v=1">
+  <script type="importmap">{"imports":{"mediabunny":"./lib/mediabunny.min.mjs"}}</script>
+</head>
+<body>
+<div id="boot">Loading Edizor…</div>
+<div id="app">
+  <header class="bar">
+    <a class="brand" href="../" title="Back to Yathin Looops"><img src="edizor_icon.png" alt=""><span><b>Edizor</b><small>by Looops</small></span></a>
+    <input id="pname" value="My video" aria-label="Project name" maxlength="80">
+    <span id="saved" class="saved"></span>
+    <div class="grow"></div>
+    <select id="aspect" aria-label="Video shape" title="Video shape">
+      <option value="16:9">16:9 Wide</option><option value="9:16">9:16 Tall</option><option value="1:1">1:1 Square</option><option value="4:5">4:5 Post</option>
+    </select>
+    <button id="undo" class="ib" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+    <button id="redo" class="ib" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>↷</button>
+    <button id="newp" class="ib hide-s" title="New project">🆕</button>
+    <button id="theme" class="ib" title="Light / dark" aria-label="Switch theme">☀️</button>
+    <div id="ya-slot"></div>
+    <button id="exportBtn" class="primary">⬇ Export</button>
+  </header>
+
+  <div class="work">
+    <nav class="tabs" id="tabs" aria-label="Tools">
+      <button data-tab="media"><span>🎬</span>Media</button>
+      <button data-tab="text"><span>🔤</span>Text</button>
+      <button data-tab="effects"><span>✨</span>Effects</button>
+      <button data-tab="transitions"><span>🔀</span>Transitions</button>
+      <button data-tab="beats"><span>🥁</span>Beat sync</button>
+      <button data-tab="ai"><span>🤖</span>Yathin AI</button>
+      <button data-tab="edit" class="only-s"><span>🎛️</span>Edit</button>
+    </nav>
+
+    <aside class="panel" id="panel">
+      <section class="pane" data-pane="media">
+        <div class="ph"><h2>Media</h2><button class="sheet-close" aria-label="Close">✕</button></div>
+        <button id="import" class="primary wide">+ Import video, music or pictures</button>
+        <label class="check"><input type="checkbox" id="autoAdd" checked> Add to the timeline right away</label>
+        <button id="relink" class="wide warn" hidden>🔗 Reconnect files</button>
+        <div id="mediaList" class="mlist"></div>
+        <p class="tiny">MP4, MOV, WebM, MKV, MP3, M4A, WAV, PNG, JPG… Big files (even 2 hours+) are read from your disk in small pieces, never uploaded.</p>
+      </section>
+      <section class="pane" data-pane="text" hidden>
+        <div class="ph"><h2>Text</h2><button class="sheet-close" aria-label="Close">✕</button></div>
+        <div id="textGrid" class="tgrid"></div>
+        <p class="tiny">Text lands at the playhead. Double-click a text clip to edit it. Text animations are in Effects.</p>
+      </section>
+      <section class="pane" data-pane="effects" hidden>
+        <div class="ph"><h2>Effects <small id="fxCount"></small></h2><button class="sheet-close" aria-label="Close">✕</button></div>
+        <input id="fxSearch" type="search" placeholder="Search effects (shake, glitch, VHS…)" aria-label="Search effects">
+        <div id="fxCats" class="chips"></div>
+        <p class="tiny">Hover to preview, click to add at the playhead (to the selected clip), or drag onto a clip.</p>
+        <div id="fxGrid"></div>
+      </section>
+      <section class="pane" data-pane="transitions" hidden>
+        <div class="ph"><h2>Transitions</h2><button class="sheet-close" aria-label="Close">✕</button></div>
+        <p class="tiny">A transition goes on the cut nearest the playhead. Split a clip with <kbd>S</kbd> to make a cut.</p>
+        <div id="trGrid"></div>
+      </section>
+      <section class="pane" data-pane="beats" hidden>
+        <div class="ph"><h2>Auto beat sync</h2><button class="sheet-close" aria-label="Close">✕</button></div>
+        <p class="tiny">Edizor listens to your music, finds the beats and drops cuts and effects right on them.</p>
+        <label class="field">Listen to<select id="beatSrc"></select></label>
+        <label class="field">Sensitivity<input type="range" id="beatSens" min="0.5" max="1.5" step="0.1" value="1"></label>
+        <div class="btns"><button id="beatDetect">🎧 Find beats</button><button id="beatClear">Clear</button></div>
+        <p id="beatInfo" class="muted"></p>
+        <h4>On the beats</h4>
+        <label class="field">Effect<select id="beatFx"></select></label>
+        <label class="field">Every<select id="beatEvery"><option value="1">beat</option><option value="2" selected>2 beats</option><option value="4">4 beats (each bar)</option></select></label>
+        <label class="check"><input type="checkbox" id="beatCut" checked> Cut the video on the beats</label>
+        <label class="check"><input type="checkbox" id="beatJump" checked> Jump to a new moment at each cut</label>
+        <button id="beatApply" class="primary wide">🥁 Apply to beats</button>
+        <button id="beatAuto" class="wide">⚡ One-tap hype edit</button>
+        <h4>Looks</h4>
+        <div id="presetChips" class="chips"></div>
+      </section>
+      <section class="pane" data-pane="ai" hidden>
+        <div class="ph"><h2>Yathin AI</h2><button class="sheet-close" aria-label="Close">✕</button></div>
+        <label class="field">Describe the vibe<textarea id="aiVibe" rows="2" maxlength="300" placeholder="make it hype · chill and dreamy · retro 90s · spooky"></textarea></label>
+        <button id="aiMake" class="primary wide">✨ Make it so</button>
+        <div class="btns"><button id="aiSuggest">💡 Suggest edits</button><button id="aiTitles">📝 Titles &amp; captions</button></div>
+        <button id="aiCaps" class="wide">💬 Auto captions <small>(beta, runs on your device)</small></button>
+        <div id="aiOut" class="aiout"></div>
+        <p class="tiny">Yathin AI uses your free Yathin AI account (sign in at the top). Only the clip names, lengths and words you type are sent, never your videos. Auto captions download a small speech model (~40 MB) and listen on your device.</p>
+      </section>
+      <p class="credit">Edizor · part of <a href="../">Yathin Looops</a><br>made by Yathin Pedamallu, a 10-year-old</p>
+    </aside>
+
+    <main class="stage">
+      <div class="view" id="view">
+        <canvas id="screen" aria-label="Video preview"></canvas>
+        <div id="empty" class="empty"><div><div class="big">🎬</div><b>Drop a video or music here</b><p>or</p><button id="emptyImport" class="primary">+ Import media</button><p class="tiny">Free · no sign-up · your files stay on your device</p></div></div>
+      </div>
+      <div class="transport">
+        <span class="tc"><span id="tcur">0:00.00</span> <span class="dim">/ <span id="tdur">0:00.00</span></span></span>
+        <div class="tp">
+          <button id="home" class="ib" title="Start (Home)" aria-label="Go to start">⏮</button>
+          <button id="fb" class="ib" title="Back one frame (←)" aria-label="Back one frame">◂</button>
+          <button id="play" class="play" title="Play / pause (Space)" aria-label="Play">▶</button>
+          <button id="ff" class="ib" title="Forward one frame (→)" aria-label="Forward one frame">▸</button>
+          <button id="endb" class="ib" title="End (End)" aria-label="Go to end">⏭</button>
+        </div>
+        <div class="tr">
+          <button id="split2" class="ib" title="Split at playhead (S)" aria-label="Split">✂</button>
+          <button id="import2" class="ib hide-s" title="Import" aria-label="Import">📂</button>
+          <button id="full" class="ib hide-s" title="Full screen" aria-label="Full screen">🖥️</button>
+        </div>
+      </div>
+    </main>
+
+    <aside class="insp" id="insp" aria-label="Clip settings"></aside>
+  </div>
+
+  <section class="tl">
+    <div class="tlbar">
+      <button id="split" title="Split at playhead (S)">✂ <span>Split</span></button>
+      <button id="del" title="Delete (Del)">🗑 <span>Delete</span></button>
+      <button id="dup" class="hide-s" title="Duplicate (Ctrl+D)">📑 <span>Duplicate</span></button>
+      <button id="ripple" title="Ripple: deleting closes the gap">↤ <span>Ripple</span></button>
+      <button id="snap" title="Snap to clips, playhead and beats">🧲 <span>Snap</span></button>
+      <span class="sep hide-s"></span>
+      <button id="addV" class="hide-s" title="Add a video track">+🎬</button>
+      <button id="addA" class="hide-s" title="Add an audio track">+🎵</button>
+      <button id="addT" title="Add text">+🔤</button>
+      <div class="grow"></div>
+      <button id="zout" class="ib" title="Zoom out (−)" aria-label="Zoom out">−</button>
+      <input id="zoom" type="range" min="-4" max="6" step="0.01" value="4.09" aria-label="Timeline zoom">
+      <button id="zin" class="ib" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      <button id="zfit" title="Fit the whole video">Fit</button>
+    </div>
+    <div class="tlwrap"><canvas id="tl"></canvas></div>
+  </section>
+</div>
+
+<div id="busy" class="busy" hidden><div><span id="busyText">Working…</span><div class="bar2"><i id="busyBar"></i></div><button id="busyStop">Stop</button></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileInput" multiple hidden>
+
+<dialog id="expDlg" class="dlg">
+  <div class="dh"><h2>Export video</h2><button id="expClose" class="ib" aria-label="Close">✕</button></div>
+  <p class="muted">MP4 (H.264 video + AAC sound) · <span id="expLen"></span> long</p>
+  <div class="seg2"><label><input type="radio" name="res" value="720" checked> 720p HD</label><label><input type="radio" name="res" value="1080"> 1080p Full HD</label></div>
+  <label class="check" id="expSave"><input type="checkbox" id="expToFile" checked> Choose where to save (best for long videos)</label>
+  <button id="expGo" class="primary wide">⬇ Export MP4</button>
+  <div id="expProg" hidden><div class="bar2"><i id="expBar"></i></div><div class="row2"><span id="expPct">0%</span><button id="expCancel">Cancel</button></div></div>
+  <p id="expMsg" class="err"></p>
+  <div id="expDone" hidden>
+    <p>✅ Done! <span id="expInfo"></span></p>
+    <button id="expAgain" class="wide">⬇ Download again</button>
+    <label class="field">YouTube title<input id="ytTitle" maxlength="100" placeholder="My video"></label>
+    <button id="ytBtn" class="wide">▶ Upload to YouTube</button>
+  </div>
+  <p class="tiny">Everything happens on your device. Your video never goes to a server.</p>
+</dialog>
+
+<script src="../ya-safe.js"></script>
+<script>window.YA_ACCOUNT={css:"top:auto;right:auto;left:12px;bottom:12px"}</script>
+<script src="../ya-account.js" defer></script>
+<script type="module" src="js/app.js?v=1"></script>
+<script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-edizor/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("edz_seen")){localStorage.setItem("edz_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
+</body>
+</html>

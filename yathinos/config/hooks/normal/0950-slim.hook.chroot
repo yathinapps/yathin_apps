@@ -11,7 +11,7 @@ SLIM="firmware-nvidia-gsp firmware-nvidia-tesla-gsp firmware-nvidia-tesla-470-gs
   build-essential g++ g++-12 gcc gcc-12 libstdc++-12-dev dpkg-dev libc6-dev libc-dev-bin linux-libc-dev
   libgcc-12-dev libtsan2 libasan8 liblsan0 libubsan1 libitm1 libquadmath0 libcc1-0 python3-dev python3.11-dev
   libpython3-dev libpython3.11-dev libexpat1-dev zlib1g-dev"
-# 0.2.8: Chromium and Firefox ESR stay (both preinstalled next to Prism, the default browser)
+# Chromium stays (preinstalled next to Prism, the default browser); 0.2.9: no Firefox ESR
 OK_RE='^(firmware-nvidia-.*gsp|firmware-qcom-soc|firmware-libertas|firmware-linux-nonfree|firmware-linux|pocketsphinx-en-us|gnome-user-docs|chromium-l10n|build-essential|g\+\+(-12)?|gcc(-12)?|libstdc\+\+-12-dev|dpkg-dev|libc6-dev|libc-dev-bin|linux-libc-dev|libgcc-12-dev|libtsan2|libasan8|liblsan0|libubsan1|libitm1|libquadmath0|libcc1-0|python3(\.11)?-dev|libpython3(\.11)?-dev|libexpat1-dev|zlib1g-dev|libjs-sphinxdoc|libjs-underscore|libjs-jquery|libdpkg-perl|patch|make|fakeroot|libfakeroot|lto-disabled-list|libalgorithm-.*-perl|libfile-fcntllock-perl|javascript-common|libnsl-dev|libtirpc-dev|libcrypt-dev|rpcsvc-proto)$'
 for p in $SLIM; do
   dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || continue

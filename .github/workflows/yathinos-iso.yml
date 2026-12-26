@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.8-amd64.iso
+  ISO: yathinos-0.2.9-amd64.iso
 
 jobs:
   t2-driver:
@@ -133,10 +133,14 @@ jobs:
           cat $WORK/out/prism.txt || true
           # 0.2.8: Prism is the default browser; 0.2.7 silently shipped without it (Firefox became the browser)
           grep -q '^Cue Prism installed as the default browser' $WORK/out/build.log || { echo "::error::Cue Prism was not installed as the default browser (see prism.txt)"; exit 1; }
-          for p in chromium firefox-esr; do
+          for p in chromium; do
             grep -qE "^(Setting up|Unpacking) $p[ :]" $WORK/out/build.log || { echo "::error::$p is not in the image"; exit 1; }
           done
-          if grep -E '^slim: removed .*(chromium|firefox-esr)' $WORK/out/build.log; then echo "::error::slim removed a browser"; exit 1; fi
+          if grep -E '^slim: removed .*chromium' $WORK/out/build.log; then echo "::error::slim removed a browser"; exit 1; fi
+          # 0.2.9: no Firefox ESR; dock = Yathin AI, Prism, Google Chrome, Chromium, ...
+          if grep -qE "^(Setting up|Unpacking) firefox-esr[ :]" $WORK/out/build.log && ! grep -q '^firefox-esr purged' $WORK/out/build.log; then echo "::error::firefox-esr is in the image"; exit 1; fi
+          grep '^dock: ' $WORK/out/build.log | tail -1
+          grep '^dock: ' $WORK/out/build.log | tail -1 | grep -qE "^dock: \['yathin-ai.desktop', 'cue-prism[^']*\.desktop', 'yathin-get-chrome.desktop', 'chromium.desktop', " || { echo "::error::dock favorites are not Yathin AI, Prism, Google Chrome, Chromium"; exit 1; }
           grep -E '^make-cursors: ' $WORK/out/build.log || { echo "::error::pointer themes (make-cursors) were not made"; exit 1; }
           SIZE=$(stat -c %s $WORK/out/$ISO); echo "ISO size: $SIZE bytes ($(( SIZE / 1048576 )) MiB)"
           if [ "$SIZE" -ge 1900000000 ]; then echo "::error::ISO is $SIZE bytes, at or over the 1.9 GB limit (GitHub's per-file limit is 2 GiB). Move big packages to install-on-demand."; exit 1; fi
@@ -338,9 +342,12 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.8 (amd64)"
+            echo "## Yathin OS 0.2.9 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
+            echo
+            echo "New in 0.2.9: Firefox replaced by Google Chrome (one click installs Google's official browser). The dock has"
+            echo "Prism (the default browser), Google Chrome and Chromium side by side; Firefox ESR is no longer in the image."
             echo
             echo "New in 0.2.8: animations work in VirtualBox and other virtual machines without 3D (GNOME turned them all off"
             echo "with software drawing: windows, Activities, the app grid, the apps and Cue Prism's loader). Cue Prism is the default"
@@ -377,12 +384,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.8" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.9" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.8" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.9" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

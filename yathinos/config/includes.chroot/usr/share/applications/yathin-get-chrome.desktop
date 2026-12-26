@@ -1,7 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Get Google Chrome
-Comment=Download and install Google Chrome from Google (official .deb)
+Name=Google Chrome
+GenericName=Web Browser
+Comment=Google Chrome (the first click downloads and installs Google's official .deb)
+StartupWMClass=Google-chrome
+Keywords=chrome;google;browser;web;
 Exec=yathin-get-chrome
 Icon=yathin-get-chrome
 Categories=Network;WebBrowser;

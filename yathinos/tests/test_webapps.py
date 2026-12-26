@@ -3,7 +3,7 @@
 
 - 13 launchers, generic names, our own icons, no trademarked names in Name/GenericName/Comment/Icon
 - Exec is /usr/bin/yathin-webapp https://...
-- yathin-webapp picks: gio open (default browser) -> Prism (browser.conf BIN) -> firefox-esr -> chromium -> xdg-open
+- yathin-webapp picks: gio open (default browser) -> Prism (browser.conf BIN) -> chromium -> chrome -> firefox (if installed) -> xdg-open
   (checked with mocked programs on PATH, nothing is launched)
 """
 import configparser
@@ -90,7 +90,7 @@ cases = [
     (dict(path_bins=["gio", "cue-prism", "chromium"], nogio=False), "gio open https://www.office.com/launch/word"),
     (dict(path_bins=["cue-prism", "firefox-esr", "chromium"], conf_bin="cue-prism"),
      "cue-prism https://www.office.com/launch/word"),
-    (dict(path_bins=["firefox-esr", "chromium"]), "firefox-esr https://www.office.com/launch/word"),
+    (dict(path_bins=["firefox-esr", "chromium"]), "chromium https://www.office.com/launch/word"),
     (dict(path_bins=["chromium"]), "chromium https://www.office.com/launch/word"),
     (dict(path_bins=["xdg-open"]), "xdg-open https://www.office.com/launch/word"),
 ]

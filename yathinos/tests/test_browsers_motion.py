@@ -48,7 +48,7 @@ class Browsers(unittest.TestCase):
     def test_packages(self):
         pl = rd(C, "package-lists/yathinos.list.chroot").split()
         self.assertIn("chromium", pl)
-        self.assertIn("firefox-esr", pl)
+        self.assertNotIn("firefox-esr", pl)   # 0.2.9: Firefox replaced by Google Chrome
 
     def test_slim_keeps_browsers(self):
         h = rd(C, "hooks/normal/0950-slim.hook.chroot")
@@ -64,6 +64,13 @@ class Browsers(unittest.TestCase):
         self.assertIn("GH_TOKEN", b)
         self.assertIn("releases.atom", b)
 
+    def test_dock(self):
+        d = rd(I, "etc/dconf/db/local.d/00-yathinos")
+        self.assertIn("favorite-apps=['yathin-ai.desktop', 'chromium.desktop', 'yathin-get-chrome.desktop', ", d)
+        self.assertNotIn("firefox", d)
+        h = rd(C, "hooks/normal/0100-yathinos.hook.chroot")
+        self.assertIn("'$CP_ID', 'yathin-get-chrome.desktop', 'chromium.desktop', ", h)
+
     def test_get_chrome(self):
         r = rd(I, "usr/lib/yathinos/get-chrome-root")
         self.assertIn("https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb", r)
@@ -71,7 +78,7 @@ class Browsers(unittest.TestCase):
         u = rd(I, "usr/bin/yathin-get-chrome")
         self.assertNotIn("xdg-settings set default-web-browser", u)   # Prism stays the default
         d = rd(I, "usr/share/applications/yathin-get-chrome.desktop")
-        self.assertIn("Name=Get Google Chrome", d)
+        self.assertIn("Name=Google Chrome", d)
         self.assertNotRegex(d + u + r, r"(?i)microsoft|edge|windows")
 
 

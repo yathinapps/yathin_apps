@@ -37,11 +37,10 @@ papirus-icon-theme
 dmz-cursor-theme
 plymouth
 plymouth-themes
-# ---- browsers: Cue Prism is the default (bundled .deb, hook 0100); Chromium and Firefox ESR are there too (0.2.8).
+# ---- browsers: Cue Prism is the default (bundled .deb, hook 0100); Chromium is there too. 0.2.9: no Firefox ESR.
 #      Google Chrome can't be redistributed: "Get Google Chrome" downloads Google's official .deb on demand ----
 xdg-utils
 chromium
-firefox-esr
 # ---- Yathin OS apps ----
 python3
 python3-gi

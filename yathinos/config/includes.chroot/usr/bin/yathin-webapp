@@ -44,9 +44,9 @@ if [ "${YATHIN_WEBAPP_DRYRUN:-0}" = 1 ] && [ "${YATHIN_WEBAPP_NOGIO:-0}" != 1 ] 
   run gio open "$URL"
 fi
 
-# 2. no default browser set or it is broken: Prism, then Firefox ESR, then Chromium / Chrome
+# 2. no default browser set or it is broken: Prism, then Chromium / Chrome (Firefox if a user installed it)
 if [ -n "$BIN" ] && [ -x "$BIN" ]; then run "$BIN" "$URL"; fi
-for b in cue-prism firefox-esr firefox chromium chromium-browser google-chrome-stable google-chrome; do
+for b in cue-prism chromium chromium-browser google-chrome-stable google-chrome firefox-esr firefox; do
   if command -v "$b" >/dev/null 2>&1; then run "$b" "$URL"; fi
 done
 

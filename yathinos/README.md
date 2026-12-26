@@ -1,4 +1,4 @@
-# Yathin OS 0.2.8
+# Yathin OS 0.2.9
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -15,7 +15,13 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Face Cursor** | Move the pointer with your head using the webcam. It works **fully offline**. |
 | **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About (with the opt-in anonymous usage count switch). |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
-| **Apps** | Prism (the default browser), Chromium and Firefox ESR, Edizor (video editor, app window), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+| **Apps** | Prism (the default browser), Chromium, Google Chrome (one click installs it), Edizor (video editor, app window), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+
+## New in 0.2.9
+- **Firefox replaced by Google Chrome.** Firefox ESR is no longer in the image. The dock has a **Google Chrome**
+  launcher next to Prism: the first click downloads Google's official `.deb` (Chrome can't be redistributed inside the
+  ISO), installs it with a progress window, then opens Chrome; after that the launcher opens Chrome directly. Cue Prism
+  stays the default browser and Chromium stays preinstalled.
 
 ## New in 0.2.8
 - **Animations work in VirtualBox** (and other virtual machines without 3D). GNOME Shell 43 switches every animation

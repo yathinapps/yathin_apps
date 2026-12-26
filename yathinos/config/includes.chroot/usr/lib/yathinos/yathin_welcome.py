@@ -125,7 +125,7 @@ class Welcome(Adw.ApplicationWindow):
         if bb:
             icon = os.path.splitext(bb["desktop"])[0]
             return (icon, "Prism, your built-in browser",
-                    "Fast, private browsing by Cue, ready to go. Chromium and Firefox are here too, and "
+                    "Fast, private browsing by Cue, ready to go. Chromium and Google Chrome are here too, and "
                     "Google Chrome installs in one tap from the tiles after the tour.",
                     "Default browser", "Open Prism", lambda: yc.open_browser())
         return ("yathin-get-chrome", "Chrome or Chromium", "Chromium is ready now. Want Google Chrome? "

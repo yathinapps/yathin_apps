@@ -66,7 +66,7 @@ anim() {
   # CPU in a 10 s window (not the lifetime average ps shows): Xorg, gnome-shell, the live wallpaper, all
   cpu() { for p in $(pgrep -x Xorg) $(pgrep -x gnome-shell) $(pgrep -f live_wallpaper.py); do echo "$p $(awk '{print $14+$15}' /proc/$p/stat 2>/dev/null)"; done; }
   a=$(cpu); t1=$(awk '{print $1+$2+$3+$4+$5+$6+$7}' /proc/stat | head -1); sleep 10; b=$(cpu)
-  o cpu10s$1 $(echo "$a" | while read p v; do n=$(echo "$b" | awk -v p=$p '$1==p{print $2}'); [ -n "$n" ] && echo "$(ps -o comm= -p $p 2>/dev/null | cut -c1-12)($(ps -o user= -p $p | cut -c1-6))=$(( (n - v) * 10 ))%"; done | tr '\n' ' ') load $(cut -d' ' -f1 /proc/loadavg)
+  o cpu10s$1 $(echo "$a" | while read p v; do n=$(echo "$b" | awk -v p=$p '$1==p{print $2}'); [ -n "$n" ] && echo "$(ps -o comm= -p $p 2>/dev/null | cut -c1-12)($(ps -o user= -p $p | cut -c1-6))=$(( (n - v) / 10 ))%"; done | tr '\n' ' ') load $(cut -d' ' -f1 /proc/loadavg)
   o wallpaper$1 running=$(pgrep -fc 'live_wallpaper.py') off=$(cat /run/user/$uid/yathin-live-wallpaper.off 2>/dev/null | tr ' ' _) \
     load $(cut -d' ' -f1-3 /proc/loadavg) shell-cpu $(ps -o pcpu= -C gnome-shell | tr '\n' ' ')
 }

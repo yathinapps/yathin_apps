@@ -341,36 +341,36 @@ jobs:
           Start-Sleep 75
           $click = @'
           param($procId, $name, $autoId)
+          # WinForms controls show up to UI Automation as plain Panes (no Button type, no Invoke), so click through Win32:
+          # the Cancel button gets BM_CLICK; the "Stop setting up?" message box (#32770) gets WM_COMMAND IDYES (6). Posted, so nothing blocks on the modal box.
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type -Namespace W -Name U -MemberDefinition @"
+          [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+          [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr after, string cls, string title);
+          [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+          "@
           $A = [System.Windows.Automation.AutomationElement]
           $T = [System.Windows.Automation.TreeScope]
           $pc = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, [int]$procId)
-          $byId = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, $autoId)
           $byName = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)
-          $isBtn = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
           for ($i = 0; $i -lt 40; $i++) {
             try {
-              foreach ($w in $A::RootElement.FindAll($T::Children, $pc)) {
-                $b = $null
-                foreach ($e in $w.FindAll($T::Descendants, $isBtn)) {
-                  if ($e.Current.AutomationId -eq $autoId -or $e.Current.Name -eq $name) { $b = $e; break }
+              if ($name -eq 'Yes') {
+                $h = [IntPtr]::Zero
+                while (($h = [W.U]::FindWindowEx([IntPtr]::Zero, $h, '#32770', $null)) -ne [IntPtr]::Zero) {
+                  $wp = 0; [void][W.U]::GetWindowThreadProcessId($h, [ref]$wp)
+                  if ($wp -eq [int]$procId) { "clicking Yes (dialog $h)"; [void][W.U]::PostMessage($h, 0x0111, [IntPtr]6, [IntPtr]::Zero); exit 0 }
                 }
-                if ($b) {
-                  "clicking $name (id '$($b.Current.AutomationId)', name '$($b.Current.Name)', enabled $($b.Current.IsEnabled))"
-                  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); exit 0
+              } else {
+                foreach ($w in $A::RootElement.FindAll($T::Children, $pc)) {
+                  $b = $w.FindFirst($T::Descendants, $byName)
+                  if ($b -and $b.Current.NativeWindowHandle) { "clicking $name (hwnd $($b.Current.NativeWindowHandle))"; [void][W.U]::PostMessage([IntPtr]$b.Current.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero); exit 0 }
                 }
               }
             } catch { "try $i error: $($_.Exception.Message)" }
             Start-Sleep -Milliseconds 500
           }
-          "no $name button; what this process shows:"
-          try {
-            foreach ($w in $A::RootElement.FindAll($T::Children, $pc)) {
-              "window '$($w.Current.Name)' class $($w.Current.ClassName)"
-              $w.FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Select-Object -First 80 | ForEach-Object { "  $($_.Current.ControlType.ProgrammaticName) '$($_.Current.Name)' id '$($_.Current.AutomationId)'" }
-            }
-          } catch { "dump error: $($_.Exception.Message)" }
-          exit 1
+          "no $name button"; exit 1
           '@
           Set-Content click.ps1 $click
           $c1 = Start-Process pwsh -ArgumentList '-NoProfile','-File','click.ps1',$p.Id,'Cancel','btnCancel' -PassThru -RedirectStandardOutput c1.txt -RedirectStandardError c1e.txt

@@ -1,15 +1,15 @@
 /* Canvas timeline: ruler, tracks, clips with thumbnails / waveforms, playhead, beat markers.
    Drag to move (snaps to clips, playhead and beats), drag edges to trim, click the ruler to seek. */
-import { S, track, end, srcTime, commit, place, trim, clipAt, changed, maxDur } from './model.js';
-import { MEDIA, thumb, peaksAt } from './media.js';
-import { getFx } from './effects.js';
+import { S, track, end, srcTime, commit, place, trim, clipAt, changed, maxDur } from './model.js?v=2';
+import { MEDIA, thumb, peaksAt } from './media.js?v=2';
+import { getFx } from './effects.js?v=2';
 
 const HW = 132, RH = 26, ROWH = { video: 62, audio: 48, text: 34 }, CATC = { beat: '#facc15', style: '#a78bfa', motion: '#38bdf8', transition: '#f472b6', speed: '#fb923c', text: '#34d399' };
 const STEPS = [.1, .25, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 export class Timeline {
   constructor(canvas, player, ui) {
     this.c = canvas; this.x = canvas.getContext('2d'); this.p = player; this.ui = ui; this.pps = 60; this.sx = 0; this.sy = 0; this.drag = null; this.need = true; this.hover = null; this.compact = false;
-    const loop = () => { if (this.need) { this.need = false; try { this.draw() } catch (e) { console.error(e) } } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
+    const loop = () => { if (this.need) { this.need = false; try { this.draw(); this.ui.afterDraw && this.ui.afterDraw() } catch (e) { console.error(e) } } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
     canvas.addEventListener('pointerdown', e => this.down(e)); window.addEventListener('pointermove', e => this.move(e)); window.addEventListener('pointerup', e => this.up(e)); window.addEventListener('pointercancel', e => this.up(e));
     canvas.addEventListener('wheel', e => this.wheel(e), { passive: false }); canvas.addEventListener('dblclick', e => this.dbl(e));
     canvas.addEventListener('dragover', e => { e.preventDefault(); this.dropHint = this.hit(e); this.redraw() }); canvas.addEventListener('dragleave', () => { this.dropHint = null; this.redraw() });
@@ -100,7 +100,7 @@ export class Timeline {
     const fx = dt.getData('text/edz-fx'), mid = dt.getData('text/edz-media');
     if (fx) { const c = h.clip || (h.row && clipAt(h.row.t.id, h.t)) || null; this.ui.dropFx(fx, c, h.t); return }
     if (mid) { this.ui.dropMedia(mid, t, h.row && h.row.t); return }
-    if (dt.files && dt.files.length) this.ui.importFiles(dt, t);
+    if (dt.files && dt.files.length) this.ui.importFiles(dt, t, h.row && h.row.t);
   }
   // ───── drawing ─────
   draw() {

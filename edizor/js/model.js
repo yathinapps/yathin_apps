@@ -1,7 +1,7 @@
 /* Project model: tracks, clips, edits (split, trim, delete, ripple, move), undo/redo, and the layer list
    that both the preview and the export draw. */
-import { rampInt, rampAt, subRamp, clipPasses, getFx } from './effects.js';
-import { MEDIA, uid } from './media.js';
+import { rampInt, rampAt, subRamp, clipPasses, getFx } from './effects.js?v=2';
+import { MEDIA, uid } from './media.js?v=2';
 
 export const ASPECTS = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5] };
 export function blank() {
@@ -131,7 +131,10 @@ export function layersAt(t, getSrc, preview) {
     const c = clipAt(tr.id, t); if (!c) continue; const lt = t - c.start, m = c.media ? MEDIA.get(c.media) : null;
     if (c.media && (!m || (!m.hasVideo && m.kind !== 'image'))) continue;
     const s = getSrc(c, lt, m); if (!s) continue; const nx = nextAdj(c);
-    L.push({ key: s.key, src: s.src, ver: s.ver, sw: s.sw, sh: s.sh, rot: s.rot || 0, fit: c.text ? 'fill' : (c.xf && c.xf.fit) || 'contain', xf: c.text ? null : c.xf, passes: clipPasses(c, lt, nx && nx.tr, preview && preview.clip === c.id ? preview : null) });
+    const fit = c.text ? 'fill' : (c.xf && c.xf.fit) || 'contain';
+    // "Fit + blurred background": the bottom picture also fills the frame behind itself, blurred and a little darker
+    if (!L.length && S.p.bg === 'blur' && !c.text && fit === 'contain' && !(c.xf && c.xf.cell)) L.push({ key: s.key, src: s.src, ver: s.ver, sw: s.sw, sh: s.sh, rot: s.rot || 0, fit: 'cover', xf: { x: 0, y: 0, s: 1.08 }, passes: [{ k: 4, a: [30, 0, 0, 0] }, { k: 4, a: [14, 0, 0, 0] }, { k: 2, a: [-.06, .95, .85, 0] }] });
+    L.push({ key: s.key, src: s.src, ver: s.ver, sw: s.sw, sh: s.sh, rot: s.rot || 0, fit, xf: c.text ? null : c.xf, passes: clipPasses(c, lt, nx && nx.tr, preview && preview.clip === c.id ? preview : null) });
   }
   return L;
 }

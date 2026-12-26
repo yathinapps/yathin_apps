@@ -38,7 +38,7 @@ export async function ask(user, kind, schemaHint) {
 
 // ── auto captions (optional, heavy: ~40 MB model the first time) ──
 let asr = null;
-export async function captions(pcm16k, onStatus) {
+export async function captions(pcm16k, onStatus, words) {
   if (!asr) {
     onStatus && onStatus('Loading the speech model (about 40 MB, first time only)…');
     const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
@@ -46,6 +46,9 @@ export async function captions(pcm16k, onStatus) {
     asr = await T.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', { dtype: 'q8', progress_callback: p => { if (p && p.status === 'progress' && p.total) onStatus && onStatus('Loading the speech model… ' + Math.round(p.loaded / p.total * 100) + '%') } });
   }
   onStatus && onStatus('Listening… (this runs on your device)');
-  const out = await asr(pcm16k, { chunk_length_s: 30, stride_length_s: 5, return_timestamps: true });
+  let out = null;
+  // word-level timing when the model can give it; phrase timing otherwise (the app spreads words inside each phrase)
+  if (words) try { out = await asr(pcm16k, { chunk_length_s: 30, stride_length_s: 5, return_timestamps: 'word' }) } catch (e) { console.warn('word timestamps unavailable', e) }
+  if (!out) out = await asr(pcm16k, { chunk_length_s: 30, stride_length_s: 5, return_timestamps: true });
   return (out.chunks || []).map(c => ({ text: String(c.text || '').trim(), t0: c.timestamp[0] || 0, t1: c.timestamp[1] == null ? (c.timestamp[0] || 0) + 2 : c.timestamp[1] })).filter(c => c.text);
 }

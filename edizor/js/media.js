@@ -1,7 +1,7 @@
 /* Media: import, probe, thumbnails, waveforms, proxies. Files are read in small slices
    (mediabunny BlobSource), so a 2-hour video never has to fit in memory. */
 import { Input, BlobSource, ALL_FORMATS, CanvasSink, AudioSampleSink, Output, Mp4OutputFormat, StreamTarget, Conversion } from 'mediabunny';
-import * as store from './store.js';
+import * as store from './store.js?v=2';
 
 export const MEDIA = new Map();
 const VID = /\.(mp4|m4v|mov|webm|mkv|ogv|avi|3gp)$/i, AUD = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i, IMG = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i;

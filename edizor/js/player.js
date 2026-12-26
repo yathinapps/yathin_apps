@@ -1,10 +1,10 @@
 /* Preview engine. Video/sound plays from the original files through the browser's own player
    (streamed from disk, never loaded whole); every frame is drawn through the WebGL compositor,
    and each clip's sound goes through a Web Audio gain (0–300%). */
-import { Renderer } from './render.js';
-import { drawText } from './effects.js';
-import { S, layersAt, clipAt, srcTime, speedAt, fadeGain, track, end, duration, outSize } from './model.js';
-import { MEDIA, url } from './media.js';
+import { Renderer } from './render.js?v=2';
+import { drawText } from './effects.js?v=2';
+import { S, layersAt, clipAt, srcTime, speedAt, fadeGain, track, end, duration, outSize } from './model.js?v=2';
+import { MEDIA, url } from './media.js?v=2';
 
 export class Player {
   constructor(canvas) {
@@ -90,7 +90,7 @@ export class Player {
       if (this.t >= D) { this.t = D; this.pause() }
       this.sync(false); this.dirty = true; this.onTime(this.t);
     }
-    if (this.preview) { const pv = this.preview, el = (now - pv.t0) / 1000, d = pv.d || .5; pv.lt = el % (d + .35); pv.p = Math.min(1, pv.lt / d); this.dirty = true }
+    if (this.preview) { const pv = this.preview, el = (now - pv.t0) / 1000, d = pv.d || .5; pv.lt = pv.fixed != null ? pv.fixed : el % (d + .35); pv.p = Math.min(1, pv.lt / d); this.dirty = true }
     if (!this.dirty) return; this.dirty = false;
     const L = layersAt(this.t, (c, lt, m) => this.src(c, lt, m), this.preview);
     this.r.render(L, this.t);

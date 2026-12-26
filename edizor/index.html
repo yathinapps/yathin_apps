@@ -5,16 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Edizor – free video editor in your browser · Yathin Looops</title>
-  <meta name="description" content="Edizor is a free video editor that runs in your browser: cut, trim, 130+ effects and transitions, beat sync, text animations, volume up to 300% and MP4 export. Long videos stay on your disk. Made by Yathin Pedamallu.">
+  <meta name="description" content="Edizor is a free video editor that runs in your browser: cut, trim, 250+ effects and transitions, beat sync, text animations, volume up to 300% and MP4 export. Long videos stay on your disk. Made by Yathin Pedamallu.">
   <meta name="robots" content="noindex, nofollow">
   <link rel="canonical" href="https://yathinlooops.pages.dev/edizor/">
   <meta name="theme-color" content="#0f0f14">
   <link rel="icon" type="image/png" href="edizor_icon.png">
   <link rel="apple-touch-icon" href="edizor_icon.png">
   <meta property="og:title" content="Edizor – free video editor in your browser">
-  <meta property="og:description" content="Cut, beat-sync, 130+ effects, text animations and MP4 export. Free, made by Yathin Pedamallu (10) for Yathin Looops.">
+  <meta property="og:description" content="Cut, beat-sync, 250+ effects, text animations and MP4 export. Free, made by Yathin Pedamallu (10) for Yathin Looops.">
   <meta property="og:image" content="https://yathinlooops.pages.dev/edizor/edizor_icon.png">
-  <link rel="stylesheet" href="edizor.css?v=1">
+  <link rel="stylesheet" href="edizor.css?v=2">
   <script type="importmap">{"imports":{"mediabunny":"./lib/mediabunny.min.mjs"}}</script>
 </head>
 <body>
@@ -28,6 +28,7 @@
     <select id="aspect" aria-label="Video shape" title="Video shape">
       <option value="16:9">16:9 Wide</option><option value="9:16">9:16 Tall</option><option value="1:1">1:1 Square</option><option value="4:5">4:5 Post</option>
     </select>
+    <select id="frame" aria-label="Fit or fill" title="How videos fill the frame"><option value="fit">Fit</option><option value="fill">Fill (crop)</option><option value="blur">Fit + blur bg</option></select>
     <button id="undo" class="ib" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
     <button id="redo" class="ib" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>↷</button>
     <button id="newp" class="ib hide-s" title="New project">🆕</button>
@@ -50,8 +51,19 @@
     <aside class="panel" id="panel">
       <section class="pane" data-pane="media">
         <div class="ph"><h2>Media</h2><button class="sheet-close" aria-label="Close">✕</button></div>
-        <button id="import" class="primary wide">+ Import video, music or pictures</button>
+        <button id="import" class="primary wide">+ Import videos, music or pictures</button>
+        <p class="tiny">Pick or drop as many files as you like at once (Ctrl/Shift+click in the file picker).</p>
         <label class="check"><input type="checkbox" id="autoAdd" checked> Add to the timeline right away</label>
+        <label class="field">Several videos go<select id="addMode">
+          <option value="append">One after another (main track)</option>
+          <option value="tracks">Stacked on new tracks (overlay)</option>
+          <option value="pip">Picture-in-picture</option>
+          <option value="split2">Split screen · 2</option>
+          <option value="split3">Split screen · 3</option>
+          <option value="split4">Split screen · 4</option>
+        </select></label>
+        <label class="field">Transition between added clips<select id="autoTr"><option value="">None (hard cut)</option></select></label>
+        <label class="check"><input type="checkbox" id="sortByName"> Sort by file name (else the order you picked)</label>
         <button id="relink" class="wide warn" hidden>🔗 Reconnect files</button>
         <div id="mediaList" class="mlist"></div>
         <p class="tiny">MP4, MOV, WebM, MKV, MP3, M4A, WAV, PNG, JPG… Big files (even 2 hours+) are read from your disk in small pieces, never uploaded.</p>
@@ -59,11 +71,20 @@
       <section class="pane" data-pane="text" hidden>
         <div class="ph"><h2>Text</h2><button class="sheet-close" aria-label="Close">✕</button></div>
         <div id="textGrid" class="tgrid"></div>
+        <h4>🎙️ Word-by-word captions</h4>
+        <textarea id="capText" rows="3" maxlength="2000" placeholder="Type or paste the words (e.g. you were built to protect those who cannot protect themselves)"></textarea>
+        <div class="row3">Keyword color <input type="color" id="capHi" value="#22d3ee" aria-label="Keyword color"><span id="capSw" class="sws"><button data-c="#22d3ee" style="background:#22d3ee" title="Cyan"></button><button data-c="#4ade80" style="background:#4ade80" title="Green"></button><button data-c="#facc15" style="background:#facc15" title="Yellow"></button><button data-c="#fb7185" style="background:#fb7185" title="Pink"></button></span></div>
+        <label class="check"><input type="checkbox" id="capAutoKey" checked> Auto-pick one keyword per line</label>
+        <div class="btns"><button id="capEven">➕ Add at playhead</button><button id="capTap">👆 Tap to time</button><button id="capDone" hidden>✓ Done</button></div>
+        <button id="capAuto" class="wide">🤖 From auto captions (word timing)</button>
+        <p id="capMsg" class="tiny">Tap to time: the video plays; tap the button (or press <kbd>T</kbd>) as each word is spoken. Click a caption clip to change its keyword words and color.</p>
         <p class="tiny">Text lands at the playhead. Double-click a text clip to edit it. Text animations are in Effects.</p>
       </section>
       <section class="pane" data-pane="effects" hidden>
         <div class="ph"><h2>Effects <small id="fxCount"></small></h2><button class="sheet-close" aria-label="Close">✕</button></div>
-        <input id="fxSearch" type="search" placeholder="Search effects (shake, glitch, VHS…)" aria-label="Search effects">
+        <h4 class="poph">⚡ Popular edits <small>one tap, synced to the beats</small></h4>
+        <div id="popChips" class="chips pop"></div>
+        <input id="fxSearch" type="search" placeholder="Search effects (shake, lightning, hearts, new…)" aria-label="Search effects">
         <div id="fxCats" class="chips"></div>
         <p class="tiny">Hover to preview, click to add at the playhead (to the selected clip), or drag onto a clip.</p>
         <div id="fxGrid"></div>
@@ -86,7 +107,19 @@
         <label class="check"><input type="checkbox" id="beatCut" checked> Cut the video on the beats</label>
         <label class="check"><input type="checkbox" id="beatJump" checked> Jump to a new moment at each cut</label>
         <button id="beatApply" class="primary wide">🥁 Apply to beats</button>
-        <button id="beatAuto" class="wide">⚡ One-tap hype edit</button>
+        <h4>⚡ Auto beat</h4>
+        <label class="field">Cuts <output id="beatIntOut">every 2 beats</output><input type="range" id="beatInt" min="0" max="2" step="1" value="1" aria-label="Auto beat intensity"></label>
+        <button id="beatAuto" class="primary wide">⚡ Auto beat</button>
+        <p class="tiny">Every cut and transition lands on a beat, and every other beat gets a hit (flash, zoom punch, shake, glitch, RGB split, light leak): strong on the downbeats, lighter in between.</p>
+        <label class="check"><input type="checkbox" id="beatFlash" checked> White flash on each cut</label>
+        <button id="beatShow" class="wide">🎞️ Beat-cut slideshow (all my clips, a new shot every “Every” beats)</button>
+        <h4>🎯 Make it like this video</h4>
+        <div id="refDrop" class="refdrop"><p class="tiny">Drop a reference edit here (it stays on your device). Edizor reads its shape, cut rhythm, flashes and colors, then rebuilds your footage the same way.</p><button id="refPick">Choose a reference video</button></div>
+        <input type="file" id="refInput" accept="video/*,.mp4,.mov,.webm,.mkv" hidden>
+        <div id="refOut"></div>
+        <h4>⚡ Popular edits</h4>
+        <p class="tiny">Beat cuts + a speed curve on every shot + flash, shake and zoom on the beats, in one tap.</p>
+        <div id="popChips2" class="chips pop"></div>
         <h4>Looks</h4>
         <div id="presetChips" class="chips"></div>
       </section>
@@ -105,6 +138,7 @@
     <main class="stage">
       <div class="view" id="view">
         <canvas id="screen" aria-label="Video preview"></canvas>
+        <div id="xfBox" class="xfbox" hidden title="Drag to move · drag the corner to resize"><i class="h"></i></div>
         <div id="empty" class="empty"><div><div class="big">🎬</div><b>Drop a video or music here</b><p>or</p><button id="emptyImport" class="primary">+ Import media</button><p class="tiny">Free · no sign-up · your files stay on your device</p></div></div>
       </div>
       <div class="transport">
@@ -144,7 +178,7 @@
       <button id="zin" class="ib" title="Zoom in (+)" aria-label="Zoom in">+</button>
       <button id="zfit" title="Fit the whole video">Fit</button>
     </div>
-    <div class="tlwrap"><canvas id="tl"></canvas></div>
+    <div class="tlwrap"><canvas id="tl"></canvas><button id="addEnd" class="addend" title="Add more videos at the end (pick several at once)">+ Add videos</button></div>
   </section>
 </div>
 
@@ -172,7 +206,7 @@
 <script src="../ya-safe.js"></script>
 <script>window.YA_ACCOUNT={css:"top:auto;right:auto;left:12px;bottom:12px"}</script>
 <script src="../ya-account.js" defer></script>
-<script type="module" src="js/app.js?v=1"></script>
+<script type="module" src="js/app.js?v=2"></script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-edizor/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("edz_seen")){localStorage.setItem("edz_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
 </body>
 </html>

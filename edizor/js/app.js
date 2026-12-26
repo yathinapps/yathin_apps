@@ -1,13 +1,15 @@
 /* Edizor app: panels, inspector, keyboard, autosave, beat sync, Yathin AI and export wiring. */
-import { EFFECTS, CATS, PRESETS, presetFromWords, getFx, FONTS, COUNTS } from './effects.js';
-import { S, blank, commit, resetHistory, undo, redo, canUndo, canRedo, onChange, changed, clip, track, trackClips, end, duration, clipAt, appendMedia, newText, splitAt, deleteClips, duplicate, addEffect, addTrack, firstTrack, place, prevAdj, maxDur, srcTime, srcOffset, fmt, ASPECTS, trackFor, newClip } from './model.js';
-import { MEDIA, addFile, onMedia, kindOf, url, makeProxy, loadProxy, decodeMono, forget, meta, uid } from './media.js';
-import { Player } from './player.js';
-import { Timeline } from './timeline.js';
-import { detectBeats } from './beats.js';
-import * as store from './store.js';
-import * as AI from './ai.js';
-import * as YT from './youtube.js';
+import { EFFECTS, CATS, PRESETS, POPULAR, presetFromWords, getFx, FONTS, COUNTS, autoKeys } from './effects.js?v=2';
+import * as FXP from './fxpreview.js?v=2';
+import { analyzeRef } from './reference.js?v=2';
+import { S, blank, commit, resetHistory, undo, redo, canUndo, canRedo, onChange, changed, clip, track, trackClips, end, duration, clipAt, appendMedia, newText, splitAt, deleteClips, duplicate, addEffect, addTrack, firstTrack, place, prevAdj, maxDur, srcTime, srcOffset, fmt, ASPECTS, trackFor, newClip } from './model.js?v=2';
+import { MEDIA, addFile, onMedia, kindOf, url, makeProxy, loadProxy, decodeMono, forget, meta, uid } from './media.js?v=2';
+import { Player } from './player.js?v=2';
+import { Timeline } from './timeline.js?v=2';
+import { detectBeats } from './beats.js?v=2';
+import * as store from './store.js?v=2';
+import * as AI from './ai.js?v=2';
+import * as YT from './youtube.js?v=2';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -28,7 +30,7 @@ const ui = {
   selFx: null,
   select(c, add, fx) { if (!c) { S.sel.clear(); ui.selFx = null } else { if (!add) S.sel.clear(); if (add && S.sel.has(c.id)) S.sel.delete(c.id); else S.sel.add(c.id); ui.selFx = fx ? fx.id : null } tl.redraw(); inspect(); if (fx && isPhone()) openTab('edit') },
   inspect: () => inspect(), onZoom: v => { $('#zoom').value = Math.log(v) }, editText: c => { ui.select(c); openTab('edit'); setTimeout(() => { const ta = $('#insp textarea'); ta && ta.focus() }, 50) },
-  dropFx(id, c, t) { applyFx(id, c, t) }, dropMedia(id, t, tr) { const m = MEDIA.get(id); if (m) addMediaToTimeline(m, t, tr) }, importFiles(dt, t) { importFromDrop(dt, t) },
+  dropFx(id, c, t) { applyFx(id, c, t) }, dropMedia(id, t, tr) { const m = MEDIA.get(id); if (m) addMediaToTimeline(m, t, tr) }, importFiles(dt, t, tr) { importFromDrop(dt, t, tr) }, afterDraw() { placeAddEnd() },
 };
 const tl = new Timeline($('#tl'), player, ui);
 player.onTime = t => { $('#tcur').textContent = fmt(t, true); tl.redraw(); if (player.playing) tl.follow(); $('#play').textContent = player.playing ? '⏸' : '▶'; $('#play').setAttribute('aria-label', player.playing ? 'Pause' : 'Play') };
@@ -45,28 +47,41 @@ onChange(what => {
 // ───────── media import ─────────
 const ACCEPT = 'video/*,audio/*,image/*,.mp4,.m4v,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.png,.jpg,.jpeg,.gif,.webp';
 $('#fileInput').accept = ACCEPT;
-async function pickFiles() {
+async function pickFiles(opt = {}) {
   if (window.showOpenFilePicker && !navigator.webdriver) {
     try { const hs = await showOpenFilePicker({ multiple: true, id: 'edizor-media', types: [{ description: 'Videos, sound and pictures', accept: { 'video/*': ['.mp4', '.m4v', '.mov', '.webm', '.mkv'], 'audio/*': ['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.opus', '.flac'], 'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp'] } }] });
-      for (const h of hs) await importOne(await h.getFile(), h); return } catch (e) { if (e.name === 'AbortError') return }
+      const items = []; for (const h of hs) items.push({ file: await h.getFile(), handle: h }); await importMany(items, null, null, opt.mode); return } catch (e) { if (e.name === 'AbortError') return }
   }
-  $('#fileInput').click();
+  pickFiles.mode = opt.mode || null; $('#fileInput').click();
 }
-$('#fileInput').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; for (const f of fs) await importOne(f) };
-async function importOne(file, handle, at) {
+$('#fileInput').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; const mode = pickFiles.mode; pickFiles.mode = null; await importMany(fs.map(f => ({ file: f })), null, null, mode) };
+// read one file into the media list (and, unless noPlace, onto the timeline)
+async function importOne(file, handle, at, noPlace) {
   if (!kindOf(file)) { toast(file.name + ' isn’t a video, sound or picture.', 3500, 'err'); return null }
   if (relinkWaiting(file, handle)) return null;
   try {
     const m = await addFile(file, { handle });
     if (m.warn) toast(m.warn, 6000, 'warn');
-    if (!S.p.clips.length || at != null || $('#autoAdd').checked) { addMediaToTimeline(m, at); }
+    if (!noPlace && (!S.p.clips.length || at != null || $('#autoAdd').checked)) { addMediaToTimeline(m, at); }
     keepCopy(m); saveMedia(); return m;
   } catch (e) { toast(e.message, 5000, 'err'); return null }
 }
-async function importFromDrop(dt, at) {
-  const items = [...(dt.items || [])].filter(i => i.kind === 'file');
-  if (items.length && items[0].getAsFileSystemHandle) { const hs = await Promise.all(items.map(i => i.getAsFileSystemHandle().catch(() => null))); for (let k = 0; k < items.length; k++) { const h = hs[k]; const f = h && h.kind === 'file' ? await h.getFile() : items[k].getAsFile(); if (f) await importOne(f, h && h.kind === 'file' ? h : null, at) } return }
-  for (const f of dt.files) await importOne(f, null, at);
+// many files at once (picker, drop, + Add videos): read them all, then place them together in the chosen layout
+async function importMany(items, at, tr, mode) {
+  items = items.filter(x => x && x.file); if (!items.length) return [];
+  if ($('#sortByName').checked) items.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
+  const job = items.length > 1 ? busy('Adding ' + items.length + ' files…') : null, ms = [];
+  try { for (let i = 0; i < items.length; i++) { if (job) { job.set(i / items.length); job.text('Adding ' + (i + 1) + ' of ' + items.length + ': ' + items[i].file.name) } const m = await importOne(items[i].file, items[i].handle || null, null, true); if (m) ms.push(m) } }
+  finally { job && job.done() }
+  if (ms.length && (!S.p.clips.length || at != null || $('#autoAdd').checked)) placeMany(ms, mode || $('#addMode').value, at, tr);
+  else if (ms.length) toast(ms.length + ' file' + (ms.length > 1 ? 's' : '') + ' added to Media');
+  return ms;
+}
+async function importFromDrop(dt, at, tr) {
+  const items = [...(dt.items || [])].filter(i => i.kind === 'file'), list = [];
+  if (items.length && items[0].getAsFileSystemHandle) { const hs = await Promise.all(items.map(i => i.getAsFileSystemHandle().catch(() => null))); for (let k = 0; k < items.length; k++) { const h = hs[k]; const f = h && h.kind === 'file' ? await h.getFile() : items[k].getAsFile(); if (f) list.push({ file: f, handle: h && h.kind === 'file' ? h : null }) } }
+  else for (const f of dt.files) list.push({ file: f });
+  return importMany(list, at, tr);
 }
 function addMediaToTimeline(m, at, tr) {
   if (m.status !== 'ready') return;
@@ -77,6 +92,75 @@ function addMediaToTimeline(m, at, tr) {
   if (!S.p.clips.some(x => x !== c)) setTimeout(() => tl.fit(), 30);
   ui.select(c); commit(); return c;
 }
+function trackEnd(tid) { return trackClips(tid).reduce((a, c) => Math.max(a, end(c)), 0) }
+function freeOn(tid, st, d, except) { return !S.p.clips.some(o => o.track === tid && !(except && except.has(o)) && o.start < st + d - 1e-6 && end(o) > st + 1e-6) }
+// a video track not in `used` that is free from st for d seconds (a new one above the others if none is)
+function freeVideoTrack(st, d, used, except) { for (const t of S.p.tracks) if (t.kind === 'video' && !used.has(t.id) && freeOn(t.id, st, d, except)) return t; return addTrack('video') }
+function autoTransitions(list) { const id = $('#autoTr').value; if (!id || !getFx(id)) return 0; let n = 0; for (const c of list) if (prevAdj(c)) { c.tr = { type: id, d: getFx(id).d }; n++ } return n }
+function placeMany(ms, mode, at, tr) {
+  const vis = ms.filter(m => m.status === 'ready' && m.kind !== 'audio'), aud = ms.filter(m => m.status === 'ready' && m.kind === 'audio');
+  const first = !S.p.clips.length, made = [];
+  if (first && vis[0] && vis[0].w && vis[0].h) { const r = vis[0].w / vis[0].h; S.p.aspect = r < .7 ? '9:16' : r < .9 ? '4:5' : r < 1.2 ? '1:1' : '16:9' }
+  if (!/^(tracks|pip|split[234])$/.test(mode) || vis.length < 2 && !(mode === 'pip' && !first)) mode = 'append';
+  if (mode === 'append') {
+    const T = tr && tr.kind === 'video' ? tr : firstTrack('video'); let st = at != null ? at : trackEnd(T.id);
+    for (const m of vis) { const c = newClip(m, T.id, st); S.p.clips.push(c); place(c, T.id, st); st = end(c); made.push(c) }
+    const n = autoTransitions(made.slice(first ? 1 : 0).concat(first ? [] : []));
+    if (n) toast(made.length + ' clips added with ' + getFx($('#autoTr').value).name + ' transitions');
+  } else {
+    const t0 = at != null ? at : (first ? 0 : player.t), used = new Set(); const main = firstTrack('video');
+    let list = vis;
+    if (mode === 'pip' && !first && clipAt(main.id, t0)) { used.add(main.id); const base = clipAt(main.id, t0); list = [base]; }
+    else list = [];
+    for (const m of vis) {
+      const d = m.kind === 'image' ? 4 : m.dur, T = !used.has(main.id) && freeOn(main.id, t0, d) ? main : freeVideoTrack(t0, d, used);
+      const c = newClip(m, T.id, t0); S.p.clips.push(c); used.add(T.id); made.push(c); list.push(c);
+    }
+    if (mode !== 'tracks') applyLayout(mode, list, true, true);
+  }
+  if (aud.length) { const T = firstTrack('audio'); let st = at != null && !vis.length ? at : trackEnd(T.id); for (const m of aud) { const c = newClip(m, T.id, st); S.p.clips.push(c); place(c, T.id, st); st = end(c); made.push(c) } }
+  if (first) setTimeout(() => tl.fit(), 30);
+  if (made.length) ui.select(made[made.length - 1]);
+  commit(); if (made.length > 1 && mode !== 'append') toast(made.length + ' clips added: ' + ({ tracks: 'stacked on tracks', pip: 'picture-in-picture', split2: 'split screen', split3: 'split screen', split4: 'split screen' }[mode] || ''));
+  else if (made.length > 1 && !$('#autoTr').value) toast(made.length + ' clips added one after another');
+  return made;
+}
+// split screen / picture-in-picture / full frame for clips that play at the same time
+function cellsFor(n) {
+  const [a, b] = ASPECTS[S.p.aspect] || [16, 9], wide = a >= b;
+  if (n === 2) return wide ? [[0, 0, .5, 1], [.5, 0, .5, 1]] : [[0, 0, 1, .5], [0, .5, 1, .5]];
+  if (n === 3) return wide ? [[0, 0, 1 / 3, 1], [1 / 3, 0, 1 / 3, 1], [2 / 3, 0, 1 / 3, 1]] : [[0, 0, 1, 1 / 3], [0, 1 / 3, 1, 1 / 3], [0, 2 / 3, 1, 1 / 3]];
+  return [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]];
+}
+function layoutTargets() {
+  const sel = [...S.sel].map(clip).filter(c => c && !c.text && !(MEDIA.get(c.media) && MEDIA.get(c.media).kind === 'audio'));
+  if (sel.length >= 2) return sel.sort((a, b) => a.start - b.start || S.p.tracks.findIndex(t => t.id === b.track) - S.p.tracks.findIndex(t => t.id === a.track));
+  const out = []; for (let i = S.p.tracks.length - 1; i >= 0; i--) { const t = S.p.tracks[i]; if (t.kind !== 'video') continue; const c = clipAt(t.id, player.t); if (c) out.push(c) }
+  if (out.length < 2 && sel.length === 1 && !out.includes(sel[0])) out.push(sel[0]);
+  return out.length ? out : sel;
+}
+const PIPS = [[.3, -.3], [.3, .3], [-.3, -.3], [-.3, .3]];
+function applyLayout(kind, list, quiet, keepTimes) {
+  list = (list || layoutTargets()).filter(Boolean);
+  if (!list.length) { toast('Select video clips first.', 2500, 'warn'); return false }
+  if (kind === 'full') { for (const c of list) c.xf = Object.assign({}, c.xf, { x: 0, y: 0, s: 1, r: 0, cell: null, fit: 'contain' }); if (!quiet) { commit(); toast('Full frame') } return true }
+  if (list.length < 2 && kind !== 'pip') { toast('Pick 2–4 clips: Shift+click them on the timeline, or add several videos with this layout.', 4000, 'warn'); return false }
+  const n = kind === 'pip' ? list.length : Math.max(2, Math.min(4, +kind.slice(5) || list.length)); list = list.slice(0, kind === 'pip' ? 5 : n);
+  // play together: the first clip anchors the time; the others move onto their own tracks above it
+  const a = list[0], s0 = a.start, used = new Set([a.track]), moving = new Set(list.slice(1));
+  if (!keepTimes) for (const c of list.slice(1)) { const T = c.track !== a.track && !used.has(c.track) && freeOn(c.track, s0, c.dur, moving) ? track(c.track) : freeVideoTrack(s0, c.dur, used, moving); c.track = T.id; c.start = s0; used.add(T.id) }
+  if (kind === 'pip') list.forEach((c, i) => { c.xf = Object.assign({}, c.xf, i === 0 ? { x: 0, y: 0, s: 1, cell: null, fit: c.xf && c.xf.fit === 'cover' ? 'cover' : 'contain' } : { x: PIPS[(i - 1) % 4][0], y: PIPS[(i - 1) % 4][1], s: .34, r: 0, cell: null, fit: 'contain' }) });
+  else { const cells = cellsFor(n); list.forEach((c, i) => { c.xf = Object.assign({}, c.xf, { x: 0, y: 0, s: 1, r: 0, cell: cells[i], fit: 'cover' }) }) }
+  if (!quiet) { ui.select(list[list.length - 1]); commit(); toast(kind === 'pip' ? 'Picture-in-picture: drag the small video on the preview to move it, drag its corner to resize' : 'Split screen ' + n) }
+  return true;
+}
+// swap a clip with its neighbour on the same track (keeps the gap between them)
+function reorder(c, dir) {
+  const cs = trackClips(c.track), i = cs.indexOf(c), j = i + dir; if (j < 0 || j >= cs.length) { toast(dir < 0 ? 'Already first' : 'Already last', 1500); return }
+  const [a, b] = dir < 0 ? [cs[j], c] : [c, cs[j]], gap = b.start - end(a);
+  b.start = a.start; a.start = end(b) + Math.max(0, gap); const ta = a.tr; a.tr = b.tr; b.tr = ta; if (!prevAdj(b)) b.tr = null;
+  ui.select(c); commit();
+}
 async function keepCopy(m) { // a private copy in OPFS so the project reopens after a reload (only when there's no file handle)
   if (m.handle || m.opfs || !store.hasOPFS || m.size > 2 * 1024 ** 3) return;
   if (await store.room() < m.size * 1.3) return;
@@ -86,7 +170,7 @@ async function keepCopy(m) { // a private copy in OPFS so the project reopens af
 }
 ['dragenter', 'dragover'].forEach(t => $('#view').addEventListener(t, e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('#view').classList.add('drop') } }));
 ['dragleave', 'drop'].forEach(t => $('#view').addEventListener(t, () => $('#view').classList.remove('drop')));
-$('#view').addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); importFromDrop(e.dataTransfer) } });
+$('#view').addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); importFromDrop(e.dataTransfer, null) } });
 $('#panel').addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault() });
 $('#panel').addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); importFromDrop(e.dataTransfer, null) } });
 
@@ -165,23 +249,24 @@ $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return
 $$('.sheet-close').forEach(b => b.onclick = () => { document.body.dataset.tab = ''; $$('#tabs button').forEach(x => x.classList.remove('on')) });
 
 // effects library
-function fxCard(e) { return `<button class="fx" draggable="true" data-fx="${e.cat === 'text' ? 'text:' + e.id : e.id}" title="${esc(e.name)}"><span>${e.ic}</span><b>${esc(e.name)}</b></button>` }
+function fxCard(e) { return `<button class="fx${e.nw ? ' nw' : ''}" draggable="true" data-fx="${e.cat === 'text' ? 'text:' + e.id : e.id}" title="${esc(e.name)}"><span>${e.ic}</span><b>${esc(e.name)}</b>${e.nw ? '<i>new</i>' : ''}</button>` }
 function renderFx() {
   const q = ($('#fxSearch').value || '').toLowerCase().trim(), cat = $('#fxCats .on') ? $('#fxCats .on').dataset.cat : 'all';
-  const list = EFFECTS.filter(e => e.cat !== 'transition' && (cat === 'all' || e.cat === cat) && (!q || e.name.toLowerCase().includes(q) || e.id.includes(q) || e.cat.includes(q)));
+  const list = EFFECTS.filter(e => !e.hide && e.cat !== 'transition' && (cat === 'all' || e.cat === cat) && (!q || e.name.toLowerCase().includes(q) || e.id.includes(q) || e.cat.includes(q) || (q === 'new' && e.nw) || (CATS.find(x => x[0] === e.cat) || ['', ''])[1].toLowerCase().includes(q)));
   $('#fxGrid').innerHTML = CATS.filter(([c]) => c !== 'transition').map(([c, label]) => { const l = list.filter(e => e.cat === c); return l.length ? `<h4>${label} <small>${l.length}</small></h4><div class="grid">${l.map(fxCard).join('')}</div>` : '' }).join('') || '<p class="muted">No effects match.</p>';
   $('#trGrid').innerHTML = '<div class="grid">' + EFFECTS.filter(e => e.cat === 'transition').map(fxCard).join('') + '</div>';
 }
 $('#fxCats').innerHTML = '<button class="on" data-cat="all">All</button>' + CATS.filter(([c]) => c !== 'transition').map(([c, l]) => `<button data-cat="${c}">${l}</button>`).join('');
 $('#fxCats').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('#fxCats button').forEach(x => x.classList.toggle('on', x === b)); renderFx() };
 $('#fxSearch').oninput = renderFx; renderFx();
-$('#fxCount').textContent = COUNTS().total;
+$('#fxCount').textContent = COUNTS().total + ' · ' + EFFECTS.filter(e => e.nw && !e.hide).length + ' new';
 for (const g of ['#fxGrid', '#trGrid']) {
   const el = $(g);
   el.addEventListener('click', e => { const b = e.target.closest('.fx'); if (b) applyFx(b.dataset.fx) });
   el.addEventListener('dragstart', e => { const b = e.target.closest('.fx'); if (b) { e.dataTransfer.setData('text/edz-fx', b.dataset.fx); e.dataTransfer.effectAllowed = 'copy' } });
-  el.addEventListener('pointerover', e => { const b = e.target.closest('.fx'); if (b && e.pointerType === 'mouse') startPreview(b.dataset.fx) });
-  el.addEventListener('pointerleave', () => stopPreview());
+  el.addEventListener('pointerover', e => { const b = e.target.closest('.fx'); if (b && e.pointerType === 'mouse') { startPreview(b.dataset.fx); FXP.start(b, b.dataset.fx) } });
+  el.addEventListener('pointerout', e => { const b = e.target.closest('.fx'); if (b && !b.contains(e.relatedTarget)) { FXP.stop(); stopPreview() } });
+  el.addEventListener('pointerleave', () => { stopPreview(); FXP.stop() });
 }
 function targetClip(kind) {
   const sel = [...S.sel].map(clip).filter(Boolean); if (sel.length) return sel[0];
@@ -193,6 +278,7 @@ function startPreview(fid) {
   const c = targetClip(); if (!c) return; player.preview = { clip: c.id, type: fid, t0: performance.now(), d: d.d || 1.2 };
 }
 function stopPreview() { if (player.preview) { player.preview = null; player.dirty = true } }
+function stopAllPreviews() { stopPreview(); FXP.stop() }
 function applyFx(fid, c, t) {
   stopPreview();
   if (fid.startsWith('text:')) { const id = fid.slice(5); c = c && c.text ? c : targetClip('text'); if (!c || !c.text) { c = newText('Your text', player.t, 3); S.p.clips.push(c) } c.text.anim = id; ui.select(c); commit(); toast('Text animation: ' + getFx(fid).name); replayAt(c.start); return }
@@ -238,6 +324,9 @@ function inspect() {
   if (c.text) {
     const t = c.text;
     h += `<textarea data-k="text.content" rows="2" maxlength="300">${esc(t.content)}</textarea>`;
+    if (t.words || t.anim === 'captions') { const ws = t.words || t.content.split(/\s+/).filter(Boolean).map(w => ({ w }));
+      h += `<p class="tiny">Tap words to color them as keywords:</p><div class="capw">${ws.map((x, i) => `<button data-cw="${i}" class="${x.hi ? 'on' : ''}" style="${x.hi ? 'background:' + (t.hi || '#22d3ee') : ''}">${esc(x.w)}</button>`).join('')}</div>`;
+      h += row('Keyword color', `<input type="color" data-k="text.hi" value="${t.hi || '#22d3ee'}">`) + row('Glow', rng('text.glow', 0, 1.2, .05, t.glow == null ? .45 : t.glow, Math.round((t.glow == null ? .45 : t.glow) * 100))) + row('Small caps', `<input type="checkbox" data-k="text.caps" ${t.caps !== false ? 'checked' : ''}>`); }
     h += row('Font', `<select data-k="text.font">${FONTS.map(f => `<option ${f[0] === t.font ? 'selected' : ''}>${f[0]}</option>`).join('')}</select>`);
     h += row('Size', rng('text.size', .03, .25, .005, t.size, Math.round(t.size * 100)));
     h += row('Color', `<input type="color" data-k="text.color" value="${t.color || '#ffffff'}"> <input type="color" data-k="text.strokeColor" value="${t.strokeColor && t.strokeColor !== 'none' ? t.strokeColor : '#000000'}" title="Outline color">`);
@@ -261,7 +350,10 @@ function inspect() {
     h += `<h4>Position</h4>` + row('Fit', `<select data-k="xf.fit"><option value="contain" ${x.fit !== 'cover' && x.fit !== 'fill' ? 'selected' : ''}>Fit</option><option value="cover" ${x.fit === 'cover' ? 'selected' : ''}>Fill (crop)</option><option value="fill" ${x.fit === 'fill' ? 'selected' : ''}>Stretch</option></select>`);
     h += row('Zoom', rng('xf.s', .1, 3, .01, x.s == null ? 1 : x.s, Math.round((x.s == null ? 1 : x.s) * 100) + '%')) + row('Move ↔', rng('xf.x', -1, 1, .01, x.x || 0, Math.round((x.x || 0) * 100))) + row('Move ↕', rng('xf.y', -1, 1, .01, x.y || 0, Math.round((x.y || 0) * 100)));
     h += row('Rotate', rng('xf.r', -180, 180, 1, x.r || 0, (x.r || 0) + '°')) + row('Opacity', rng('xf.op', 0, 1, .01, x.op == null ? 1 : x.op, Math.round((x.op == null ? 1 : x.op) * 100) + '%'));
+    h += `<h4>Layout <small>${x.cell ? 'split-screen cell' : (x.s || 1) < .9 ? 'picture-in-picture' : ''}</small></h4><div class="chips lay"><button data-lay="full">⬜ Full</button><button data-lay="pip">🔳 PiP</button><button data-lay="split2">◫ Split 2</button><button data-lay="split3">▥ Split 3</button><button data-lay="split4">⊞ Split 4</button></div>`;
+    h += `<p class="tiny">Split and PiP use the clips under the playhead on different video tracks (or the clips you Shift+click). Drag a small video on the preview to move it; drag its corner to resize.</p>`;
   }
+  if (!c.text) h += `<div class="btns"><button data-act="earlier" title="Swap with the clip before it">◀ Move earlier</button><button data-act="later" title="Swap with the clip after it">Move later ▶</button></div>`;
   if (!isA) {
     h += `<h4>Effects</h4>`;
     if (c.tr) { const d = getFx(c.tr.type); h += `<div class="fxrow"><span>${d ? d.ic : ''} ${esc(d ? d.name : c.tr.type)} <small>transition in</small></span>${rng('tr.d', .2, 2, .05, c.tr.d, c.tr.d.toFixed(2) + 's')}<button data-act="notr" title="Remove">✕</button></div>` }
@@ -281,20 +373,228 @@ $('#insp').addEventListener('input', e => {
   else if (k === 'fx.i') { const e2 = (c.fx || []).find(f => f.id === e.target.closest('.fxrow').dataset.e); if (e2) e2.i = v; if (out) out.textContent = Math.round(v * 100) + '%' }
   else if (k === 'tr.d') { c.tr.d = v; if (out) out.textContent = v.toFixed(2) + 's' }
   else if (k === 'text.boxOn') { c.text.box = v ? 'rgba(0,0,0,.55)' : null }
-  else if (k === 'text.content') { c.text.content = v; c.name = v.slice(0, 30) }
+  else if (k === 'text.content') { c.text.content = v; c.name = v.slice(0, 30); if (c.text.words) { const ws = v.split(/\s+/).filter(Boolean), old = c.text.words; let last = 0; c.text.words = ws.map((w, i) => { const t = old[i] ? old[i].t : last + .3; last = t; return { w, t, hi: old[i] && old[i].w === w ? old[i].hi : 0 } }) } }
   else { setK(c, k, v); if (out) out.textContent = /size|stroke/.test(k) ? Math.round(v * 100) : /text\.[xy]|xf\.s|op/.test(k) ? Math.round(v * 100) + '%' : /xf\.r/.test(k) ? v + '°' : /fade/.test(k) ? v.toFixed(1) + 's' : Math.round(v * 100) }
   player.dirty = true; player.sync(false); tl.redraw();
 });
 $('#insp').addEventListener('change', e => { if (!e.target.dataset.k) return; inspect.editing = false; commit(); });
 $('#insp').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const c = clip([...S.sel][0]); if (!c) return;
+  if (b.dataset.cw != null && c.text) { if (!c.text.words) c.text.words = c.text.content.split(/\s+/).filter(Boolean).map((w, i, a) => ({ w, t: i * Math.max(.3, c.dur * .8) / a.length })); const x = c.text.words[+b.dataset.cw]; if (x) x.hi = x.hi ? 0 : 1; commit(); return }
   if (b.dataset.vol != null) { for (const id of S.sel) { const x = clip(id); if (x) x.vol = +b.dataset.vol / 100 } commit(); return }
   const a = b.dataset.act;
   if (a === 'delfx') { const id = b.closest('.fxrow').dataset.e; c.fx = c.fx.filter(f => f.id !== id); commit() }
   if (a === 'notr') { c.tr = null; commit() }
   if (a === 'noramp') { const src = srcOffset(c, c.dur); c.ramp = null; c.rampId = null; c.dur = Math.min(src / (c.speed || 1), maxDur(c)); commit() }
+  if (a === 'earlier') reorder(c, -1); if (a === 'later') reorder(c, 1);
+  if (b.dataset.lay) { applyLayout(b.dataset.lay, b.dataset.lay === 'full' ? [...S.sel].map(clip).filter(Boolean) : null); return }
   if (a === 'split') doSplit(); if (a === 'dup') { const r = duplicate(c); ui.select(r); commit() } if (a === 'del') doDelete();
 });
+
+// ───────── "+ Add videos" at the end of the main track ─────────
+function placeAddEnd() {
+  const b = $('#addEnd'); if (!b || !tl.W) return; const T = S.p.tracks.find(t => t.kind === 'video'); const row = T && tl.rows().find(r => r.t === T);
+  let x = tl.tx(T ? trackEnd(T.id) : 0) + 10; const clamped = x > tl.W - 140; b.classList.toggle('mini', clamped);
+  const bw = b.offsetWidth || 120, bh = b.offsetHeight || 34; x = Math.max(tl.hw + 6, Math.min(tl.W - bw - 8, x));
+  // past the visible end it waits in the ruler corner, so it never covers a clip
+  let y = clamped ? 2 : row ? row.y + (row.h - bh) / 2 : 30; if (!clamped) y = Math.max(28, Math.min(tl.H - bh - 4, y)); b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
+// ───────── move / resize the selected video on the preview (picture-in-picture, split cells) ─────────
+function xfRect(c) {
+  const cv = $('#screen'), vw = $('#view'), cr = cv.getBoundingClientRect(), vr = vw.getBoundingClientRect(), m = MEDIA.get(c.media); if (!m || !cr.width) return null;
+  const x = c.xf || {}, cw = cr.width, ch = cr.height, cell = x.cell; const rot = ((Math.round((m.rot || 0) / 90) % 4) + 4) % 4;
+  const sw = (rot % 2 ? m.h : m.w) || cw, sh = (rot % 2 ? m.w : m.h) || ch;
+  const ox = cell ? cell[0] * cw : 0, oy = cell ? cell[1] * ch : 0, RW = cell ? cell[2] * cw : cw, RH = cell ? cell[3] * ch : ch, s = x.s == null ? 1 : x.s;
+  let w, h; if (x.fit === 'fill') { w = RW * s; h = RH * s } else { const k = x.fit === 'cover' ? Math.max(RW / sw, RH / sh) : Math.min(RW / sw, RH / sh); w = sw * k * s; h = sh * k * s }
+  const cx = ox + RW / 2 + (x.x || 0) * RW, cy = oy + RH / 2 + (x.y || 0) * RH;
+  let l = cx - w / 2, t = cy - h / 2, r = cx + w / 2, b = cy + h / 2; if (cell) { l = Math.max(l, ox); t = Math.max(t, oy); r = Math.min(r, ox + RW); b = Math.min(b, oy + RH) }
+  return { l: cr.left - vr.left + l, t: cr.top - vr.top + t, w: r - l, h: b - t, RW, RH, cx: cr.left + cx, cy: cr.top + cy };
+}
+function updateXfBox() {
+  const box = $('#xfBox'), sel = [...S.sel].map(clip).filter(Boolean), c = sel.length === 1 ? sel[0] : null;
+  const ok = c && !c.text && c.media && MEDIA.get(c.media) && MEDIA.get(c.media).kind !== 'audio' && player.t >= c.start && player.t < end(c) && !player.playing && !xfDrag.on;
+  if (!ok) { if (!xfDrag.on) box.hidden = true; return }
+  const r = xfRect(c); if (!r) { box.hidden = true; return }
+  box.hidden = false; Object.assign(box.style, { left: r.l + 'px', top: r.t + 'px', width: Math.max(8, r.w) + 'px', height: Math.max(8, r.h) + 'px' });
+}
+const xfDrag = { on: false };
+$('#xfBox').addEventListener('pointerdown', e => {
+  const c = clip([...S.sel][0]); if (!c) return; e.preventDefault(); e.stopPropagation(); const r = xfRect(c); if (!r) return;
+  $('#xfBox').setPointerCapture(e.pointerId); c.xf = c.xf || { x: 0, y: 0, s: 1, r: 0, op: 1, fit: 'contain' };
+  Object.assign(xfDrag, { on: true, c, x0: e.clientX, y0: e.clientY, sx: c.xf.x || 0, sy: c.xf.y || 0, s0: c.xf.s == null ? 1 : c.xf.s, rw: r.RW, rh: r.RH, resize: e.target.classList.contains('h'), d0: Math.hypot(e.clientX - r.cx, e.clientY - r.cy) || 1, cx: r.cx, cy: r.cy });
+});
+$('#xfBox').addEventListener('pointermove', e => {
+  if (!xfDrag.on) return; const d = xfDrag, c = d.c;
+  if (d.resize) c.xf.s = Math.max(.05, Math.min(4, d.s0 * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / d.d0));
+  else { c.xf.x = Math.max(-1.5, Math.min(1.5, d.sx + (e.clientX - d.x0) / d.rw)); c.xf.y = Math.max(-1.5, Math.min(1.5, d.sy + (e.clientY - d.y0) / d.rh)) }
+  player.dirty = true; const r = xfRect(c); if (r) Object.assign($('#xfBox').style, { left: r.l + 'px', top: r.t + 'px', width: Math.max(8, r.w) + 'px', height: Math.max(8, r.h) + 'px' });
+});
+const xfEnd = () => { if (!xfDrag.on) return; xfDrag.on = false; commit(); };
+$('#xfBox').addEventListener('pointerup', xfEnd); $('#xfBox').addEventListener('pointercancel', xfEnd);
+$('#xfBox').addEventListener('wheel', e => { const c = clip([...S.sel][0]); if (!c || !c.xf) return; e.preventDefault(); c.xf.s = Math.max(.05, Math.min(4, (c.xf.s || 1) * Math.exp(-e.deltaY * .0015))); player.dirty = true; updateXfBox(); clearTimeout(xfEnd.h); xfEnd.h = setTimeout(() => commit(), 300) }, { passive: false });
+onChange(() => { updateXfBox(); placeAddEnd() });
+setInterval(updateXfBox, 250); window.addEventListener('resize', () => { updateXfBox(); placeAddEnd() });
+$('#autoTr').innerHTML += EFFECTS.filter(e => e.cat === 'transition').map(e => `<option value="${e.id}">${e.ic} ${esc(e.name)}</option>`).join('');
+
+// ───────── word-by-word captions ─────────
+const capTrack = () => S.p.tracks.find(t => t.kind === 'text' && t.name === 'Captions') || (() => { const t = addTrack('text'); t.name = 'Captions'; return t })();
+// list: [{w, t (timeline seconds)}] → caption blocks of up to 2 lines (new block after 6 words or a pause)
+function makeCaptions(list, o = {}) {
+  list = list.filter(x => x && x.w).sort((a, b) => a.t - b.t); if (!list.length) return [];
+  const hi = o.hi || $('#capHi').value || '#22d3ee', auto = o.auto != null ? o.auto : $('#capAutoKey').checked, per = o.per || 6, groups = [];
+  let g = []; list.forEach((x, i) => { if (g.length && (g.length >= per || x.t - list[i - 1].t > 1.2)) { groups.push(g); g = [] } g.push(x) }); if (g.length) groups.push(g);
+  const tr = capTrack(), made = [];
+  groups.forEach((g, k) => {
+    const st = Math.max(0, g[0].t - .05), nx = groups[k + 1] ? groups[k + 1][0].t - .05 : Math.min(o.until || 1e9, g[g.length - 1].t + 1.4);
+    const words = g.map(x => ({ w: x.w, t: +(x.t - st).toFixed(3) })); if (auto) { const i = autoKeys(words); if (i >= 0) words[i].hi = 1 }
+    const c = newText(g.map(x => x.w).join(' '), st, Math.max(.4, nx - st)); c.track = tr.id; c.cap = 1;
+    Object.assign(c.text, { words, anim: 'captions', size: .062, font: 'Bold', color: '#ffffff', stroke: 0, hi, caps: true, y: .55, glow: .45, animOut: false });
+    S.p.clips.push(c); made.push(c);
+  });
+  return made;
+}
+function capWordsFromBox() { return $('#capText').value.split(/\s+/).filter(Boolean) }
+$('#capEven').onclick = () => {
+  const ws = capWordsFromBox(); if (!ws.length) { toast('Type the words first.', 2500, 'warn'); return }
+  const t0 = player.t, sel = [...S.sel].map(clip).find(c => c && !c.text), span = Math.max(1, sel ? end(sel) - Math.max(t0, sel.start) : ws.length * .4);
+  const made = makeCaptions(ws.map((w, i) => ({ w, t: t0 + i * Math.min(.45, span / ws.length) }))); if (made.length) { ui.select(made[0]); commit(); toast(made.length + ' caption block' + (made.length > 1 ? 's' : '') + ' added') }
+};
+const tap = { on: false };
+function tapLabel() { $('#capTap').textContent = tap.on ? `👆 Tap: “${tap.ws[tap.times.length] || ''}” (${tap.times.length + 1}/${tap.ws.length})` : '👆 Tap to time'; $('#capDone').hidden = !tap.on }
+$('#capTap').onclick = () => {
+  if (tap.on) { tapNow(); return }
+  const ws = capWordsFromBox(); if (!ws.length) { toast('Type the words first, then tap along.', 2500, 'warn'); return }
+  Object.assign(tap, { on: true, ws, times: [] }); player.play(); tapLabel(); toast('Tap the button (or press T) on each word', 2500);
+};
+function tapNow() { if (!tap.on) return; tap.times.push(player.t); if (tap.times.length >= tap.ws.length) finishTap(); else tapLabel() }
+function finishTap() { if (!tap.on) return; tap.on = false; player.pause(); const n = tap.times.length; tapLabel(); if (!n) return; const made = makeCaptions(tap.ws.slice(0, n).map((w, i) => ({ w, t: tap.times[i] }))); if (made.length) { ui.select(made[0]); commit(); toast(n + ' words timed') } }
+$('#capDone').onclick = finishTap;
+$('#capSw').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#capHi').value = b.dataset.c; for (const c of [...S.sel].map(clip)) if (c && c.text && c.text.words) c.text.hi = b.dataset.c; commit() };
+
+// ───────── frame: fit / fill / fit + blurred background (all video clips) ─────────
+function frameMode() { return S.p.bg === 'blur' ? 'blur' : S.p.clips.some(c => !c.text && c.xf && c.xf.fit === 'cover' && !c.xf.cell) ? 'fill' : 'fit' }
+$('#frame').onchange = e => { const v = e.target.value; S.p.bg = v === 'blur' ? 'blur' : null; for (const c of S.p.clips) { if (c.text || !c.media || (MEDIA.get(c.media) || {}).kind === 'audio' || (c.xf && c.xf.cell)) continue; c.xf = Object.assign({}, c.xf, { fit: v === 'fill' ? 'cover' : 'contain' }) } commit() };
+onChange(() => { $('#frame').value = frameMode() });
+
+// ───────── Auto beat: every cut on a beat, and no beat left empty ─────────
+const FR = 1 / 30;
+// move each clip boundary on a track onto the nearest beat it can reach (later clips shift with it)
+function snapCuts(tid, beats) {
+  if (!beats.length) return { snapped: 0, skipped: 0 }; const iv = beats.length > 1 ? Math.max(.25, (beats[beats.length - 1] - beats[0]) / (beats.length - 1)) : 1; let snapped = 0, skipped = 0;
+  for (let i = 1; ; i++) {
+    const list = trackClips(tid); if (i >= list.length) break; const a = list[i - 1], b = list[i], bound = b.start, adj = Math.abs(end(a) - b.start) < 1 / 50;
+    if (beats.some(x => Math.abs(x - bound) < 1e-4)) continue;
+    const cands = beats.filter(x => x > a.start + .05 && Math.abs(x - bound) <= iv * 1.01).sort((x, y) => Math.abs(x - bound) - Math.abs(y - bound));
+    const sp = a.speed || 1, canIn = x => !a.ramp && (a.in || 0) >= (x - bound) * sp - 1e-6;
+    const t = cands.find(x => x <= bound || !adj || a.dur + (x - bound) <= maxDur(a) + 1e-6 || canIn(x)); if (t == null) { skipped++; continue }
+    const d = t - bound; if (adj) { if (d > 0 && a.dur + d > maxDur(a) + 1e-6) a.in = Math.max(0, (a.in || 0) - d * sp); a.dur += d; for (const f of a.fx || []) { const fd = getFx(f.type); if (fd && fd.whole) f.d = a.dur } }
+    for (const c of list.slice(i)) c.start += d; snapped++;
+  }
+  return { snapped, skipped };
+}
+const BEAT_ROT = ['flash', 'zoom_punch', 'shake', 'glitch_hit', 'rgb_split', 'leak_hit'];
+function beatCovered(T, b) { return trackClips(T.id).some(c => Math.abs(c.start - b) < FR && c.start > FR / 2) || trackClips(T.id).some(c => (c.fx || []).some(f => Math.abs(c.start + (f.at || 0) - b) < FR && (getFx(f.type) || {}).cat === 'beat')) }
+// every = cut every N beats (the intensity); every other beat gets a hit: strong on downbeats, light on the rest
+function autoBeat(every) {
+  const beats = S.p.beats || []; const vids = videoTrackClips(); if (!beats.length || !vids.length) return null;
+  const T = track(vids[0].track);
+  // running it again (e.g. at another intensity) starts from the clips as they were before the last Auto beat
+  if (S.p.abBase && S.p.abBase.ids === trackClips(T.id).map(c => c.id).join()) S.p.clips = S.p.clips.filter(c => c.track !== T.id).concat(JSON.parse(S.p.abBase.clips));
+  const base = JSON.stringify(trackClips(T.id));
+  for (const c of trackClips(T.id)) c.fx = (c.fx || []).filter(f => (getFx(f.type) || {}).cat !== 'beat');   // redo cleanly
+  applyBeats({ every, cut: true, jump: true, fx: [] });
+  const sn = snapCuts(T.id, beats);
+  let k = 0, hits = 0; const vEnd = trackEnd(T.id);
+  beats.forEach((b, i) => {
+    if (b >= vEnd - .05) return; const down = i % 4 === 0; if (!down && beatCovered(T, b)) return; const c = clipAt(T.id, b + .001); if (!c) return;
+    // downbeats always get a full-strength hit (even on a cut); other empty beats a lighter one
+    const type = BEAT_ROT[k++ % BEAT_ROT.length]; if (addEffect(c, type, b - c.start, { i: down ? 1 : .45 })) hits++;
+  });
+  S.p.abBase = { clips: base, ids: trackClips(T.id).map(c => c.id).join() };
+  commit(); return { cuts: trackClips(T.id).length - 1, snapped: sn.snapped, skipped: sn.skipped, hits };
+}
+function beatAudit() { // for tests and the info line: beats with nothing on them, cuts off the beat
+  const vids = videoTrackClips(); if (!vids.length) return null; const T = track(vids[0].track), beats = S.p.beats || [], vEnd = trackEnd(T.id);
+  const empty = beats.filter(b => b < vEnd - .05 && !beatCovered(T, b));
+  const off = trackClips(T.id).slice(1).filter(c => !beats.some(b => Math.abs(b - c.start) <= FR + 1e-6)).map(c => +c.start.toFixed(3));
+  return { beats: beats.filter(b => b < vEnd - .05).length, empty, off };
+}
+const INT = [4, 2, 1], INTL = ['every 4 beats (calm)', 'every 2 beats', 'every beat (max)'];
+$('#beatInt').oninput = e => $('#beatIntOut').textContent = INTL[+e.target.value];
+$('#beatAuto').onclick = async () => {
+  if (!(S.p.beats || []).length && !await detect()) return;
+  const r = autoBeat(INT[+$('#beatInt').value]); if (!r) { toast('Add videos first.', 2500, 'warn'); return }
+  const a = beatAudit(); toast(`🥁 Auto beat: ${r.cuts} cuts on beats, ${r.hits} beat hits${a && a.empty.length ? ', ' + a.empty.length + ' beats left (no video there)' : ' · every beat covered'}`, 4000);
+};
+
+// ───────── shot sequences (beat slideshow, reference template) ─────────
+function visualPool() {
+  const seen = new Set(), pool = []; for (const c of videoTrackClips()) { const m = MEDIA.get(c.media); if (m && m.status === 'ready' && m.kind !== 'audio' && !seen.has(m.id)) { seen.add(m.id); pool.push({ m, in0: c.in || 0 }) } }
+  for (const m of MEDIA.values()) if (m.status === 'ready' && m.kind !== 'audio' && !seen.has(m.id) && S.p.clips.some(c => c.media === m.id)) { seen.add(m.id); pool.push({ m, in0: 0 }) }
+  return pool;
+}
+// replaces the main video track with one shot per [times[i], times[i+1]), cycling through the pool and walking forward in each video
+function buildSequence(times, pool, o = {}) {
+  const T = firstTrack('video'); S.p.clips = S.p.clips.filter(c => c.track !== T.id); const cur = new Map(), made = [];
+  for (let i = 0; i < times.length - 1; i++) {
+    const a = times[i], d = times[i + 1] - a; if (d < .05) continue; const P = pool[i % pool.length], m = P.m;
+    const c = newClip(m, T.id, a, { dur: d }); c.dur = d;
+    if (m.kind === 'video') { let at = cur.has(m.id) ? cur.get(m.id) : P.in0; if (at + d > m.dur - .05) at = 0; if (d > m.dur) c.dur = m.dur; c.in = at; cur.set(m.id, at + d + (o.skip || 0)) }
+    if (o.fit) c.xf.fit = o.fit;
+    S.p.clips.push(c); made.push(c); o.each && o.each(c, i, a);
+  }
+  return made;
+}
+function beatSlideshow(every, flash) {
+  const beats = (S.p.beats || []).filter((b, i) => i % Math.max(1, every) === 0); if (beats.length < 2) { toast('Find the beats first (add music, then 🎧 Find beats).', 3500, 'warn'); return 0 }
+  const pool = visualPool(); if (!pool.length) { toast('Add videos or pictures first.', 3000, 'warn'); return 0 }
+  const src = beatSources()[0], endT = src ? end(src) : beats[beats.length - 1] + (beats[1] - beats[0]);
+  const times = [0, ...beats.filter(b => b > .1 && b < endT - .1), endT];
+  const made = buildSequence(times, pool, { each: (c, i) => { if (flash && i > 0) addEffect(c, 'flash', 0, { d: .2 }) } });
+  commit(); toast('🎞️ Beat slideshow: ' + made.length + ' shots, a cut every ' + every + ' beat' + (every > 1 ? 's' : '')); return made.length;
+}
+$('#beatShow').onclick = async () => { if (!(S.p.beats || []).length && !await detect()) return; beatSlideshow(+$('#beatEvery').value, $('#beatFlash').checked) };
+
+// ───────── "Make it like this video" ─────────
+let REF = null;
+$('#refPick').onclick = () => $('#refInput').click();
+$('#refInput').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await loadRef(f) };
+['dragover', 'drop'].forEach(t => $('#refDrop').addEventListener(t, e => { e.preventDefault(); e.stopPropagation(); if (t === 'drop' && e.dataTransfer.files[0]) loadRef(e.dataTransfer.files[0]) }));
+async function loadRef(file) {
+  const job = busy('Studying ' + file.name + '…');
+  try { REF = await analyzeRef(file, p => job.set(p), job.signal); renderRef() } catch (e) { toast('Couldn’t read that video: ' + e.message, 5000, 'err'); REF = null } finally { job.done() }
+  return REF;
+}
+function renderRef() {
+  const r = REF; if (!r) { $('#refOut').innerHTML = ''; return }
+  const sw = c => `<i class="sw" style="background:rgb(${c.map(x => Math.round(x * 255)).join(',')})"></i>`;
+  $('#refOut').innerHTML = `<div class="refcard"><b>${esc(r.name)}</b><ul>
+    <li>Shape: <b>${r.aspect}</b> (${r.w}×${r.h}), ${r.dur.toFixed(1)} s</li>
+    <li>Cuts: <b>${r.cuts.length}</b> (usual shot ${r.medShot.toFixed(2)} s${r.rapidFrom != null ? `, fast cuts from ${r.rapidFrom.toFixed(1)} s` : ''})</li>
+    <li>White flashes: <b>${r.flashes.length}</b></li>
+    <li>Color: ${sw(r.col)} <b>${r.mood}</b> · shots: ${r.shots.slice(0, 14).map(s => sw(s.col)).join('')}</li>
+    <li>Captions: word-by-word pop with keyword color (type your words in Text → Word captions first to include them)</li></ul>
+    <button id="refApply" class="primary wide">✨ Apply this style to my footage</button></div>`;
+  $('#refApply').onclick = () => applyRef(REF);
+}
+function applyRef(r) {
+  r = r || REF; if (!r) return false; const pool = visualPool(); if (!pool.length) { toast('Add your own videos or pictures first.', 3000, 'warn'); return false }
+  S.p.aspect = r.aspect; S.p.bg = null;
+  const have = pool.reduce((a, P) => a + (P.m.kind === 'video' ? Math.max(.5, P.m.dur - P.in0) : 3), 0), T = Math.min(r.dur, Math.max(3, have)), k = T / r.dur;
+  const beats = S.p.beats || [], snap = t => { let b = t, bd = .2; for (const x of beats) { const d = Math.abs(x - t); if (d < bd) { bd = d; b = x } } return b };
+  const cutT = [...new Set(r.cuts.map(t => +snap(t * k).toFixed(3)))].filter(t => t > .1 && t < T - .1).sort((a, b) => a - b), times = [0, ...cutT, T];
+  const shotAt = t => r.shots.find(s => t / k >= s.t0 && t / k < s.t1) || r.shots[r.shots.length - 1];
+  const made = buildSequence(times, pool, { fit: 'cover', skip: .5, each: (c, i, a) => {
+    const s = shotAt(a + c.dur / 2); if (s && s.str > .08) { const e = addEffect(c, 'match_tint', 0, { i: Math.min(1, .35 + s.str) }); e.col = s.col; e.glow = s.bright > .5 ? .6 : .25; e.bright = s.bright > .55 ? .04 : 0 }
+    const fl = r.flashes.some(f => Math.abs(f * k - a) < .2) || (r.rapidFrom != null && a / k >= r.rapidFrom && i > 0); if (fl && i > 0) addEffect(c, 'flash', 0, { d: .2 });
+  } });
+  for (const c of S.p.clips) if (c.track !== firstTrack('video').id && !c.text && c.xf && !c.xf.cell) c.xf.fit = 'cover';
+  const ws = capWordsFromBox(); let caps = 0;
+  if (ws.length) { const until = r.rapidFrom != null ? r.rapidFrom * k : T * .6, step = Math.min(.5, Math.max(.25, (until - .3) / ws.length)); caps = makeCaptions(ws.map((w, i) => ({ w, t: .3 + i * step })), { until }).length }
+  commit(); setTimeout(() => tl.fit(), 30);
+  toast(`🎯 Matched: ${r.aspect}, ${made.length} shots, ${r.mood} tint${caps ? ', ' + caps + ' caption blocks' : ''}`, 4500);
+  return { shots: made.length, caps };
+}
 
 // ───────── edit actions ─────────
 function doSplit() { const made = splitAt(player.t, S.sel.size ? S.sel : null); if (!made.length) { toast('Put the playhead inside a clip to split it.', 2500, 'warn'); return } commit(); toast('Split ✂') }
@@ -311,7 +611,7 @@ $('#fb').onclick = () => player.seek(player.t - 1 / 30); $('#ff').onclick = () =
 $('#full').onclick = () => { const v = $('#view'); document.fullscreenElement ? document.exitFullscreen() : v.requestFullscreen && v.requestFullscreen() };
 $('#pname').onchange = e => { S.p.name = e.target.value.trim().slice(0, 80) || 'My video'; commit() };
 $('#aspect').onchange = e => { S.p.aspect = e.target.value; commit(); player.resize() };
-$('#import').onclick = pickFiles; $('#import2').onclick = pickFiles; $('#emptyImport').onclick = pickFiles;
+$('#import').onclick = () => pickFiles(); $('#import2').onclick = () => pickFiles(); $('#emptyImport').onclick = () => pickFiles(); $('#addEnd').onclick = () => pickFiles({ mode: 'append' });
 $('#newp').onclick = async () => { if (S.p.clips.length && !confirm('Start a new project? This one is replaced (your files stay on your disk).')) return; player.pause(); S.p = blank(); S.sel.clear(); resetHistory(); changed('new'); toast('New project') };
 
 document.addEventListener('keydown', e => {
@@ -320,6 +620,7 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return }
   if (mod && k === 'y' && !typing) { e.preventDefault(); redo(); return }
   if (typing) return;
+  if (tap.on && (k === 't' || k === 'enter')) { e.preventDefault(); tapNow(); return }
   if (k === ' ' || e.code === 'Space') { e.preventDefault(); player.toggle(); return }
   if (mod && k === 'd') { e.preventDefault(); $('#dup').click(); return }
   if (mod) return;
@@ -359,7 +660,6 @@ $('#beatApply').onclick = async () => {
   if (!(S.p.beats || []).length && !await detect()) return;
   const fx = $('#beatFx').value; applyBeats({ every: +$('#beatEvery').value, cut: $('#beatCut').checked, jump: $('#beatJump').checked, fx: fx === 'mix' ? PRESETS.hype.beat : fx === 'none' ? [] : [fx] });
 };
-$('#beatAuto').onclick = async () => { if (!(S.p.beats || []).length && !await detect()) return; applyPreset('hype') };
 function videoTrackClips() { const t = S.p.tracks.find(t => t.kind === 'video' && trackClips(t.id).length); return t ? trackClips(t.id) : [] }
 function applyBeats(o) {
   const beats = (S.p.beats || []).filter((b, i) => i % Math.max(1, o.every) === 0); if (!beats.length) return 0;
@@ -398,6 +698,29 @@ function applyPreset(key, extra = {}) {
   if (P.title) addText(P.title, { size: .11, anim: 'pop', y: .45 }, 0, Math.min(3, duration() || 3));
   commit(); toast('✨ ' + (P.name || key) + ' look applied');
 }
+// ───────── popular edits (one tap: beat cuts + speed curve per shot + beat hits, all on the detected beats) ─────────
+function fitRamp(c, m, id) {
+  const d = getFx(id); if (!d || !d.ramp || !m || m.kind !== 'video') return;
+  c.ramp = d.ramp.map(p => p.slice()); c.rampId = id;
+  const need = srcOffset(c, c.dur); if ((c.in || 0) + need > m.dur - .05) c.in = Math.max(0, m.dur - need - .05);
+  const md = maxDur(c); if (c.dur > md) c.dur = md;
+}
+async function applyPopular(key) {
+  const P = POPULAR[key]; if (!P) return false;
+  if (!videoTrackClips().length) { toast('Add videos or pictures first.', 3000, 'warn'); return false }
+  if (!(S.p.beats || []).length && beatSources().length) await detect();
+  const hasBeats = (S.p.beats || []).length > 0;
+  if (hasBeats) applyBeats({ every: P.cutEvery || 2, cut: true, jump: true, fx: [] });
+  if (P.ramp && P.ramp.length) videoTrackClips().forEach((c, i) => fitRamp(c, MEDIA.get(c.media), P.ramp[i % P.ramp.length]));
+  if (hasBeats && videoTrackClips().length) snapCuts(videoTrackClips()[0].track, S.p.beats);
+  if (hasBeats && P.beat && P.beat.length) applyBeats({ every: P.fxEvery || 1, cut: false, fx: P.beat });
+  else if (P.beat && P.beat.length) videoTrackClips().forEach((c, i) => addEffect(c, P.beat[i % P.beat.length], 0));
+  for (const c of videoTrackClips()) { if (P.style && getFx(P.style)) addEffect(c, P.style, 0); if (P.tr && getFx(P.tr) && prevAdj(c)) c.tr = { type: P.tr, d: getFx(P.tr).d } }
+  commit(); toast('⚡ ' + P.name + (hasBeats ? ' synced to ' + S.p.beats.length + ' beats' : ' applied (add music to sync it to beats)'), 3500);
+  return true;
+}
+const popHtml = Object.entries(POPULAR).map(([k, v]) => `<button data-pop="${k}" title="${esc(v.tip || '')}">${v.ic} ${esc(v.name)}</button>`).join('');
+for (const id of ['#popChips', '#popChips2']) { const el = $(id); if (!el) continue; el.innerHTML = popHtml; el.onclick = e => { const b = e.target.closest('button'); if (b) applyPopular(b.dataset.pop) } }
 $('#presetChips').innerHTML = Object.entries(PRESETS).map(([k, v]) => `<button data-p="${k}">${v.name}</button>`).join('');
 $('#presetChips').onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (!(S.p.beats || []).length && beatSources().length) await detect(); applyPreset(b.dataset.p) };
 
@@ -453,27 +776,37 @@ $('#aiTitles').onclick = () => aiBusy($('#aiTitles'), async () => {
     (r.description ? `<b>Description</b><div class="tip"><span>${esc(r.description)}</span><button data-copy="${esc(r.description + '\n' + H.map(h => '#' + h).join(' '))}">Copy</button></div>` : '') + (H.length ? '<small>' + H.map(h => '#' + esc(h)).join(' ') + '</small>' : ''));
   if (T[0]) $('#ytTitle').value = T[0];
 });
-$('#aiCaps').onclick = () => aiBusy($('#aiCaps'), async () => {
+async function autoCaptions(wordMode, out) {
+  const say = out || aiOut;
   const c = beatSources().find(x => S.sel.has(x.id)) || beatSources().find(x => MEDIA.get(x.media).kind === 'video') || beatSources()[0];
-  if (!c) { aiOut('Add a video with talking in it first.', 'err'); return }
+  if (!c) { say('Add a video with talking in it first.', 'err'); return }
   const m = MEDIA.get(c.media), s0 = srcTime(c, 0), span = Math.min(srcOffset(c, c.dur), 600);
   const job = busy('Getting the sound ready…');
   try {
     const pcm = await decodeMono(m, s0, s0 + span, 16000, p => job.set(p * .3));
-    const chunks = await AI.captions(pcm, s => job.text(s));
+    const chunks = await AI.captions(pcm, s => job.text(s), wordMode);
     const sp = c.speed || 1; let n = 0;
+    if (wordMode) {
+      // word timings straight from the model, or spread evenly inside each phrase when it only gives phrases
+      const list = []; for (const ch of chunks) { const ws = ch.text.split(/\s+/).filter(Boolean); ws.forEach((w, i) => list.push({ w, t: c.start + (ch.t0 + (ch.t1 - ch.t0) * i / ws.length) / sp })) }
+      n = makeCaptions(list.filter(x => x.t < end(c)), { until: end(c) }).length; commit();
+      say(n ? `Added ${n} word-by-word caption blocks. Click one to color keywords.` : 'I didn’t hear any words.'); return;
+    }
     const tr = S.p.tracks.find(t => t.kind === 'text' && t.name === 'Captions') || (() => { const t = addTrack('text'); t.name = 'Captions'; return t })();
     for (const ch of chunks) { const st = c.start + ch.t0 / sp, du = Math.max(.6, (ch.t1 - ch.t0) / sp); if (st >= end(c)) break; const x = newText(ch.text, st, Math.min(du, end(c) - st)); x.track = tr.id; x.cap = 1; Object.assign(x.text, { size: .055, font: 'Clean', anim: 'fade', y: .86, box: 'rgba(0,0,0,.55)', stroke: 0, animOut: false }); S.p.clips.push(x); n++ }
-    commit(); aiOut(n ? `Added ${n} captions${span < srcOffset(c, c.dur) ? ' (first 10 minutes)' : ''}. Click one to fix any words.` : 'I didn’t hear any words.');
-  } catch (e) { aiOut('Auto captions didn’t work here: ' + esc(e.message) + '. They need a fast computer and about 40 MB the first time.', 'err') } finally { job.done() }
-});
+    commit(); say(n ? `Added ${n} captions${span < srcOffset(c, c.dur) ? ' (first 10 minutes)' : ''}. Click one to fix any words.` : 'I didn’t hear any words.');
+  } catch (e) { say('Auto captions didn’t work here: ' + esc(e.message) + '. They need a fast computer and about 40 MB the first time.', 'err') } finally { job.done() }
+}
+$('#aiCaps').onclick = () => aiBusy($('#aiCaps'), () => autoCaptions(false));
+$('#capAuto').onclick = () => aiBusy($('#capAuto'), () => autoCaptions(true, (h, k) => { $('#capMsg').innerHTML = h; $('#capMsg').className = 'tiny ' + (k || '') }));
+
 
 // ───────── export ─────────
 let exportCtl = null, lastExport = null;
 $('#exportBtn').onclick = () => { const probs = (window.__exportCheck || (() => []))(); $('#expDlg').showModal(); $('#expMsg').textContent = ''; $('#expDone').hidden = true; $('#expProg').hidden = true; $('#expGo').disabled = false; $('#expSave').hidden = !window.showSaveFilePicker; $('#expLen').textContent = fmt(duration(), true) };
 $('#expClose').onclick = () => { if (exportCtl) exportCtl.abort(); $('#expDlg').close() };
 $('#expGo').onclick = async () => {
-  const { check, exportMp4 } = await import('./export.js'); const probs = check(); if (probs.length) { $('#expMsg').textContent = probs.join(' '); return }
+  const { check, exportMp4 } = await import('./export.js?v=2'); const probs = check(); if (probs.length) { $('#expMsg').textContent = probs.join(' '); return }
   const res = +document.querySelector('input[name=res]:checked').value, toFile = $('#expToFile') && $('#expToFile').checked && window.showSaveFilePicker && !navigator.webdriver;
   let fileHandle = null;
   if (toFile) { try { fileHandle = await showSaveFilePicker({ suggestedName: (S.p.name || 'edizor').replace(/[\\/:*?"<>|]+/g, '_') + '-' + res + 'p.mp4', types: [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }] }) } catch (e) { if (e.name === 'AbortError') return } }
@@ -535,4 +868,4 @@ openTab(isPhone() ? '' : 'media'); if (isPhone()) document.body.dataset.tab = ''
 restore().then(() => { $('#boot').remove() });
 setTimeout(() => { try { window.YAAccount && YAAccount.mount($('#ya-slot')) } catch (e) { } }, 600);
 // test hook (used by the automated checks; harmless for people)
-window.EDZ = { S, MEDIA, player, tl, applyFx, applyBeats, applyPreset, detect, importOne, addText, doSplit, commit, undo, redo, COUNTS, getFx, store };
+window.EDZ = { autoBeat, beatAudit, snapCuts, makeCaptions, beatSlideshow, loadRef, applyRef, getRef: () => REF, autoCaptions, tapNow, finishTap, tap, S, MEDIA, player, tl, applyFx, applyBeats, applyPreset, applyPopular, applyLayout, reorder, importMany, placeMany, detect, importOne, addText, doSplit, commit, undo, redo, COUNTS, getFx, store, EFFECTS, FXP, ui };

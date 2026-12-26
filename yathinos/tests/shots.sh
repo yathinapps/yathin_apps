@@ -35,6 +35,7 @@ snap() {  # name, seconds, command...
 snap 00_settings_wifi 7 "$PY" "$LIB/yathin_settings.py" --page wifi
 snap 00b_wifi_popup 6 "$PY" "$LIB/yathin_wifi.py"
 snap 01_settings_personalize 7 "$PY" "$LIB/yathin_settings.py" --page personalize
+snap 01a_settings_easy 7 "$PY" "$LIB/yathin_settings.py" --page easy
 snap 01b_settings_shield 6 "$PY" "$LIB/yathin_settings.py" --page shield
 snap 01c_settings_feedback 6 "$PY" "$LIB/yathin_settings.py" --page feedback
 snap 02_settings_magic 6 "$PY" "$LIB/yathin_settings.py" --page magic

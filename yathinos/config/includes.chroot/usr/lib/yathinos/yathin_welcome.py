@@ -125,11 +125,11 @@ class Welcome(Adw.ApplicationWindow):
         if bb:
             icon = os.path.splitext(bb["desktop"])[0]
             return (icon, "Prism, your built-in browser",
-                    "Fast, private browsing by Cue, ready to go. Prefer Google Chrome? "
-                    "Add it in one tap from the tiles after the tour.",
+                    "Fast, private browsing by Cue, ready to go. Chromium and Firefox are here too, and "
+                    "Google Chrome installs in one tap from the tiles after the tour.",
                     "Default browser", "Open Prism", lambda: yc.open_browser())
         return ("yathin-get-chrome", "Chrome or Chromium", "Chromium is ready now. Want Google Chrome? "
-                "It installs in one tap from Google's official site and becomes your browser.",
+                "It installs in one tap from Google's official site.",
                 "Your choice", "Get Chrome" if not yc.chrome_installed() else "Open Chrome", self.on_chrome)
 
     def build_tour(self):
@@ -362,7 +362,7 @@ class Welcome(Adw.ApplicationWindow):
         def done(rc):
             self.chrome_tile.set_sensitive(True)
             if rc == 0 and yc.chrome_installed():
-                self.chrome_tile.sub_label.set_label("Installed. It's now your default browser")
+                self.chrome_tile.sub_label.set_label("Installed. Find it in the app grid")
                 self.toast("Google Chrome is installed")
             else:
                 self.chrome_tile.sub_label.set_label("Didn't finish. Check your internet and try again")

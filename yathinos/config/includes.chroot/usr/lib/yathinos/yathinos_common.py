@@ -14,7 +14,7 @@ import traceback
 import urllib.error
 import urllib.request
 
-VERSION = "0.2.7"
+VERSION = "0.2.8"
 HOME_URL = "https://yathinlooops.pages.dev/"
 YATHIN_AI_URL = "https://yathinlooops.pages.dev/yathinai/"
 GAMES_URL = "https://yathinlooops.pages.dev/games/"
@@ -31,7 +31,7 @@ DEFAULTS = {
     "magic_hotkey": "<Super><Shift>m",
     "magic_theme": "auto",          # auto | light | dark
     "magic_ring": "rainbow",        # rainbow | material | classic
-    "pointer_theme": "Adwaita",     # Adwaita | DMZ-White | DMZ-Black
+    "pointer_theme": "Adwaita",     # Adwaita | Yathin-White | Yathin-Black | Yathin-Inverted | Yathin-<color>
     # Face Cursor
     "face_enabled": False,
     "face_autostart": False,
@@ -137,6 +137,32 @@ def apply_shortcuts(s=None):
         kb.set_string("binding", binding)
         ok = True
     return ok
+
+
+# Pointer & Easy Access (0.2.8): sizes on the slider, and the pointer colors. The Yathin-* themes are made at
+# build time by make-cursors.py (hook 0975-cursors) from DMZ; a theme that isn't on this system is left out.
+POINTER_SIZES = [(24, "Small"), (32, "Medium"), (48, "Large"), (64, "Larger"), (96, "Extra large")]
+POINTER_SCHEMA = "org.yathinos.pointer"
+POINTER_THEMES = [  # cursor theme, label, swatch colour
+    ("Adwaita", "Default", "#202020"),
+    ("Yathin-White", "White", "#ffffff"),
+    ("Yathin-Black", "Black", "#111111"),
+    ("Yathin-Inverted", "Inverted", "linear-gradient(135deg, #111 50%, #fff 50%)"),
+    ("Yathin-Purple", "Purple", "#8e6cff"),
+    ("Yathin-Cyan", "Cyan", "#00c8e6"),
+    ("Yathin-Green", "Green", "#2ed06e"),
+    ("Yathin-Pink", "Pink", "#ff4fa3"),
+    ("Yathin-Yellow", "Yellow", "#ffcc00"),
+]
+
+
+def pointer_themes(icons_dirs=("/usr/share/icons", os.path.expanduser("~/.icons"), os.path.expanduser("~/.local/share/icons"))):
+    """The POINTER_THEMES that are installed (Adwaita always)."""
+    out = []
+    for theme, label, col in POINTER_THEMES:
+        if theme == "Adwaita" or any(os.path.isdir(os.path.join(d, theme, "cursors")) for d in icons_dirs):
+            out.append((theme, label, col))
+    return out
 
 
 def apply_pointer_theme(name):

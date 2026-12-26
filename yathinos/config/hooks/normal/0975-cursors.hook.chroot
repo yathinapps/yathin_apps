@@ -1,0 +1,11 @@
+#!/bin/sh
+# Yathin OS 0.2.8: pointer colors for Settings > Pointer & Easy Access. Makes Yathin-White/-Black/-Inverted/-Purple/
+# -Cyan/-Green/-Pink/-Yellow from Debian's DMZ cursors (dmz-cursor-theme) with sizes up to 96 px. About 4-5 MB
+# in the squashfs; nothing is downloaded.
+set -e
+echo "== Yathin OS hook: pointer themes =="
+python3 /usr/lib/yathinos/make-cursors.py /usr/share/icons /usr/share/icons
+for t in Yathin-White Yathin-Purple; do
+  [ -f /usr/share/icons/$t/cursors/left_ptr ] || { echo "pointer theme $t was not made" >&2; exit 1; }
+done
+du -sh /usr/share/icons/Yathin-* | tr '\n' ' '; echo

@@ -6,7 +6,7 @@ set -euo pipefail
 SRC="$(cd "${1:-$(dirname "$0")}" && pwd)"
 WORK="${2:-/work}"
 OUT="${3:-$WORK/out}"
-VERSION=0.2.7
+VERSION=0.2.8
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -q
@@ -73,8 +73,11 @@ install -D -m644 "$A/grub-live-splash.png" config/bootloaders/syslinux_common/sp
 # The chroot hook installs it and makes it the default; without it Chromium stays the default.
 mkdir -p "$I/usr/share/yathinos/debs-extra"
 # Takes the newest cue-prism-v* release that has an amd64 .deb (by version number, not by date).
+# 0.2.7 shipped without Prism (Firefox ESR became the browser): the anonymous API call was rate-limited on the
+# shared runner. Now: the API with the workflow's token (GH_TOKEN), then the releases Atom feed (no API limit).
 CP_API="https://api.github.com/repos/yathinapps/yathin_apps/releases?per_page=100"
-CP_URL=$(curl -fsSL --retry 2 "$CP_API" 2>/dev/null | python3 -c '
+CP_AUTH=(); [ -n "${GH_TOKEN:-}" ] && CP_AUTH=(-H "Authorization: Bearer $GH_TOKEN")
+CP_URL=$(curl -fsSL --retry 3 "${CP_AUTH[@]}" "$CP_API" 2>/dev/null | python3 -c '
 import json, re, sys
 try:
     best = None
@@ -90,6 +93,12 @@ try:
         print(best[1])
 except Exception:
     pass' || true)
+if [ -z "$CP_URL" ]; then
+  CP_VER=$(curl -fsSL --retry 3 https://github.com/yathinapps/yathin_apps/releases.atom 2>/dev/null \
+    | grep -oE 'releases/tag/cue-prism-v[0-9]+(\.[0-9]+)*' | sed 's#.*cue-prism-v##' | sort -uV | tail -1 || true)
+  [ -n "$CP_VER" ] && CP_URL="https://github.com/yathinapps/yathin_apps/releases/download/cue-prism-v$CP_VER/cue-prism_${CP_VER}_amd64.deb"
+  echo "Cue Prism: API gave nothing; releases feed says ${CP_VER:-none}"
+fi
 if [ -n "$CP_URL" ] && curl -fsSL --retry 3 "$CP_URL" -o "$I/usr/share/yathinos/debs-extra/$(basename "$CP_URL")"; then
   echo "Cue Prism: bundled $(basename "$CP_URL")" | tee "$OUT/prism.txt"
 else

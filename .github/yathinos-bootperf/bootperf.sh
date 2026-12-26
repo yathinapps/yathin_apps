@@ -74,6 +74,20 @@ if [ -n "$D" ]; then
   o super $(up)
   sleep 15
   anim 2
+  # 0.2.8 Pointer & Easy Access: purple pointer at 64 px + click highlight, then "YB click" (QEMU clicks; frames)
+  if [ -f /usr/share/glib-2.0/schemas/org.yathinos.pointer.gschema.xml ]; then
+    r gsettings set org.gnome.desktop.interface cursor-theme Yathin-Purple; r gsettings set org.gnome.desktop.interface cursor-size 64
+    r gsettings set org.yathinos.pointer click-highlight true
+    o pointer theme=$(r gsettings get org.gnome.desktop.interface cursor-theme) size=$(r gsettings get org.gnome.desktop.interface cursor-size) \
+      click=$(r gsettings get org.yathinos.pointer click-highlight) themes=$(ls -d /usr/share/icons/Yathin-* 2>/dev/null | wc -l) \
+      ext=$(r gnome-extensions info yathinos-pointer@yathinlooops | grep -i state | tr -d ' ')
+    sleep 3
+    o click $(up)
+    sleep 6
+  fi
+  o launchers $(cd /usr/share/applications && ls chromium.desktop firefox-esr.desktop yathin-edizor.desktop yathin-get-chrome.desktop yathin-easy-settings.desktop cue-prism.desktop 2>&1 | tr '\n' ' ') \
+    default=$(r xdg-settings get default-web-browser) x-www-browser=$(readlink -f /etc/alternatives/x-www-browser) \
+    dock=$(r gsettings get org.gnome.shell favorite-apps | tr -d " '[]" | cut -c1-300)
 fi
 # let the first minute of the session happen (autostart apps, timers), as a person would see it
 sleep 60
@@ -169,13 +183,14 @@ run_boot() {   # name, max seconds, qemu args...
   local name=$1 max=$2; shift 2
   local t0 el; t0=$(date +%s)
   qstart "$name" "$@"
-  local next=10 bs="" sp=""
+  local next=10 bs="" sp="" ck=""
   while :; do
     el=$(( $(date +%s) - t0 ))
     kill -0 $QPID 2>/dev/null || { say "$name: qemu exited after ${el}s"; break; }
     [ $el -ge $next ] && { shot "$name-$(printf %04d $el)s"; next=$((next + (el < 120 ? 20 : 60))); }
     if [ -z "$bs" ] && grep -aq 'YB burst' "$OUT/$name-serial.log"; then bs=1; frames "$name-burst" 6; fi
     if [ -z "$sp" ] && grep -aq 'YB super' "$OUT/$name-serial.log"; then sp=1; mon "sendkey meta_l"; frames "$name-super" 6; mon "sendkey meta_l"; fi
+    if [ -z "$ck" ] && grep -aq 'YB click' "$OUT/$name-serial.log"; then ck=1; mon "mouse_move 40 30"; sleep 1; mon "mouse_button 1"; frames "$name-click" 4; mon "mouse_button 0"; fi
     grep -aq 'YB done' "$OUT/$name-serial.log" && break
     [ $el -ge $max ] && { say "$name: no 'YB done' after ${max}s"; break; }
     sleep 3
@@ -190,7 +205,7 @@ run_boot() {   # name, max seconds, qemu args...
   say "$name: greeter ${g:-none}s | desktop ${d:-none} | wall $(( $(date +%s) - t0 ))s incl. menu+shutdown | $k"
   say "   $(grep -m1 '^YB journal' "$OUT/$name-yb.txt" | cut -c4-)"
   say "   $(grep -m1 '^YB varlog' "$OUT/$name-yb.txt" | cut -c4-)"
-  grep -E '^YB (anim|ext|wallpaper|fix)' "$OUT/$name-yb.txt" | cut -c1-400 | sed 's/^YB /   /' | tee -a "$SUM"
+  grep -E '^YB (anim|ext|wallpaper|fix|pointer|launchers)' "$OUT/$name-yb.txt" | cut -c1-400 | sed 's/^YB /   /' | tee -a "$SUM"
   grep '^YB blame' "$OUT/$name-yb.txt" | head -8 | sed 's/^YB blame/   blame/' | tee -a "$SUM"
 }
 

@@ -1,14 +1,15 @@
 #!/bin/sh
-# Installs Google Chrome from Google's official apt repository (Chrome cannot be shipped inside the ISO).
+# "Get Google Chrome": downloads Google's official Chrome .deb on demand and installs it (Chrome cannot be shipped
+# inside the ISO). The default browser stays as it is (Prism); change it in Settings > Default Apps.
+#   yathin-get-chrome [--no-launch]
 if command -v google-chrome-stable >/dev/null 2>&1; then
   [ "$1" = "--no-launch" ] || exec google-chrome-stable
   exit 0
 fi
-command -v notify-send >/dev/null && notify-send -a "Yathin OS" -i yathin-get-chrome "Installing Google Chrome" "This takes a minute or two."
+command -v notify-send >/dev/null && notify-send -a "Yathin OS" -i yathin-get-chrome "Installing Google Chrome" "Downloading it from Google. This takes a minute or two."
 if pkexec /usr/lib/yathinos/get-chrome-root; then
-  xdg-settings set default-web-browser google-chrome.desktop 2>/dev/null || true
-  xdg-mime default google-chrome.desktop x-scheme-handler/http x-scheme-handler/https text/html 2>/dev/null || true
-  command -v notify-send >/dev/null && notify-send -a "Yathin OS" -i google-chrome "Google Chrome is installed" "It is now your default browser."
+  command -v notify-send >/dev/null && notify-send -a "Yathin OS" -i google-chrome "Google Chrome is installed" \
+    "Find it in the app grid. To make it your default browser: Settings > Default Apps."
   [ "$1" = "--no-launch" ] || (google-chrome-stable >/dev/null 2>&1 &)
   exit 0
 fi

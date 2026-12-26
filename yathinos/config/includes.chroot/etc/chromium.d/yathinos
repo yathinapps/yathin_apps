@@ -1,0 +1,2 @@
+# Yathin OS: Chromium is a second browser here (Prism is the default), so it doesn't ask to become the default
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-default-browser-check"

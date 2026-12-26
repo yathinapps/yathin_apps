@@ -3,7 +3,7 @@
 Kids Mode, Feedback & Help and About Yathin OS (with the opt-in anonymous usage count switch).
 
 GTK4 + libadwaita (uses only libadwaita 1.2 APIs, the version in Debian 12).
-  yathin-settings [--page wifi|personalize|accounts|shield|magic|face|ai|kids|hardware|power|updates|feedback|about|account]
+  yathin-settings [--page wifi|personalize|easy|accounts|shield|magic|face|ai|kids|hardware|power|updates|feedback|about|account]
   yathin-settings --magic on|off|toggle      (Quick Settings toggle)
   yathin-settings --apply                    (login: push saved shortcuts + style into GNOME)
 """
@@ -48,11 +48,15 @@ CSS = """
 .yos-text { border-radius: 10px; background: alpha(@view_fg_color, 0.04); }
 .yos-mono { font-family: monospace; font-size: 9pt; }
 .yos-sidebar { background: alpha(@window_fg_color, 0.03); }
+.yos-ptr { border-radius: 16px; padding: 6px 10px; border: 3px solid transparent; }
+.yos-ptr-on { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.10); }
+.yos-ptr-swatch { border-radius: 999px; min-width: 26px; min-height: 26px; border: 2px solid alpha(#000, 0.55); }
 """
 
 PAGES = [  # name, title, icon
     ("wifi", "Wi-Fi & Internet", "network-wireless-symbolic"),
     ("personalize", "Personalize", "preferences-desktop-wallpaper-symbolic"),
+    ("easy", "Pointer & Easy Access", "preferences-desktop-accessibility-symbolic"),
     ("accounts", "Accounts", "system-users-symbolic"),
     ("shield", "Yathin Shield", "yathin-shield-symbolic"),
     ("magic", "Magic Cursor", "yathin-magic-cursor-symbolic"),
@@ -236,7 +240,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.toasts.set_child(root)
         self.set_content(self.toasts)
 
-        builders = {"wifi": self.wifi_page, "personalize": self.personalize_page, "accounts": self.accounts_page, "shield": self.shield_page,
+        builders = {"wifi": self.wifi_page, "personalize": self.personalize_page, "easy": self.easy_page, "accounts": self.accounts_page, "shield": self.shield_page,
                     "magic": self.magic_page,
                     "face": self.face_page, "ai": self.ai_page, "kids": self.kids_page,
                     "feedback": self.feedback_page, "hardware": self.hardware_page,
@@ -244,7 +248,13 @@ class SettingsWindow(Adw.ApplicationWindow):
                     "about": self.about_page}
         self.rows = {}
         for name, title, icon in PAGES:
-            w = builders[name]()
+            try:
+                w = builders[name]()
+            except Exception as e:          # one broken page must never take the whole Settings app down
+                import traceback
+                traceback.print_exc()
+                w = Adw.StatusPage(icon_name="dialog-warning-symbolic", title=title,
+                                   description=esc("This page couldn't open (%s). Please send feedback." % e))
             self.stack.add_named(w, name)
             row = Gtk.ListBoxRow()
             rb = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6)
@@ -351,18 +361,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         sg.add(combo_row("Light or dark", "Automatic is light by day and dark from 7 pm to 7 am",
                          ["Automatic", "Light", "Dark"], ["auto", "light", "dark"], self.s.get("style", "light"),
                          self.on_style))
-        acc_row = arow("Accent color", "Buttons, switches and highlights. Apps may need a reopen")
-        acc_box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
-        self.acc_buttons = {}
-        for aid, label, hexcol in yc.ACCENTS:
-            b = Gtk.Button(css_classes=["yos-acc", "yos-acc-" + aid], tooltip_text=label, valign=Gtk.Align.CENTER)
-            if aid == self.s.get("accent", "purple"):
-                b.set_icon_name("object-select-symbolic")
-            b.connect("clicked", lambda _b, a=aid, h=hexcol, lb=label: self.on_accent(a, h, lb))
-            acc_box.append(b)
-            self.acc_buttons[aid] = b
-        acc_row.add_suffix(acc_box)
-        sg.add(acc_row)
+        sg.add(self.accent_row())
         page.add(sg)
 
         dg = Adw.PreferencesGroup(title="Dock")
@@ -380,20 +379,11 @@ class SettingsWindow(Adw.ApplicationWindow):
             dg.add(r)
         page.add(dg)
 
-        tg = Adw.PreferencesGroup(title="Text, pointer and clock")
-        tsf = yc.gs_get(yc.IFACE, "text-scaling-factor", 1.0) or 1.0
-        sizes = [0.9, 1.0, 1.15, 1.3, 1.5]
-        cur = min(sizes, key=lambda x: abs(x - tsf))
-        tg.add(combo_row("Text size", None, ["Small", "Default", "Large", "Larger", "Largest"], sizes, cur,
-                         lambda v: yc.gs_set(yc.IFACE, "text-scaling-factor", float(v))))
-        cs = yc.gs_get(yc.IFACE, "cursor-size", 24) or 24
-        psizes = [24, 32, 48, 64]
-        tg.add(combo_row("Pointer size", None, ["Default", "Medium", "Large", "Larger"], psizes,
-                         min(psizes, key=lambda x: abs(x - cs)),
-                         lambda v: yc.gs_set(yc.IFACE, "cursor-size", int(v))))
-        tg.add(combo_row("Pointer style", "The mouse pointer for the whole system",
-                         ["Adwaita", "DMZ White", "DMZ Black"], ["Adwaita", "DMZ-White", "DMZ-Black"],
-                         self.s["pointer_theme"], self.on_pointer))
+        tg = Adw.PreferencesGroup(title="Text and pointer")
+        r, _b = button_row("Pointer, text size and easy access",
+                           "Pointer size and color, pointer speed, click highlight, text size, high contrast",
+                           "Open", lambda: (self.side.select_row(self.rows["easy"]), self.show_page("easy")))
+        tg.add(r)
         page.add(tg)
 
         # ---- Date & time: 12/24-hour, automatic time zone, time zone picker ----
@@ -563,6 +553,25 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.toast({"auto": "Automatic: light by day, dark at night", "light": "Light style",
                     "dark": "Dark style"}[v])
 
+    def accent_row(self):
+        """Accent colour buttons (Personalize and Pointer & Easy Access each have a row; both stay in step)."""
+        acc_row = arow("Accent color", "Buttons, switches and highlights. Apps may need a reopen")
+        acc_box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+        buttons = {}
+        for aid, label, hexcol in yc.ACCENTS:
+            b = Gtk.Button(css_classes=["yos-acc", "yos-acc-" + aid], tooltip_text=label, valign=Gtk.Align.CENTER)
+            if aid == self.s.get("accent", "purple"):
+                b.set_icon_name("object-select-symbolic")
+            b.connect("clicked", lambda _b, a=aid, h=hexcol, lb=label: self.on_accent(a, h, lb))
+            acc_box.append(b)
+            buttons[aid] = b
+        if not hasattr(self, "acc_sets"):
+            self.acc_sets = []
+        self.acc_sets.append(buttons)
+        self.acc_buttons = buttons
+        acc_row.add_suffix(acc_box)
+        return acc_row
+
     def on_accent(self, aid, hexcol, label):
         try:
             yc.apply_accent(hexcol)
@@ -570,11 +579,12 @@ class SettingsWindow(Adw.ApplicationWindow):
             self.toast("Couldn't save the accent: %s" % e)
             return
         self.set("accent", aid)
-        for k, b in self.acc_buttons.items():
-            if k == aid:
-                b.set_icon_name("object-select-symbolic")
-            else:
-                b.set_child(None)
+        for buttons in getattr(self, "acc_sets", [self.acc_buttons]):
+            for k, b in buttons.items():
+                if k == aid:
+                    b.set_icon_name("object-select-symbolic")
+                else:
+                    b.set_child(None)
         self.app.set_accent(hexcol)
         self.toast("%s accent saved. Reopen apps to see it everywhere" % label)
 
@@ -586,6 +596,116 @@ class SettingsWindow(Adw.ApplicationWindow):
     def on_pointer(self, v):
         self.set("pointer_theme", v)
         yc.apply_pointer_theme(v)
+
+    # ---------------------------------------------------------------- Pointer & Easy Access (0.2.8)
+    def easy_page(self):
+        """One friendly page (also in Kids Mode: Settings is never hidden) for the pointer and easy access."""
+        page = Adw.PreferencesPage()
+        g0 = Adw.PreferencesGroup()
+        g0.add(self.hero("preferences-desktop-accessibility", "Pointer & Easy Access",
+                         "Make the pointer bigger or colorful, find it fast, and make text easier to read."))
+        page.add(g0)
+
+        pg = Adw.PreferencesGroup(title="Mouse pointer")
+        cs = int(yc.gs_get(yc.IFACE, "cursor-size", 24) or 24)
+        srow = arow("Pointer size", "Small to extra large")
+        sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(yc.POINTER_SIZES) - 1, 1)
+        sc.set_value(min(range(len(yc.POINTER_SIZES)), key=lambda i: abs(yc.POINTER_SIZES[i][0] - cs)))
+        sc.set_draw_value(False)
+        sc.set_round_digits(0)
+        for i, (_px, label) in enumerate(yc.POINTER_SIZES):
+            sc.add_mark(i, Gtk.PositionType.BOTTOM, label if i in (0, len(yc.POINTER_SIZES) - 1) else None)
+        sc.set_size_request(260, -1)
+        sc.set_valign(Gtk.Align.CENTER)
+        sc.connect("value-changed", self.on_pointer_size)
+        srow.add_suffix(sc)
+        pg.add(srow)
+
+        crow = arow("Pointer color", "White and black show on everything; colors are easy to spot")
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=3,
+                           column_spacing=6, row_spacing=6, valign=Gtk.Align.CENTER, homogeneous=True)
+        self.ptr_buttons = {}
+        cur = yc.gs_get(yc.IFACE, "cursor-theme", "Adwaita") or "Adwaita"
+        for theme, label, hexcol in yc.pointer_themes():
+            b = Gtk.Button(css_classes=["yos-ptr"] + (["yos-ptr-on"] if theme == cur else []), tooltip_text=label)
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            sw = Gtk.Box(css_classes=["yos-ptr-swatch", "yos-ptr-" + theme.lower()], halign=Gtk.Align.CENTER)
+            v.append(sw)
+            v.append(Gtk.Label(label=label, css_classes=["caption"]))
+            b.set_child(v)
+            b.connect("clicked", lambda _b, t=theme, lb=label: self.on_pointer_color(t, lb))
+            flow.append(b)
+            self.ptr_buttons[theme] = b
+        crow.add_suffix(flow)
+        pg.add(crow)
+        mouse = "org.gnome.desktop.peripherals.mouse"
+        pg.add(scale_row("Pointer speed", "Slow to fast (mouse and touchpad)", -1, 1, 0.1,
+                         float(yc.gs_get(mouse, "speed", 0.0) or 0.0), self.on_pointer_speed))
+        r, _ = switch_row("Click highlight", "A ring flashes where you click",
+                          bool(yc.gs_get(yc.POINTER_SCHEMA, "click-highlight", False)),
+                          lambda v: yc.gs_set(yc.POINTER_SCHEMA, "click-highlight", v))
+        pg.add(r)
+        r, _ = switch_row("Find my pointer", "Press Ctrl to show circles around the pointer",
+                          bool(yc.gs_get(yc.IFACE, "locate-pointer", False)),
+                          lambda v: yc.gs_set(yc.IFACE, "locate-pointer", v))
+        pg.add(r)
+        page.add(pg)
+
+        tg = Adw.PreferencesGroup(title="Seeing")
+        tsf = float(yc.gs_get(yc.IFACE, "text-scaling-factor", 1.0) or 1.0)
+        trow = arow("Text size", "Small to largest, for every app")
+        ts = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.8, 2.0, 0.05)
+        ts.set_value(tsf)
+        ts.set_digits(2)
+        ts.set_draw_value(False)
+        for v, label in ((0.8, "A"), (1.0, None), (1.5, None), (2.0, "A")):
+            ts.add_mark(v, Gtk.PositionType.BOTTOM, label)
+        ts.set_size_request(260, -1)
+        ts.set_valign(Gtk.Align.CENTER)
+        ts.connect("value-changed", self.on_text_size)
+        trow.add_suffix(ts)
+        tg.add(trow)
+        a11y = "org.gnome.desktop.a11y.interface"
+        r, _ = switch_row("High contrast", "Stronger outlines and colors",
+                          bool(yc.gs_get(a11y, "high-contrast", False)), lambda v: yc.gs_set(a11y, "high-contrast", v))
+        tg.add(r)
+        r, _ = switch_row("Animations", "Windows, menus and apps move smoothly. Off keeps everything still",
+                          bool(yc.gs_get(yc.IFACE, "enable-animations", True)),
+                          lambda v: yc.gs_set(yc.IFACE, "enable-animations", v))
+        tg.add(r)
+        page.add(tg)
+
+        lg = Adw.PreferencesGroup(title="Look")
+        designs = list(wallanim.DESIGNS)
+        cur_w = self.s.get("wallpaper") if self.s.get("wallpaper") in [d[0] for d in designs] else designs[0][0]
+        lg.add(combo_row("Wallpaper", "More choices with previews in Personalize", [d[1] for d in designs],
+                         [d[0] for d in designs], cur_w, self.on_wall))
+        lg.add(self.accent_row())
+        page.add(lg)
+        return page
+
+    def on_pointer_size(self, sc):
+        i = int(round(sc.get_value()))
+        if abs(sc.get_value() - i) > 0.01:
+            sc.set_value(i)              # snap to the marks
+            return
+        px = yc.POINTER_SIZES[i][0]
+        if yc.gs_get(yc.IFACE, "cursor-size", 24) != px:
+            yc.gs_set(yc.IFACE, "cursor-size", px)
+
+    def on_pointer_color(self, theme, label):
+        self.on_pointer(theme)
+        for t, b in self.ptr_buttons.items():
+            (b.add_css_class if t == theme else b.remove_css_class)("yos-ptr-on")
+        self.toast("Pointer: %s" % label)
+
+    def on_pointer_speed(self, v):
+        for sch in ("org.gnome.desktop.peripherals.mouse", "org.gnome.desktop.peripherals.touchpad"):
+            yc.gs_set(sch, "speed", float(v))
+
+    def on_text_size(self, sc):
+        v = round(sc.get_value() * 20) / 20.0
+        yc.gs_set(yc.IFACE, "text-scaling-factor", float(v))
 
     # ---------------------------------------------------------------- Yathin Shield
     def shield_page(self):
@@ -1220,6 +1340,7 @@ class App(Adw.Application):
         Adw.Application.do_startup(self)
         css = Gtk.CssProvider()
         extra = "".join(".yos-acc-%s { background: %s; }\n" % (a, h) for a, _l, h in yc.ACCENTS)
+        extra += "".join(".yos-ptr-%s { background: %s; }\n" % (t.lower(), h) for t, _l, h in yc.pointer_themes())
         data = CSS + extra
         try:
             css.load_from_data(data, -1)

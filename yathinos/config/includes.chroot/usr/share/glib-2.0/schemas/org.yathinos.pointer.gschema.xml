@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Yathin OS 0.2.8: Settings > Pointer & Easy Access (the yathinos-pointer GNOME Shell extension reads these) -->
+<schemalist>
+  <schema id="org.yathinos.pointer" path="/org/yathinos/pointer/">
+    <key name="click-highlight" type="b">
+      <default>false</default>
+      <summary>Show a ring where the mouse clicks</summary>
+    </key>
+    <key name="highlight-color" type="s">
+      <default>'#8e6cff'</default>
+      <summary>Color of the click ring (#rrggbb)</summary>
+    </key>
+  </schema>
+</schemalist>

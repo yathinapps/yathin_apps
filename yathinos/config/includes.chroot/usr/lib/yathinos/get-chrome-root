@@ -1,14 +1,32 @@
 #!/bin/sh
-# Runs as root via pkexec: add Google's official Chrome apt repo (same file name/format
-# Chrome's own package uses, so its updater keeps it) and install google-chrome-stable.
+# Runs as root via pkexec ("Get Google Chrome"). Chrome can't be shipped inside the ISO, so this downloads Google's
+# official .deb from dl.google.com on demand and installs it with apt (which pulls in its dependencies). The
+# package itself adds Google's apt repo (/etc/apt/sources.list.d/google-chrome.list), so Chrome updates with the
+# system. If the direct download fails, it installs google-chrome-stable from that same official repo instead.
 set -e
 [ $# -eq 0 ] || { echo "usage: get-chrome-root (takes no arguments; installs only google-chrome-stable)"; exit 2; }
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q || true
-apt-get install -y -q curl gnupg ca-certificates
-install -d -m 0755 /etc/apt/trusted.gpg.d
-curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/google-chrome.gpg
-chmod 644 /etc/apt/trusted.gpg.d/google-chrome.gpg
-echo "deb [arch=amd64] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
-apt-get update -q
-apt-get install -y -q google-chrome-stable
+DEB_URL=https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+add_key() {
+  install -d -m 0755 /etc/apt/trusted.gpg.d
+  curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/google-chrome.gpg
+  chmod 644 /etc/apt/trusted.gpg.d/google-chrome.gpg
+}
+command -v curl >/dev/null 2>&1 && command -v gpg >/dev/null 2>&1 || { apt-get update -q || true; apt-get install -y -q curl gnupg ca-certificates; }
+D=$(mktemp -d /var/cache/yathin-chrome.XXXXXX)
+trap 'rm -rf "$D"' EXIT
+chmod 755 "$D"                                  # apt's _apt user reads the .deb
+if curl -fL --retry 3 --connect-timeout 20 -o "$D/google-chrome-stable_current_amd64.deb" "$DEB_URL" \
+   && [ "$(dpkg-deb -f "$D/google-chrome-stable_current_amd64.deb" Package 2>/dev/null)" = google-chrome-stable ]; then
+  chmod 644 "$D/google-chrome-stable_current_amd64.deb"
+  add_key || true                               # the repo the package adds is checked with Google's key
+  apt-get update -q || true
+  apt-get install -y -q "$D/google-chrome-stable_current_amd64.deb"
+else
+  echo "get-chrome-root: direct download failed; using Google's apt repository"
+  add_key
+  echo "deb [arch=amd64] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
+  apt-get update -q
+  apt-get install -y -q google-chrome-stable
+fi
+command -v google-chrome-stable >/dev/null

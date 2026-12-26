@@ -16,7 +16,7 @@ concurrency:
 
 env:
   TAG: yathinos-v0.1          # kept: the release page URL stays the same
-  ISO: yathinos-0.2.7-amd64.iso
+  ISO: yathinos-0.2.8-amd64.iso
 
 jobs:
   t2-driver:
@@ -118,17 +118,26 @@ jobs:
           sudo apt-get clean
           df -h / /mnt || true
       - name: Build ISO (live-build in a Debian 12 container)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}     # build.sh: find the Cue Prism .deb without the anonymous API limit
         run: |
           W=/mnt/yos
           if ! sudo mkdir -p $W 2>/dev/null || [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -lt 25 ]; then W=$HOME/yos; mkdir -p $W; fi
           echo "WORK=$W" >> $GITHUB_ENV
-          sudo docker run --rm --privileged -v "$GITHUB_WORKSPACE/yathinos:/src:ro" -v "$W:/work" debian:bookworm \
+          sudo docker run --rm --privileged -e GH_TOKEN -v "$GITHUB_WORKSPACE/yathinos:/src:ro" -v "$W:/work" debian:bookworm \
             bash /src/build.sh /src /work /work/out
           ls -la $W/out
       - name: Toolchain, Prism and size
         run: |
           cat $WORK/out/toolchain.txt
           cat $WORK/out/prism.txt || true
+          # 0.2.8: Prism is the default browser; 0.2.7 silently shipped without it (Firefox became the browser)
+          grep -q '^Cue Prism installed as the default browser' $WORK/out/build.log || { echo "::error::Cue Prism was not installed as the default browser (see prism.txt)"; exit 1; }
+          for p in chromium firefox-esr; do
+            grep -qE "^(Setting up|Unpacking) $p[ :]" $WORK/out/build.log || { echo "::error::$p is not in the image"; exit 1; }
+          done
+          if grep -E '^slim: removed .*(chromium|firefox-esr)' $WORK/out/build.log; then echo "::error::slim removed a browser"; exit 1; fi
+          grep -E '^make-cursors: ' $WORK/out/build.log || { echo "::error::pointer themes (make-cursors) were not made"; exit 1; }
           SIZE=$(stat -c %s $WORK/out/$ISO); echo "ISO size: $SIZE bytes ($(( SIZE / 1048576 )) MiB)"
           if [ "$SIZE" -ge 1900000000 ]; then echo "::error::ISO is $SIZE bytes, at or over the 1.9 GB limit (GitHub's per-file limit is 2 GiB). Move big packages to install-on-demand."; exit 1; fi
       - name: Mac check (T2 kernel + t2bce modules, Mac boot entries, grub.d script, Mac Wi-Fi firmware tool, T2 audio)
@@ -329,9 +338,14 @@ jobs:
           cd $WORK/out
           SIZE_MB=$(( $(stat -L -c %s $ISO) / 1048576 ))   # -L: $ISO is a symlink into rel/
           {
-            echo "## Yathin OS 0.2.7 (amd64)"
+            echo "## Yathin OS 0.2.8 (amd64)"
             echo "Android-style Linux for laptops by **Yathin Pedamallu** · Part of **Yathin Looops**."
             echo "Debian 12 (bookworm) + GNOME, live and installable (Calamares). ISO size: ${SIZE_MB} MB."
+            echo
+            echo "New in 0.2.8: animations work in VirtualBox and other virtual machines without 3D (GNOME turned them all off"
+            echo "with software drawing: windows, Activities, the app grid, the apps and Cue Prism's loader). Cue Prism is the default"
+            echo "browser again (0.2.7 shipped Firefox ESR instead), with Chromium and Firefox ESR preinstalled too, \"Get Google Chrome\""
+            echo "downloads Google's official .deb on demand, and Edizor, the Yathin Looops video editor, has its own app and dock icon."
             echo
             echo "New in 0.2.7: much faster start-up in VirtualBox and other virtual machines. The desktop no longer crashes and restarts"
             echo "over and over while it starts (the GStreamer VA-API plugin that made Xorg abort in virtual machines without 3D is gone),"
@@ -363,12 +377,12 @@ jobs:
             echo "Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Guide: yathinos/README.md"
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.7" --notes-file notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "Yathin OS 0.2.8" --notes-file notes.md
             for a in $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
               gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
             done
           else
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.7" --notes-file notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yathin OS 0.2.8" --notes-file notes.md
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" rel/* --clobber
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[] | .name + "  " + (.size|tostring))'

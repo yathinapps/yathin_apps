@@ -5,10 +5,10 @@ echo "== Yathin OS hook =="
 
 # ---- identity: os-release / issue / lsb ----
 cat > /usr/lib/os-release <<'OSR'
-PRETTY_NAME="Yathin OS 0.2.7"
+PRETTY_NAME="Yathin OS 0.2.8"
 NAME="Yathin OS"
-VERSION_ID="0.2.7"
-VERSION="0.2.7 (bookworm)"
+VERSION_ID="0.2.8"
+VERSION="0.2.8 (bookworm)"
 VERSION_CODENAME=bookworm
 ID=yathinos
 ID_LIKE=debian
@@ -18,13 +18,13 @@ BUG_REPORT_URL="https://github.com/yathinapps/yathin_apps/issues"
 LOGO=yathin-os
 OSR
 ln -sf ../usr/lib/os-release /etc/os-release
-echo 'Yathin OS 0.2.7 \n \l' > /etc/issue
-echo 'Yathin OS 0.2.7' > /etc/issue.net
+echo 'Yathin OS 0.2.8 \n \l' > /etc/issue
+echo 'Yathin OS 0.2.8' > /etc/issue.net
 cat > /etc/lsb-release <<'LSB'
 DISTRIB_ID=YathinOS
-DISTRIB_RELEASE=0.2.7
+DISTRIB_RELEASE=0.2.8
 DISTRIB_CODENAME=bookworm
-DISTRIB_DESCRIPTION="Yathin OS 0.2.7"
+DISTRIB_DESCRIPTION="Yathin OS 0.2.8"
 LSB
 
 # ---- adw-gtk3 theme (rounded libadwaita look for GTK3 apps), not packaged in bookworm ----
@@ -150,10 +150,10 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i -e 's/^componentName:.*/componentName:   yathinos/' \
          -e 's/productName: .*/productName:         Yathin OS/' \
          -e 's/shortProductName: .*/shortProductName:    Yathin OS/' \
-         -e 's/  version: .*/  version:             0.2.7/' \
-         -e 's/shortVersion: .*/shortVersion:        0.2.7/' \
-         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.7/' \
-         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.7/' \
+         -e 's/  version: .*/  version:             0.2.8/' \
+         -e 's/shortVersion: .*/shortVersion:        0.2.8/' \
+         -e 's/versionedName: .*/versionedName:       Yathin OS 0.2.8/' \
+         -e 's/shortVersionedName: .*/shortVersionedName:  Yathin OS 0.2.8/' \
          -e 's/bootloaderEntryName: .*/bootloaderEntryName: Yathin OS/' \
          -e 's#productUrl: .*#productUrl:          https://yathinlooops.pages.dev/#' \
          -e 's#supportUrl: .*#supportUrl:          https://yathinlooops.pages.dev/#' \
@@ -190,7 +190,8 @@ if [ -f /etc/calamares/modules/users.conf ]; then
   fi
 fi
 
-# ---- Cue Prism: the built-in browser, when its .deb was bundled (else Chromium stays default) ----
+# ---- Cue Prism: the default browser, when its .deb was bundled (else Firefox ESR). Chromium and Firefox ESR are
+#      installed either way (package list, 0.2.8) ----
 mkdir -p /etc/yathinos
 CP_DEB=$(ls /usr/share/yathinos/debs-extra/cue-prism_*_amd64.deb 2>/dev/null | head -1 || true)
 if [ -n "$CP_DEB" ] && apt-get install -y -q "$CP_DEB"; then
@@ -209,7 +210,7 @@ if [ -n "$CP_DEB" ] && apt-get install -y -q "$CP_DEB"; then
     echo "Cue Prism installed as the default browser ($CP_ID, $CP_BIN)"
   fi
 else
-  # Chromium is no longer in the ISO (Prism is the browser); the fallback is Firefox ESR
+  # without Prism the default is Firefox ESR (Chromium is installed too)
   echo "Cue Prism not bundled; installing Firefox ESR as the default browser"
   DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends firefox-esr
   for f in /etc/xdg/mimeapps.list /etc/xdg/gnome-mimeapps.list; do

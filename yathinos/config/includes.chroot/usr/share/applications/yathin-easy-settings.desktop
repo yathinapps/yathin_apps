@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mouse & Easy Settings
+GenericName=Pointer and Accessibility
+Comment=Bigger or colorful pointer, pointer speed, click highlight, text size, high contrast
+Exec=yathin-settings --page easy
+Icon=preferences-desktop-accessibility
+Terminal=false
+StartupNotify=true
+Categories=Settings;Accessibility;
+Keywords=mouse;pointer;cursor;size;color;speed;click;text;contrast;accessibility;easy;

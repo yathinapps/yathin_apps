@@ -1,0 +1,9 @@
+{
+  "uuid": "yathinos-pointer@yathinlooops",
+  "name": "Yathin OS Click Highlight",
+  "description": "Shows a ring where you click (Settings > Pointer & Easy Access > Click highlight). Part of Yathin Looops.",
+  "shell-version": ["43", "44"],
+  "session-modes": ["user", "unlock-dialog"],
+  "url": "https://yathinlooops.pages.dev/",
+  "version": 1
+}

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Get Google Chrome
-Comment=Install Google Chrome from Google's official repository
+Comment=Download and install Google Chrome from Google (official .deb)
 Exec=yathin-get-chrome
 Icon=yathin-get-chrome
 Categories=Network;WebBrowser;

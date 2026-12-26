@@ -1,4 +1,4 @@
-# Yathin OS 0.2.7
+# Yathin OS 0.2.8
 
 **Android-style Linux for laptops.** Created by **Yathin Pedamallu** · Part of **Yathin Looops** (<https://yathinlooops.pages.dev/>).
 
@@ -15,7 +15,29 @@ Yathin OS is a free Linux distribution built on **Debian 12 (bookworm)** for 64-
 | **Face Cursor** | Move the pointer with your head using the webcam. It works **fully offline**. |
 | **Yathin Settings** | Pages for Magic Cursor, Face Cursor, and About (with the opt-in anonymous usage count switch). |
 | **Welcome app** | Opens at first login: Get Google Chrome, Yathin AI, Magic Cursor, Face Cursor, Game Center. |
-| **Apps** | Prism (the browser; Firefox ESR if Prism is missing), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+| **Apps** | Prism (the default browser), Chromium and Firefox ESR, Edizor (video editor, app window), Files, Terminal (Command Prompt), Code (Geany), Text Editor, Calculator, Camera (Cheese), Drawing, Yathin Dev, Yathin Blocks and Wine for Windows apps. No LibreOffice, to keep the download small. |
+
+## New in 0.2.8
+- **Animations work in VirtualBox** (and other virtual machines without 3D). GNOME Shell 43 switches every animation
+  off when the screen is drawn in software (llvmpipe): `main.js` AnimationsSettings calls
+  `St.Settings.inhibit_animations()` when `!global.backend.is_rendering_hardware_accelerated()`. The shell's
+  `AnimationsEnabled` then goes false, gnome-settings-daemon passes it on as XSETTINGS `Gtk/EnableAnimations = 0`,
+  and GTK apps stop animating while Chromium/Electron browsers (Cue Prism, its loader) report
+  `prefers-reduced-motion: reduce`. The new **yathinos-motion** extension takes back only that software-rendering
+  inhibit (machines with 2+ CPUs); Settings > Pointer & Easy Access > Animations (enable-animations) still turns
+  everything off. Nothing about Xorg/DRI2 changes (gstreamer1.0-vaapi stays removed).
+- **Browsers**: Cue Prism is the default browser again (0.2.7 shipped without it because the build's anonymous GitHub
+  API call was rate-limited, so Firefox ESR became the browser; the build now uses its token plus the releases feed,
+  and CI fails if Prism is missing). **Chromium** and **Firefox ESR** are preinstalled too. **Get Google Chrome**
+  downloads Google's official `.deb` from dl.google.com on demand (falls back to Google's apt repo) and leaves Prism
+  as the default.
+- **Edizor**, the Yathin Looops video editor (<https://yathinlooops.pages.dev/edizor/>), in the dock and the
+  Yathin Apps folder: opens as its own app window (`chromium --app`, own profile; Prism if Chromium is missing).
+- **Pointer & Easy Access** (Yathin Settings page, also the "Mouse & Easy Settings" launcher, shown in Kids Mode):
+  pointer size slider (Small 24 px to Extra large 96 px), pointer colors (Default, White, Black, Inverted, Purple,
+  Cyan, Green, Pink, Yellow: made at build time from Debian's DMZ cursors by `make-cursors.py`, ~4-5 MB), pointer
+  speed, click highlight (yathinos-pointer extension), Find my pointer (Ctrl), text size slider, high contrast,
+  animations, wallpaper and accent color.
 
 ## New in 0.2.7
 - **Much faster start-up in VirtualBox** (and other virtual machines without 3D). 0.2.6's desktop could crash and

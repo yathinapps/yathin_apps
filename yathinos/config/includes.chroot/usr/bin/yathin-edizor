@@ -1,0 +1,17 @@
+#!/bin/sh
+# Edizor, the Yathin Looops video editor (https://yathinlooops.pages.dev/edizor/), in its own app window.
+# Chromium (preinstalled since 0.2.8) or Google Chrome in app mode: no tabs or address bar, its own dock icon
+# (--class matches StartupWMClass in yathin-edizor.desktop) and its own profile, so projects stay put.
+# Without them: Cue Prism / the default browser through yathin-webapp.
+# YATHIN_WEBAPP_DRYRUN=1 prints the command instead of running it (tests).
+URL=${YATHIN_EDIZOR_URL:-https://yathinlooops.pages.dev/edizor/}
+PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/yathin-edizor"
+for b in chromium google-chrome-stable; do
+  if command -v "$b" >/dev/null 2>&1; then
+    set -- "$b" --app="$URL" --class=yathin-edizor --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check
+    if [ "${YATHIN_WEBAPP_DRYRUN:-0}" = 1 ]; then echo "$*"; exit 0; fi
+    mkdir -p "$PROFILE"
+    exec "$@"
+  fi
+done
+exec yathin-webapp "$URL"

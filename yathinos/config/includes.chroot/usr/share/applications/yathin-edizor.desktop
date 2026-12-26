@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Edizor
+GenericName=Video Editor
+Comment=Edit videos: cut, add titles, music and effects (Yathin Looops)
+Exec=yathin-edizor
+Icon=yathin-edizor
+Terminal=false
+StartupNotify=true
+StartupWMClass=yathin-edizor
+Categories=AudioVideo;Video;AudioVideoEditing;X-Yathin-Apps;
+Keywords=video;editor;edit;movie;clip;cut;Yathin;Looops;Edizor;

@@ -151,7 +151,7 @@ def boot(name, n, max_s=1800):
     d = next((l.split()[2] for l in yb if l.startswith("YB desktop")), "-")
     tm = next((l[8:] for l in yb if l.startswith("YB time")), "")
     say(f"{name} boot {n}: desktop {desktop and round(desktop)}s after Start (guest uptime: greeter {g}s, desktop {d}s) | {tm}")
-    for l in [l for l in yb if re.match(r"YB (anim|ext|wallpaper|fix)", l)]:
+    for l in [l for l in yb if re.match(r"YB (anim|ext|wallpaper|fix|pointer|launchers)", l)]:
         say("    " + l[3:][:400])
     for l in [l for l in yb if l.startswith("YB blame")][:6]:
         say("    " + l[3:])

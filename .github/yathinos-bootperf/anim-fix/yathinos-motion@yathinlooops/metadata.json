@@ -1,0 +1,9 @@
+{
+  "uuid": "yathinos-motion@yathinlooops",
+  "name": "Yathin OS Motion",
+  "description": "Keeps Yathin OS animations on (windows, Activities, app grid, apps and the browser) when the screen is drawn in software, such as in VirtualBox without 3D. Turn animations off in Settings > Accessibility. Part of Yathin Looops.",
+  "shell-version": ["43", "44"],
+  "session-modes": ["user", "unlock-dialog"],
+  "url": "https://yathinlooops.pages.dev/",
+  "version": 1
+}

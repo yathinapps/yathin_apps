@@ -23,7 +23,7 @@ on:
         description: "QEMU graphics: std (bochs) or vmware (VMSVGA, like VirtualBox)"
         default: vmware
       fix:
-        description: "Try a fix on an older ISO: empty | dri2 | sw | novaapi | sw+novaapi"
+        description: "Try a fix on an older ISO: empty | dri2 | sw | novaapi | sw+novaapi | anim (0.2.8 animation extension)"
         default: ""
       vbox:
         description: "Also time real VirtualBox (Linux + Windows/Hyper-V)"
@@ -53,7 +53,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            yathinos/config/includes.chroot/usr/share/gnome-shell/extensions
       - name: Download the ISO
         id: dl
         run: |
@@ -90,7 +92,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            yathinos/config/includes.chroot/usr/share/gnome-shell/extensions
       - name: Tools + ISO
         run: |
           sudo apt-get update -q
@@ -118,7 +122,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            yathinos/config/includes.chroot/usr/share/gnome-shell/extensions
       - uses: actions/download-artifact@v4
         with:
           name: probe-iso
@@ -147,7 +153,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            yathinos/config/includes.chroot/usr/share/gnome-shell/extensions
       - uses: actions/download-artifact@v4
         with:
           name: probe-iso

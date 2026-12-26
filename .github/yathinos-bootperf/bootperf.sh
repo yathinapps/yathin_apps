@@ -33,6 +33,8 @@ o() { echo "YB $*" > /dev/ttyS0; }
 up() { cut -d' ' -f1 /proc/uptime; }
 o start $(up) kernel $(uname -r) live=$([ -d /run/live/medium ] && echo yes || echo no) boot=$(cat /var/lib/yb-bootno 2>/dev/null || echo 0)
 o cmdline $(cut -c1-300 /proc/cmdline)
+# fix=anim (test a fix on an older ISO): the probe layer added a dconf keyfile; compile it before the session starts
+[ -f /etc/dconf/db/local.d/zz-yb-anim ] && dconf update && o fix anim dconf updated
 G=; D=; i=0
 while [ $i -lt 450 ]; do
   if [ -z "$G" ] && pgrep -u Debian-gdm -x gnome-shell >/dev/null 2>&1; then G=$(up); o greeter $G; fi
@@ -51,6 +53,28 @@ while [ $i -lt 450 ]; do
   i=$((i + 1)); sleep 2
 done
 [ -z "$D" ] && o desktop NOT-UP $(up)
+# animations: what GNOME Shell, GSettings and GTK (XSETTINGS -> also Chromium/Electron's prefers-reduced-motion) say,
+# then "YB burst" (the harness grabs frames 0.3-0.5 s apart: the animated wallpaper) and "YB super" (the harness
+# presses Super and grabs frames: the Activities overview animation)
+anim() {
+  uid=$(id -u "$u"); B=unix:path=/run/user/$uid/bus
+  r() { timeout 10 runuser -u "$u" -- env DBUS_SESSION_BUS_ADDRESS=$B "$@" 2>&1 | tr '\n' ' ' | cut -c1-160; }
+  o anim$1 shell=[$(r gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Introspect --method org.freedesktop.DBus.Properties.Get org.gnome.Shell.Introspect AnimationsEnabled)] \
+    gsettings=[$(r gsettings get org.gnome.desktop.interface enable-animations)] \
+    gtk=[$(r gdbus call --session --dest org.gtk.Settings --object-path /org/gtk/Settings --method org.freedesktop.DBus.Properties.Get org.gtk.Settings EnableAnimations)]
+  o ext$1 $(r gnome-extensions list --enabled)
+  o wallpaper$1 running=$(pgrep -fc yathin-live-wallpaper) off=$(cat /run/user/$uid/yathin-live-wallpaper.off 2>/dev/null | tr ' ' _) \
+    load $(cut -d' ' -f1-3 /proc/loadavg) shell-cpu $(ps -o pcpu= -C gnome-shell | tr '\n' ' ')
+}
+if [ -n "$D" ]; then
+  sleep 25
+  anim ""
+  o burst $(up)
+  sleep 12
+  o super $(up)
+  sleep 15
+  anim 2
+fi
 # let the first minute of the session happen (autostart apps, timers), as a person would see it
 sleep 60
 o after60 $(up) load $(cut -d' ' -f1-3 /proc/loadavg) jobs $(systemctl list-jobs --no-legend | wc -l)
@@ -108,6 +132,33 @@ import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.connect('$W/mon'); ti
 s.sendall(sys.stdin.read().encode()+b'\n'); time.sleep(1); s.close()" 2>/dev/null; }
 shot() { rm -f "$W/q.ppm"; mon "screendump $W/q.ppm"; sleep 1
   python3 -c "from PIL import Image; Image.open('$W/q.ppm').save('$OUT/$1.png')" 2>/dev/null; }
+frames() {   # prefix, count: screendumps as fast as the monitor allows, then how much each frame differs from the last
+  python3 - "$W/mon" "$OUT/$1" "$2" <<'PY' | tee -a "$SUM"
+import socket, sys, time
+from PIL import Image, ImageChops, ImageStat
+mon, pre, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+s = socket.socket(socket.AF_UNIX); s.connect(mon); time.sleep(.2); s.recv(65536)
+t0 = time.time(); names = []
+for i in range(n):
+    p = "/tmp/yb-frame-%d.ppm" % i
+    s.sendall(("screendump %s\n" % p).encode()); time.sleep(.25)
+    try: s.recv(65536)
+    except Exception: pass
+    names.append((p, time.time() - t0))
+s.close(); time.sleep(.5)
+prev = None; out = []
+for i, (p, t) in enumerate(names):
+    try:
+        im = Image.open(p).convert("RGB"); im.save("%s-%d.png" % (pre, i))
+    except Exception as e:
+        out.append("f%d:err" % i); continue
+    if prev is not None:
+        d = ImageStat.Stat(ImageChops.difference(im, prev)).mean
+        out.append("f%d@%.1fs diff=%.2f" % (i, t, sum(d) / 3))
+    prev = im
+print("   frames %s: %s" % (pre.rsplit("/", 1)[-1], " ".join(out)))
+PY
+}
 qstop() {   # clean ACPI shutdown first (journal flush, like closing the VM window with "Power off"), then force
   [ -n "$QPID" ] || return
   mon "system_powerdown"
@@ -118,11 +169,13 @@ run_boot() {   # name, max seconds, qemu args...
   local name=$1 max=$2; shift 2
   local t0 el; t0=$(date +%s)
   qstart "$name" "$@"
-  local next=10
+  local next=10 bs="" sp=""
   while :; do
     el=$(( $(date +%s) - t0 ))
     kill -0 $QPID 2>/dev/null || { say "$name: qemu exited after ${el}s"; break; }
     [ $el -ge $next ] && { shot "$name-$(printf %04d $el)s"; next=$((next + (el < 120 ? 20 : 60))); }
+    if [ -z "$bs" ] && grep -aq 'YB burst' "$OUT/$name-serial.log"; then bs=1; frames "$name-burst" 6; fi
+    if [ -z "$sp" ] && grep -aq 'YB super' "$OUT/$name-serial.log"; then sp=1; mon "sendkey meta_l"; frames "$name-super" 6; mon "sendkey meta_l"; fi
     grep -aq 'YB done' "$OUT/$name-serial.log" && break
     [ $el -ge $max ] && { say "$name: no 'YB done' after ${max}s"; break; }
     sleep 3
@@ -137,10 +190,20 @@ run_boot() {   # name, max seconds, qemu args...
   say "$name: greeter ${g:-none}s | desktop ${d:-none} | wall $(( $(date +%s) - t0 ))s incl. menu+shutdown | $k"
   say "   $(grep -m1 '^YB journal' "$OUT/$name-yb.txt" | cut -c4-)"
   say "   $(grep -m1 '^YB varlog' "$OUT/$name-yb.txt" | cut -c4-)"
+  grep -E '^YB (anim|ext|wallpaper|fix)' "$OUT/$name-yb.txt" | cut -c1-400 | sed 's/^YB /   /' | tee -a "$SUM"
   grep '^YB blame' "$OUT/$name-yb.txt" | head -8 | sed 's/^YB blame/   blame/' | tee -a "$SUM"
 }
 
 # ------------------------------------------------------------------------------------------------ live
+add_anim_fix() {   # root dir: the 0.2.8 animation extension on an older ISO / disk (needs the repo checkout)
+  local X=yathinos/config/includes.chroot/usr/share/gnome-shell/extensions/yathinos-motion@yathinlooops
+  [ -d "$X" ] || X=$(dirname "$0")/anim-fix/yathinos-motion@yathinlooops    # copy for testing before the OS has it
+  [ -d "$X" ] || { say "FAIL fix=anim: no yathinos-motion extension in the checkout"; exit 1; }
+  sudo mkdir -p "$1/usr/share/gnome-shell/extensions" "$1/etc/dconf/db/local.d"
+  sudo cp -r "$X" "$1/usr/share/gnome-shell/extensions/"
+  printf "[org/gnome/shell]\nenabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com', 'ding@rastersoft.com', 'yathinos-quick@yathinlooops', 'yathinos-lock@yathinlooops', 'yathinos-motion@yathinlooops']\n" \
+    | sudo tee "$1/etc/dconf/db/local.d/zz-yb-anim" >/dev/null
+}
 mkprobe_iso() {   # ISO -> $1 (the ISO + /live/zz-yb.squashfs with the probe)
   R=$W/yqa-root; mkdir -p $R/usr/local/sbin $R/etc/systemd/system/multi-user.target.wants
   cp "$W/yb-probe" $R/usr/local/sbin/; cp "$W/yb-probe.service" $R/etc/systemd/system/
@@ -149,6 +212,7 @@ mkprobe_iso() {   # ISO -> $1 (the ISO + /live/zz-yb.squashfs with the probe)
     1|dri2) mkdir -p $R/etc/X11/xorg.conf.d
             printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' > $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf ;;
     sw*)    mkdir -p $R/etc; printf 'LIBGL_ALWAYS_SOFTWARE=1\n' > $R/etc/environment ;;
+    anim)   add_anim_fix $R ;;
   esac
   [ -n "${BOOTPERF_FIX:-}" ] && say "probe ISO: with fix '${BOOTPERF_FIX}'"
   mksquashfs $R "$W/zz-yb.squashfs" -noappend -quiet -all-root
@@ -206,6 +270,7 @@ case "${BOOTPERF_FIX:-}" in
           printf 'Section "Extensions"\n    Option "DRI2" "Disable"\nEndSection\n' | sudo tee $R/etc/X11/xorg.conf.d/10-yathin-vm-graphics.conf >/dev/null ;;
 esac
 case "${BOOTPERF_FIX:-}" in sw*) echo 'LIBGL_ALWAYS_SOFTWARE=1' | sudo tee -a $R/etc/environment >/dev/null ;; esac
+[ "${BOOTPERF_FIX:-}" = anim ] && add_anim_fix $R
 case "${BOOTPERF_FIX:-}" in *novaapi*)
   for f in $R/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstvaapi.so; do [ -e "$f" ] && sudo mv "$f" "$f.off"; done ;; esac
 [ -n "${BOOTPERF_FIX:-}" ] && say "installed disk: with fix '${BOOTPERF_FIX}'"

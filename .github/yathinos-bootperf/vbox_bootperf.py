@@ -76,6 +76,32 @@ def state(name):
     return m.group(1) if m else "?"
 
 
+def frames(name, prefix, count):
+    """Screenshots as fast as VBoxManage takes them, then how much each frame differs from the one before
+    (animated wallpaper / overview animation; 0.00 everywhere = nothing moved)."""
+    t0 = time.time(); shots = []
+    for i in range(count):
+        f = os.path.join(out, f"{prefix}-{i}.png")
+        vbm("controlvm", name, "screenshotpng", f, check=False, quiet=True)
+        shots.append((f, time.time() - t0))
+    try:
+        from PIL import Image, ImageChops, ImageStat
+    except ImportError:
+        say(f"   frames {os.path.basename(prefix)}: {count} shots in {time.time() - t0:.1f}s (no PIL for diffs)")
+        return
+    prev, res = None, []
+    for i, (f, t) in enumerate(shots):
+        try:
+            im = Image.open(f).convert("RGB")
+        except Exception:
+            res.append(f"f{i}:err"); continue
+        if prev is not None and prev.size == im.size:
+            d = ImageStat.Stat(ImageChops.difference(im, prev)).mean
+            res.append(f"f{i}@{t:.1f}s diff={sum(d) / 3:.2f}")
+        prev = im
+    say(f"   frames {os.path.basename(prefix)}: {' '.join(res)}")
+
+
 def boot(name, n, max_s=1800):
     serial = os.path.join(out, f"{name}-serial.log")
     try:
@@ -88,6 +114,7 @@ def boot(name, n, max_s=1800):
         return None
     desktop = greeter = None
     nxt = 15
+    burst = sup = False
     while True:
         el = time.time() - t0
         txt = open(serial, errors="replace").read() if os.path.exists(serial) else ""
@@ -95,6 +122,14 @@ def boot(name, n, max_s=1800):
             greeter = el
         if desktop is None and re.search(r"YB desktop \d", txt):
             desktop = el
+        if not burst and "YB burst" in txt:
+            burst = True
+            frames(name, os.path.join(out, f"{name}-{n}-burst"), 6)
+        if not sup and "YB super" in txt:
+            sup = True
+            vbm("controlvm", name, "keyboardputscancode", "e0", "5b", "e0", "db", check=False, quiet=True)  # Super
+            frames(name, os.path.join(out, f"{name}-{n}-super"), 6)
+            vbm("controlvm", name, "keyboardputscancode", "e0", "5b", "e0", "db", check=False, quiet=True)
         if el >= nxt:
             vbm("controlvm", name, "screenshotpng", os.path.join(out, f"{name}-{n}-{int(el):04d}s.png"), check=False, quiet=True)
             nxt += 30 if el < 300 else 120
@@ -116,6 +151,8 @@ def boot(name, n, max_s=1800):
     d = next((l.split()[2] for l in yb if l.startswith("YB desktop")), "-")
     tm = next((l[8:] for l in yb if l.startswith("YB time")), "")
     say(f"{name} boot {n}: desktop {desktop and round(desktop)}s after Start (guest uptime: greeter {g}s, desktop {d}s) | {tm}")
+    for l in [l for l in yb if re.match(r"YB (anim|ext|wallpaper|fix)", l)]:
+        say("    " + l[3:][:400])
     for l in [l for l in yb if l.startswith("YB blame")][:6]:
         say("    " + l[3:])
     if not yb:

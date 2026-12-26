@@ -1,10 +1,10 @@
 /* Preview engine. Video/sound plays from the original files through the browser's own player
    (streamed from disk, never loaded whole); every frame is drawn through the WebGL compositor,
    and each clip's sound goes through a Web Audio gain (0–300%). */
-import { Renderer } from './render.js?v=2';
-import { drawText } from './effects.js?v=2';
-import { S, layersAt, clipAt, srcTime, speedAt, fadeGain, track, end, duration, outSize } from './model.js?v=2';
-import { MEDIA, url } from './media.js?v=2';
+import { Renderer } from './render.js?v=3';
+import { drawText } from './effects.js?v=3';
+import { S, layersAt, clipAt, srcTime, speedAt, fadeGain, track, end, duration, outSize } from './model.js?v=3';
+import { MEDIA, url } from './media.js?v=3';
 
 export class Player {
   constructor(canvas) {

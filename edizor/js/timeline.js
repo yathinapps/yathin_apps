@@ -1,8 +1,8 @@
 /* Canvas timeline: ruler, tracks, clips with thumbnails / waveforms, playhead, beat markers.
    Drag to move (snaps to clips, playhead and beats), drag edges to trim, click the ruler to seek. */
-import { S, track, end, srcTime, commit, place, trim, clipAt, changed, maxDur } from './model.js?v=2';
-import { MEDIA, thumb, peaksAt } from './media.js?v=2';
-import { getFx } from './effects.js?v=2';
+import { S, track, end, srcTime, commit, place, trim, clipAt, changed, maxDur } from './model.js?v=3';
+import { MEDIA, thumb, peaksAt } from './media.js?v=3';
+import { getFx } from './effects.js?v=3';
 
 const HW = 132, RH = 26, ROWH = { video: 62, audio: 48, text: 34 }, CATC = { beat: '#facc15', style: '#a78bfa', motion: '#38bdf8', transition: '#f472b6', speed: '#fb923c', text: '#34d399' };
 const STEPS = [.1, .25, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];

@@ -1,7 +1,7 @@
 /* Animated hover previews for the effects library. A small second WebGL renderer runs the very same
    effect passes over a built-in sample picture, so every card can show its effect even before a clip is added. */
-import { Renderer } from './render.js?v=2';
-import { getFx, drawText, rampInt } from './effects.js?v=2';
+import { Renderer } from './render.js?v=3';
+import { getFx, drawText, rampInt } from './effects.js?v=3';
 
 const W = 192, H = 108;
 let R = null, glc = null, sample = null, txt = null, comp = null, raf = 0, cur = null;

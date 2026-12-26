@@ -13,7 +13,7 @@
   <meta property="og:title" content="Edizor – free video editor in your browser">
   <meta property="og:description" content="Cut, beat-sync, 250+ effects, text animations and MP4 export. Free, made by Yathin Pedamallu (10) for Yathin Looops.">
   <meta property="og:image" content="https://yathinlooops.pages.dev/edizor/edizor_icon.png">
-  <link rel="stylesheet" href="edizor.css?v=2">
+  <link rel="stylesheet" href="edizor.css?v=3">
   <script type="importmap">{"imports":{"mediabunny":"./lib/mediabunny.min.mjs"}}</script>
 </head>
 <body>
@@ -62,6 +62,7 @@
           <option value="split4">Split screen · 4</option>
         </select></label>
         <label class="field">Transition between added clips<select id="autoTr"><option value="">None (hard cut)</option></select></label>
+        <label class="field only-s">Frame<select id="frame2" aria-label="Fit or fill"><option value="fit">Fit</option><option value="fill">Fill (crop)</option><option value="blur">Fit + blur background</option></select></label>
         <label class="check"><input type="checkbox" id="sortByName"> Sort by file name (else the order you picked)</label>
         <button id="relink" class="wide warn" hidden>🔗 Reconnect files</button>
         <div id="mediaList" class="mlist"></div>
@@ -206,7 +207,7 @@
 <script src="../ya-safe.js"></script>
 <script>window.YA_ACCOUNT={css:"top:auto;right:auto;left:12px;bottom:12px"}</script>
 <script src="../ya-account.js" defer></script>
-<script type="module" src="js/app.js?v=2"></script>
+<script type="module" src="js/app.js?v=3"></script>
 <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-edizor/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("edz_seen")){localStorage.setItem("edz_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
 </body>
 </html>

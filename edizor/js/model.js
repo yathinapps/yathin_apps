@@ -1,7 +1,7 @@
 /* Project model: tracks, clips, edits (split, trim, delete, ripple, move), undo/redo, and the layer list
    that both the preview and the export draw. */
-import { rampInt, rampAt, subRamp, clipPasses, getFx } from './effects.js?v=2';
-import { MEDIA, uid } from './media.js?v=2';
+import { rampInt, rampAt, subRamp, clipPasses, getFx } from './effects.js?v=3';
+import { MEDIA, uid } from './media.js?v=3';
 
 export const ASPECTS = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5] };
 export function blank() {

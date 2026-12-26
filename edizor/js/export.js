@@ -2,11 +2,11 @@
    as the preview, mixes the sound (volume 0–300%, fades, speed), and encodes H.264 + AAC into an MP4
    that streams straight to a file on disk (File System Access) or to OPFS, then downloads. */
 import { Output, Mp4OutputFormat, StreamTarget, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, VideoSampleSink, AudioSampleSink, canEncodeAudio, canEncodeVideo } from 'mediabunny';
-import { Renderer } from './render.js?v=2';
-import { drawText } from './effects.js?v=2';
-import { S, layersAt, srcTime, fadeGain, track, end, duration, outSize } from './model.js?v=2';
-import { MEDIA } from './media.js?v=2';
-import * as store from './store.js?v=2';
+import { Renderer } from './render.js?v=3';
+import { drawText } from './effects.js?v=3';
+import { S, layersAt, srcTime, fadeGain, track, end, duration, outSize } from './model.js?v=3';
+import { MEDIA } from './media.js?v=3';
+import * as store from './store.js?v=3';
 
 const SR = 48000;
 let aacReady = null;

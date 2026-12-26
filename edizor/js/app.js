@@ -1,16 +1,16 @@
 /* Edizor app: panels, inspector, keyboard, autosave, beat sync, Yathin AI and export wiring. */
-import { EFFECTS, CATS, PRESETS, POPULAR, presetFromWords, getFx, FONTS, COUNTS, autoKeys } from './effects.js?v=2';
-import * as FXP from './fxpreview.js?v=2';
-import { analyzeRef } from './reference.js?v=2';
-import { check as exportCheck, exportMp4 } from './export.js?v=2';
-import { S, blank, commit, resetHistory, undo, redo, canUndo, canRedo, onChange, changed, clip, track, trackClips, end, duration, clipAt, appendMedia, newText, splitAt, deleteClips, duplicate, addEffect, addTrack, firstTrack, place, prevAdj, maxDur, srcTime, srcOffset, fmt, ASPECTS, trackFor, newClip } from './model.js?v=2';
-import { MEDIA, addFile, onMedia, kindOf, url, makeProxy, loadProxy, decodeMono, forget, meta, uid } from './media.js?v=2';
-import { Player } from './player.js?v=2';
-import { Timeline } from './timeline.js?v=2';
-import { detectBeats } from './beats.js?v=2';
-import * as store from './store.js?v=2';
-import * as AI from './ai.js?v=2';
-import * as YT from './youtube.js?v=2';
+import { EFFECTS, CATS, PRESETS, POPULAR, presetFromWords, getFx, FONTS, COUNTS, autoKeys } from './effects.js?v=3';
+import * as FXP from './fxpreview.js?v=3';
+import { analyzeRef } from './reference.js?v=3';
+import { check as exportCheck, exportMp4 } from './export.js?v=3';
+import { S, blank, commit, resetHistory, undo, redo, canUndo, canRedo, onChange, changed, clip, track, trackClips, end, duration, clipAt, appendMedia, newText, splitAt, deleteClips, duplicate, addEffect, addTrack, firstTrack, place, prevAdj, maxDur, srcTime, srcOffset, fmt, ASPECTS, trackFor, newClip } from './model.js?v=3';
+import { MEDIA, addFile, onMedia, kindOf, url, makeProxy, loadProxy, decodeMono, forget, meta, uid } from './media.js?v=3';
+import { Player } from './player.js?v=3';
+import { Timeline } from './timeline.js?v=3';
+import { detectBeats } from './beats.js?v=3';
+import * as store from './store.js?v=3';
+import * as AI from './ai.js?v=3';
+import * as YT from './youtube.js?v=3';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -474,8 +474,9 @@ $('#capSw').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 
 // ───────── frame: fit / fill / fit + blurred background (all video clips) ─────────
 function frameMode() { return S.p.bg === 'blur' ? 'blur' : S.p.clips.some(c => !c.text && c.xf && c.xf.fit === 'cover' && !c.xf.cell) ? 'fill' : 'fit' }
+$('#frame2').onchange = e => { $('#frame').value = e.target.value; $('#frame').onchange({ target: $('#frame') }) };
 $('#frame').onchange = e => { const v = e.target.value; S.p.bg = v === 'blur' ? 'blur' : null; for (const c of S.p.clips) { if (c.text || !c.media || (MEDIA.get(c.media) || {}).kind === 'audio' || (c.xf && c.xf.cell)) continue; c.xf = Object.assign({}, c.xf, { fit: v === 'fill' ? 'cover' : 'contain' }) } commit() };
-onChange(() => { $('#frame').value = frameMode() });
+onChange(() => { $('#frame').value = $('#frame2').value = frameMode() });
 
 // ───────── Auto beat: every cut on a beat, and no beat left empty ─────────
 const FR = 1 / 30;
@@ -875,6 +876,8 @@ async function restore() {
     let f = null;
     if (x.opfs) f = await store.opfsFile('edizor-media', x.opfs);
     if (!f && x.handle) { try { if (await x.handle.queryPermission({ mode: 'read' }) === 'granted') f = await x.handle.getFile() } catch (e) { } }
+    // the private copy is stored under its id (no extension), so give it back its real name and type
+    if (f && f.name !== x.name) f = new File([f], x.name, { type: x.type || f.type, lastModified: x.lastModified || Date.now() });
     if (f) { try { const m = await addFile(f, { id: x.id, handle: x.handle, opfs: x.opfs }); if (x.proxy) { m.proxy = x.proxy; await loadProxy(m) } } catch (e) { window.__missing.push(x) } }
     else if (S.p.clips.some(c => c.media === x.id)) window.__missing.push(x);
   }

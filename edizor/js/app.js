@@ -2,6 +2,7 @@
 import { EFFECTS, CATS, PRESETS, POPULAR, presetFromWords, getFx, FONTS, COUNTS, autoKeys } from './effects.js?v=2';
 import * as FXP from './fxpreview.js?v=2';
 import { analyzeRef } from './reference.js?v=2';
+import { check as exportCheck, exportMp4 } from './export.js?v=2';
 import { S, blank, commit, resetHistory, undo, redo, canUndo, canRedo, onChange, changed, clip, track, trackClips, end, duration, clipAt, appendMedia, newText, splitAt, deleteClips, duplicate, addEffect, addTrack, firstTrack, place, prevAdj, maxDur, srcTime, srcOffset, fmt, ASPECTS, trackFor, newClip } from './model.js?v=2';
 import { MEDIA, addFile, onMedia, kindOf, url, makeProxy, loadProxy, decodeMono, forget, meta, uid } from './media.js?v=2';
 import { Player } from './player.js?v=2';
@@ -484,7 +485,7 @@ function snapCuts(tid, beats) {
   for (let i = 1; ; i++) {
     const list = trackClips(tid); if (i >= list.length) break; const a = list[i - 1], b = list[i], bound = b.start, adj = Math.abs(end(a) - b.start) < 1 / 50;
     if (beats.some(x => Math.abs(x - bound) < 1e-4)) continue;
-    const cands = beats.filter(x => x > a.start + .05 && Math.abs(x - bound) <= iv * 1.01).sort((x, y) => Math.abs(x - bound) - Math.abs(y - bound));
+    const cands = beats.filter(x => x >= a.start + Math.min(beatMin(), a.dur) - 1e-6 && Math.abs(x - bound) <= iv * 1.01 && (adj || x >= a.start)).sort((x, y) => (x < bound) - (y < bound) || Math.abs(x - bound) - Math.abs(y - bound)); // prefer moving the cut later (extends the shot, loses nothing)
     const sp = a.speed || 1, canIn = x => !a.ramp && (a.in || 0) >= (x - bound) * sp - 1e-6;
     const t = cands.find(x => x <= bound || !adj || a.dur + (x - bound) <= maxDur(a) + 1e-6 || canIn(x)); if (t == null) { skipped++; continue }
     const d = t - bound; if (adj) { if (d > 0 && a.dur + d > maxDur(a) + 1e-6) a.in = Math.max(0, (a.in || 0) - d * sp); a.dur += d; for (const f of a.fx || []) { const fd = getFx(f.type); if (fd && fd.whole) f.d = a.dur } }
@@ -502,8 +503,8 @@ function autoBeat(every) {
   if (S.p.abBase && S.p.abBase.ids === trackClips(T.id).map(c => c.id).join()) S.p.clips = S.p.clips.filter(c => c.track !== T.id).concat(JSON.parse(S.p.abBase.clips));
   const base = JSON.stringify(trackClips(T.id));
   for (const c of trackClips(T.id)) c.fx = (c.fx || []).filter(f => (getFx(f.type) || {}).cat !== 'beat');   // redo cleanly
-  applyBeats({ every, cut: true, jump: true, fx: [] });
-  const sn = snapCuts(T.id, beats);
+  applyBeats({ every, cut: true, jump: $('#beatJump').checked, fx: [], quiet: 1 });
+  const sn = snapCuts(T.id, beats); barTransitions(every >= 2 ? 'tr_flash' : null);
   let k = 0, hits = 0; const vEnd = trackEnd(T.id);
   beats.forEach((b, i) => {
     if (b >= vEnd - .05) return; const down = i % 4 === 0; if (!down && beatCovered(T, b)) return; const c = clipAt(T.id, b + .001); if (!c) return;
@@ -658,16 +659,19 @@ $('#beatDetect').onclick = () => detect();
 $('#beatClear').onclick = () => { S.p.beats = []; S.p.bpm = 0; commit() };
 $('#beatApply').onclick = async () => {
   if (!(S.p.beats || []).length && !await detect()) return;
-  const fx = $('#beatFx').value; applyBeats({ every: +$('#beatEvery').value, cut: $('#beatCut').checked, jump: $('#beatJump').checked, fx: fx === 'mix' ? PRESETS.hype.beat : fx === 'none' ? [] : [fx] });
+  const fx = $('#beatFx').value; applyBeats({ every: +$('#beatEvery').value, cut: $('#beatCut').checked, jump: $('#beatJump').checked, fx: fx === 'mix' ? PRESETS.hype.beat : fx === 'none' ? [] : [fx], quiet: 1 });
+  if ($('#beatCut').checked && videoTrackClips().length) snapCuts(videoTrackClips()[0].track, S.p.beats);
+  barTransitions($('#beatCut').checked ? 'tr_flash' : null); commit(); toast('🥁 Done: ' + (videoTrackClips().length - 1) + ' cuts on the beats');
 };
 function videoTrackClips() { const t = S.p.tracks.find(t => t.kind === 'video' && trackClips(t.id).length); return t ? trackClips(t.id) : [] }
 function applyBeats(o) {
   const beats = (S.p.beats || []).filter((b, i) => i % Math.max(1, o.every) === 0); if (!beats.length) return 0;
-  let cuts = 0, fxn = 0;
+  let cuts = 0, fxn = 0; const minLen = beatMin();
   if (o.cut) {
     const vt = S.p.tracks.find(t => t.kind === 'video' && trackClips(t.id).length);
     if (vt) for (const c of trackClips(vt.id)) {
-      const inner = beats.filter(b => b > c.start + .15 && b < end(c) - .15); if (!inner.length) continue;
+      // never make a shot shorter than about one beat
+      const inner = []; let last = c.start; for (const b of beats) if (b >= last + minLen && b <= end(c) - minLen) { inner.push(b); last = b } if (!inner.length) continue;
       const m = MEDIA.get(c.media), origIn = c.in, srcSpan = srcOffset(c, c.dur), segs = [c];
       let cur = c; for (const b of inner) { const r = splitClip2(cur, b); if (r) { segs.push(r); cur = r; cuts++ } }
       if (o.jump && m && m.kind === 'video' && m.dur) { // jump through the whole source so every beat shows a new moment
@@ -680,8 +684,17 @@ function applyBeats(o) {
     let c = null; for (const tr of S.p.tracks) { if (tr.kind !== 'video') continue; c = clipAt(tr.id, b + .001); if (c) break } if (!c) return;
     const e = addEffect(c, o.fx[i % o.fx.length], b - c.start); if (e) fxn++;
   });
-  commit(); toast((cuts ? cuts + ' beat cuts' : '') + (cuts && fxn ? ' + ' : '') + (fxn ? fxn + ' beat effects' : '') || 'Nothing to change');
+  if (!o.quiet) commit(); if (!o.quiet) toast((cuts ? cuts + ' beat cuts' : '') + (cuts && fxn ? ' + ' : '') + (fxn ? fxn + ' beat effects' : '') || 'Nothing to change');
   return cuts + fxn;
+}
+function beatGap() { const b = S.p.beats || []; if (b.length < 2) return .5; const g = []; for (let i = 1; i < b.length; i++) g.push(b[i] - b[i - 1]); g.sort((x, y) => x - y); return g[g.length >> 1] }
+function beatMin() { return Math.max(.3, beatGap() * .9) }
+// a style's transition only on cuts that sit on a bar line (every 4th beat), never on every cut; off when the user turns it off
+function barTransitions(type) {
+  const vids = videoTrackClips(); if (!vids.length) return 0; let n = 0; const beats = S.p.beats || [];
+  for (const c of vids) { if (!prevAdj(c)) continue; if (c.tr && c.tr.auto) c.tr = null; if (!type || !$('#beatTr').checked || !getFx(type) || c.tr) continue;
+    const i = beats.findIndex(b => Math.abs(b - c.start) < 1 / 30); if (i >= 0 && i % 4 === 0) { c.tr = { type, d: Math.min(getFx(type).d, beatGap() * .9), auto: 1 }; n++ } }
+  return n;
 }
 function splitClip2(c, t) { const r = splitAt(t, new Set([c.id])); return r[0] || null }
 
@@ -689,12 +702,13 @@ function splitClip2(c, t) { const r = splitAt(t, new Set([c.id])); return r[0] |
 function applyPreset(key, extra = {}) {
   const P = Object.assign({}, PRESETS[key] || PRESETS.hype, extra), vids = () => videoTrackClips();
   if (!vids().length) { toast('Add a video or pictures first.', 3000, 'warn'); return }
-  if ((S.p.beats || []).length && (P.beat && P.beat.length || P.cut)) applyBeats({ every: P.every || 1, cut: !!P.cut, jump: P.jump !== false && !!P.cut, fx: P.beat || [] });
+  if ((S.p.beats || []).length && (P.beat && P.beat.length || P.cut)) applyBeats({ every: P.every || 1, cut: !!P.cut, jump: !!P.cut && $('#beatJump').checked, fx: P.beat || [], quiet: 1 });
+  if ((S.p.beats || []).length && videoTrackClips().length) snapCuts(videoTrackClips()[0].track, S.p.beats);
   for (const c of vids()) {
     if (P.style && getFx(P.style)) addEffect(c, P.style, 0);
     if (P.motion && getFx(P.motion) && c.dur > 1.5) addEffect(c, P.motion, 0);
-    if (P.tr && getFx(P.tr) && prevAdj(c)) c.tr = { type: P.tr, d: getFx(P.tr).d };
   }
+  barTransitions(P.tr);
   if (P.title) addText(P.title, { size: .11, anim: 'pop', y: .45 }, 0, Math.min(3, duration() || 3));
   commit(); toast('✨ ' + (P.name || key) + ' look applied');
 }
@@ -710,12 +724,18 @@ async function applyPopular(key) {
   if (!videoTrackClips().length) { toast('Add videos or pictures first.', 3000, 'warn'); return false }
   if (!(S.p.beats || []).length && beatSources().length) await detect();
   const hasBeats = (S.p.beats || []).length > 0;
-  if (hasBeats) applyBeats({ every: P.cutEvery || 2, cut: true, jump: true, fx: [] });
+  if (hasBeats) applyBeats({ every: P.cutEvery || 2, cut: true, jump: $('#beatJump').checked, fx: [], quiet: 1 });
   if (P.ramp && P.ramp.length) videoTrackClips().forEach((c, i) => fitRamp(c, MEDIA.get(c.media), P.ramp[i % P.ramp.length]));
+  if (P.ramp && P.ramp.length && !$('#beatJump').checked) { // keep the story in order: each shot continues where the last one stopped
+    const vs = videoTrackClips(); for (let i = 1; i < vs.length; i++) { const a = vs[i - 1], b = vs[i]; if (a.media !== b.media) continue; const m = MEDIA.get(b.media); if (!m || m.kind !== 'video') continue;
+      b.in = (a.in || 0) + srcOffset(a, a.dur);
+      // out of video: play this shot at normal speed, and if it still doesn't fit, reuse the end (never shorten a shot = no holes)
+      if (b.in + srcOffset(b, b.dur) > m.dur - .05) { b.ramp = null; b.rampId = null } if (b.in + srcOffset(b, b.dur) > m.dur - .05) b.in = Math.max(0, m.dur - srcOffset(b, b.dur) - .05) } }
   if (hasBeats && videoTrackClips().length) snapCuts(videoTrackClips()[0].track, S.p.beats);
-  if (hasBeats && P.beat && P.beat.length) applyBeats({ every: P.fxEvery || 1, cut: false, fx: P.beat });
+  if (hasBeats && P.beat && P.beat.length) applyBeats({ every: P.fxEvery || 1, cut: false, fx: P.beat, quiet: 1 });
   else if (P.beat && P.beat.length) videoTrackClips().forEach((c, i) => addEffect(c, P.beat[i % P.beat.length], 0));
-  for (const c of videoTrackClips()) { if (P.style && getFx(P.style)) addEffect(c, P.style, 0); if (P.tr && getFx(P.tr) && prevAdj(c)) c.tr = { type: P.tr, d: getFx(P.tr).d } }
+  for (const c of videoTrackClips()) { if (P.style && getFx(P.style)) addEffect(c, P.style, 0) }
+  barTransitions(P.tr || (hasBeats ? 'tr_flash' : null));
   commit(); toast('⚡ ' + P.name + (hasBeats ? ' synced to ' + S.p.beats.length + ' beats' : ' applied (add music to sync it to beats)'), 3500);
   return true;
 }
@@ -806,7 +826,7 @@ let exportCtl = null, lastExport = null;
 $('#exportBtn').onclick = () => { const probs = (window.__exportCheck || (() => []))(); $('#expDlg').showModal(); $('#expMsg').textContent = ''; $('#expDone').hidden = true; $('#expProg').hidden = true; $('#expGo').disabled = false; $('#expSave').hidden = !window.showSaveFilePicker; $('#expLen').textContent = fmt(duration(), true) };
 $('#expClose').onclick = () => { if (exportCtl) exportCtl.abort(); $('#expDlg').close() };
 $('#expGo').onclick = async () => {
-  const { check, exportMp4 } = await import('./export.js?v=2'); const probs = check(); if (probs.length) { $('#expMsg').textContent = probs.join(' '); return }
+  const probs = exportCheck(); if (probs.length) { $('#expMsg').textContent = probs.join(' '); return }
   const res = +document.querySelector('input[name=res]:checked').value, toFile = $('#expToFile') && $('#expToFile').checked && window.showSaveFilePicker && !navigator.webdriver;
   let fileHandle = null;
   if (toFile) { try { fileHandle = await showSaveFilePicker({ suggestedName: (S.p.name || 'edizor').replace(/[\\/:*?"<>|]+/g, '_') + '-' + res + 'p.mp4', types: [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }] }) } catch (e) { if (e.name === 'AbortError') return } }
@@ -868,4 +888,4 @@ openTab(isPhone() ? '' : 'media'); if (isPhone()) document.body.dataset.tab = ''
 restore().then(() => { $('#boot').remove() });
 setTimeout(() => { try { window.YAAccount && YAAccount.mount($('#ya-slot')) } catch (e) { } }, 600);
 // test hook (used by the automated checks; harmless for people)
-window.EDZ = { autoBeat, beatAudit, snapCuts, makeCaptions, beatSlideshow, loadRef, applyRef, getRef: () => REF, autoCaptions, tapNow, finishTap, tap, S, MEDIA, player, tl, applyFx, applyBeats, applyPreset, applyPopular, applyLayout, reorder, importMany, placeMany, detect, importOne, addText, doSplit, commit, undo, redo, COUNTS, getFx, store, EFFECTS, FXP, ui };
+window.EDZ = { exportCheck, autoBeat, beatAudit, snapCuts, makeCaptions, beatSlideshow, loadRef, applyRef, getRef: () => REF, autoCaptions, tapNow, finishTap, tap, S, MEDIA, player, tl, applyFx, applyBeats, applyPreset, applyPopular, applyLayout, reorder, importMany, placeMany, detect, importOne, addText, doSplit, commit, undo, redo, COUNTS, getFx, store, EFFECTS, FXP, ui };

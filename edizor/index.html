@@ -105,7 +105,8 @@
         <label class="field">Effect<select id="beatFx"></select></label>
         <label class="field">Every<select id="beatEvery"><option value="1">beat</option><option value="2" selected>2 beats</option><option value="4">4 beats (each bar)</option></select></label>
         <label class="check"><input type="checkbox" id="beatCut" checked> Cut the video on the beats</label>
-        <label class="check"><input type="checkbox" id="beatJump" checked> Jump to a new moment at each cut</label>
+        <label class="check"><input type="checkbox" id="beatJump"> Jump to a new moment at each cut (skips parts of the video)</label>
+        <label class="check"><input type="checkbox" id="beatTr" checked> Transitions on bar cuts (every 4th beat)</label>
         <button id="beatApply" class="primary wide">🥁 Apply to beats</button>
         <h4>⚡ Auto beat</h4>
         <label class="field">Cuts <output id="beatIntOut">every 2 beats</output><input type="range" id="beatInt" min="0" max="2" step="1" value="1" aria-label="Auto beat intensity"></label>

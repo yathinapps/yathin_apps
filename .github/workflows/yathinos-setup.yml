@@ -99,7 +99,8 @@ jobs:
           Get-ChildItem dist, old | Format-Table FullName, Length
           (Get-Item dist/YathinOSSetup.exe).VersionInfo | Format-List FileDescription, ProductName, FileVersion
           # the setup that is on the release right now, for the before/after download timing
-          Invoke-WebRequest -UseBasicParsing "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/YathinOSSetup.exe" -OutFile old/published.exe -ErrorAction SilentlyContinue
+          # (a 404 throws even with SilentlyContinue: a fresh release has no setup yet)
+          try { Invoke-WebRequest -UseBasicParsing "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/YathinOSSetup.exe" -OutFile old/published.exe } catch { "no setup on the release yet" }
           New-Item -ItemType Directory -Force shots | Out-Null
           "scenario,result,detail" | Set-Content shots/results.csv
 

@@ -68,14 +68,14 @@ jobs:
           Grab "$PWD\shots\yathinai-2.png"
           $p.Kill(); Start-Sleep 3
           # guest chat: click "Continue as guest", ask one question, capture the answer
-          $js = "document.getElementById('lGuest').click();setTimeout(function(){var q=document.getElementById('q');q.focus();q.value='Why is the sky blue? Explain it simply.';q.dispatchEvent(new Event('input',{bubbles:true}));q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));},3000);'ok'"
+          $js = "(function(){var n=0,asked=false,t=setInterval(function(){n++;function vis(id){var e=document.getElementById(id);return e&&e.offsetParent!==null?e:null}var g=vis('lGuest');if(g){g.click();return}var a=vis('ageIn');if(a){a.value='1990-01-01';a.dispatchEvent(new Event('input',{bubbles:true}));a.dispatchEvent(new Event('change',{bubbles:true}));var b=document.getElementById('ageGo');if(b)b.click();return}var q=vis('q');if(q&&!asked){asked=true;q.focus();q.value='Why is the sky blue? Explain it simply.';q.dispatchEvent(new Event('input',{bubbles:true}));setTimeout(function(){var s=document.getElementById('send');if(s)s.click()},600)}if(n>40)clearInterval(t)},1500)})();'ok'"
           $psi = New-Object System.Diagnostics.ProcessStartInfo "$PWD\dist\YathinAI.exe", "--no-install --no-shortcuts --no-update --data-dir `"$dd`" --exit-after 90 --eval `"$js`""
           $psi.UseShellExecute = $false
           $p = [System.Diagnostics.Process]::Start($psi)
           for ($i = 0; $i -lt 60; $i++) { $p.Refresh(); if ($p.MainWindowHandle -ne 0) { break }; Start-Sleep 1 }
           Start-Sleep 2; [W]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
-          Start-Sleep 12; Grab "$PWD\shots\yathinai-3.png"
-          Start-Sleep 15; Grab "$PWD\shots\yathinai-4.png"
+          Start-Sleep 22; Grab "$PWD\shots\yathinai-3.png"
+          Start-Sleep 20; Grab "$PWD\shots\yathinai-4.png"
           Get-Content "$dd\app.log"
           $p.Kill()
       - uses: actions/upload-artifact@v4

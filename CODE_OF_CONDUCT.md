@@ -1,5 +1,7 @@
 # Code of Conduct
 
+Contributions to Yathin Looops are by invitation only. This Code of Conduct applies to invited collaborators and anyone in Yathin Looops spaces.
+
 Yathin Looops follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
 In short: we want this to be a friendly, welcoming place for everyone, including kids.

@@ -2,9 +2,9 @@
 
 Thanks for wanting to help! 🎉
 
-Yathin Looops is a set of free apps, games, Chrome extensions, Yathin AI and Yathin OS, made by **Yathin Pedamallu, a 10-year-old developer**. Everything is free and open source under the [MIT License](LICENSE). The live site is **https://yathinlooops.com/**.
+Yathin Looops is a set of free apps, games, Chrome extensions, Yathin AI and Yathin OS, made by **Yathin Pedamallu, a 10-year-old developer**. The apps are free to use. The code, art and text are © 2026 Yathin Pedamallu / Yathin Looops, **All rights reserved** ([LICENSE](LICENSE)). The live site is **https://yathinlooops.com/**.
 
-New to open source? Look for issues labeled [`good first issue`](https://github.com/yathinapps/yathin_apps/labels/good%20first%20issue) or [`help wanted`](https://github.com/yathinapps/yathin_apps/labels/help%20wanted).
+> **Contributions are by invitation only** (since December 31, 2026). Unsolicited pull requests are closed. If you would like to help, email support@yathinlooops.com. The steps below are for invited collaborators.
 
 ## Run the site on your computer
 
@@ -60,6 +60,6 @@ We'll review it as soon as we can and may suggest small changes. That's normal!
 - **No trackers, no ads, no selling data.** Don't add analytics, ad scripts or anything that follows people around.
 - **Keep it free.** No paywalls, sign-up walls or paid-only features.
 - **Keep it light.** Plain HTML/CSS/JS is preferred. Ask in an issue before adding a big library.
-- **MIT License.** By sending a pull request, you agree your work is shared under the [MIT License](LICENSE). Only add code, images or sounds you're allowed to share.
+- **Ownership.** By sending an invited pull request, you agree that Yathin Pedamallu / Yathin Looops may use, change and publish your contribution as part of Yathin Looops under its All rights reserved license. Only add code, images or sounds you're allowed to share, and keep third-party licenses (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
 Thank you for helping make Yathin Looops better! 💙

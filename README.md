@@ -52,11 +52,11 @@ Made by **Yathin Pedamallu**, a 10-year-old developer. These are independent pro
 
 ## Help build it
 
-Yathin Looops is open source and new helpers are welcome, from first-timers to pros. Read [CONTRIBUTING.md](CONTRIBUTING.md) to run the site locally and send your first pull request, pick a [good first issue](https://github.com/yathinapps/yathin_apps/labels/good%20first%20issue), and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are by invitation only. If you would like to help, email support@yathinlooops.com. Invited collaborators follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License, privacy and changes
 
-- **License:** [MIT](LICENSE), Copyright (c) 2026 Yathin Pedamallu. Third-party libraries in this repo (for example Blockly and the files listed in `edizor/lib/LICENSES.txt`) keep their own licenses.
+- **License:** © 2026 Yathin Pedamallu / Yathin Looops. **All rights reserved** ([LICENSE](LICENSE)). No copying, changing or sharing of Yathin Looops code, art or text without written permission. Third-party parts (fonts, libraries, Electron/Chromium, the open-source Linux parts of Yathin OS) keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Copies published under MIT before December 31, 2026 stay MIT for whoever got them.
 - **Privacy:** what each app keeps and how to delete it: https://yathinlooops.pages.dev/privacy/
 - **Changelog:** recent releases: https://yathinlooops.pages.dev/changelog/
 - **Check a download:** SHA-256 fingerprints for Yathin OS files: https://yathinlooops.pages.dev/os/#verify

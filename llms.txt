@@ -21,5 +21,5 @@
 - [Privacy](https://yathinlooops.pages.dev/privacy/): what each app keeps on your device and on the Yathin AI server, and how to delete it (no ads, no selling data)
 - [FAQ](https://yathinlooops.pages.dev/faq/): is it free, is it safe, who made it, accounts, Yathin AI+ prices ($5.99/mo, $55.99/yr; No limits $15.99 one-time; checkout still in Stripe test mode) and limits, Windows SmartScreen, SHA-256/VirusTotal, installing Yathin OS, privacy, deleting data, feedback, guest publishing
 - [Changelog](https://yathinlooops.pages.dev/changelog/): recent releases (Yathin OS 0.2.5-0.2.9, Edizor, Cue Prism 1.0.6, FaceVoice Cursor, Magic Cursor, Yathin AI)
-- [Source code](https://github.com/yathinapps/yathin_apps): MIT license, made by Yathin Pedamallu, a 10-year-old developer
+- License: © 2026 Yathin Looops, all rights reserved (code, art and text owned by Yathin Pedamallu, a 10-year-old developer)
 - [Sitemap](https://yathinlooops.pages.dev/sitemap.xml)

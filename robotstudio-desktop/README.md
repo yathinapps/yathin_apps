@@ -3,7 +3,7 @@
 The real Windows app of [Robot Studio](https://yathinlooops.com/yathinai/robot/studio/), made by Yathin Pedamallu,
 a 10-year-old developer, as part of Yathin Looops.
 
-- Built with Electron (MIT). Robot Studio's files are bundled inside the app (`node bundle.js` copies them into `site/`),
+- Built with Electron (MIT, third-party). Robot Studio itself is © 2026 Yathin Looops, all rights reserved. Robot Studio's files are bundled inside the app (`node bundle.js` copies them into `site/`),
   served at their normal address so saved programs, Yathin AI and sign-in work the same as on the website.
 - Its own engine gives USB (Web Serial, WebUSB, WebHID) and Bluetooth (Web Bluetooth) robots, with an in-app picker
   (`preload.js`) for the device-chooser events (`select-serial-port`, `select-usb-device`, `select-hid-device`,

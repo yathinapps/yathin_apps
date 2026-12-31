@@ -1,21 +1,31 @@
-MIT License
+Yathin Looops — All Rights Reserved
 
-Copyright (c) 2026 Yathin Pedamallu
+Copyright (c) 2026 Yathin Pedamallu / Yathin Looops. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The original code, art, images, sounds, videos, text and other content in this
+repository and on https://yathinlooops.com/ ("Yathin Looops content") are the
+property of Yathin Pedamallu / Yathin Looops.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+No permission is granted to copy, modify, merge, publish, distribute,
+sublicense, sell, or create derivative works of Yathin Looops content, in whole
+or in part, without prior written permission from the copyright holder.
+
+You may use the free apps, games and downloads published by Yathin Looops for
+their intended purpose, and download official builds from the official Yathin
+Looops website and its official download pages.
+
+Third-party components in this repository (fonts, vendored libraries,
+Electron/Chromium parts, Blockly, and the open-source Linux components used to
+build Yathin OS, among others) are NOT covered by this notice. They keep their
+own licenses. Files derived from GPL-licensed code stay under the GPL. See
+THIRD-PARTY-NOTICES.md.
+
+Copies of this repository that were published under the MIT License before
+December 31, 2026 remain under the MIT License for whoever received them. This
+notice applies to Yathin Looops content from December 31, 2026 onward.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+Permission requests and questions: support@yathinlooops.com

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Robot Studio: block coding for real robots. Made by Yathin Pedamallu, a 10-year-old developer.",
   "author": "Yathin Pedamallu (Yathin Looops)",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "private": true,
   "main": "main.js",
   "scripts": {

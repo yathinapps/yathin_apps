@@ -1,0 +1,165 @@
+name: Store packages + screenshots (Yathin AI, FaceVoice Cursor)
+# Builds the Microsoft Store MSIX for Yathin AI and FaceVoice Cursor (identities in store/identities.json)
+# and takes real screenshots of each app running on a Windows runner. Artifacts only: <Exe>-msix-x64 and
+# <app>-store-shots. Nothing is published to a release. Created by Yathin Pedamallu.
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: comma list (yathinai,facevoice)
+        required: false
+        default: "yathinai,facevoice"
+permissions:
+  contents: read
+jobs:
+  yathinai:
+    if: contains(inputs.apps || 'yathinai,facevoice', 'yathinai')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            yathinai-windows
+            store
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Screen 1920x1080
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3
+      - name: Build YathinAI.exe
+        run: |
+          $b = 1000 + [int]$env:GITHUB_RUN_NUMBER + 500
+          (Get-Content yathinai-windows/src/BuildInfo.cs -Raw) -replace 'Build = \d+;', "Build = $b;" | Set-Content -NoNewline yathinai-windows/src/BuildInfo.cs
+          dotnet build yathinai-windows/src/YathinAI.csproj -c Release -o out "-p:Version=1.0.$b" | Out-Host
+          if ($LASTEXITCODE) { throw "build failed" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item out/YathinAI.exe dist/
+      - name: Pack MSIX (Store build: no self-install, no shortcuts, no self-update)
+        shell: bash
+        run: |
+          python -m pip install -U pillow
+          python store/make_msix.py yathinai YathinAI yathinai-windows/src/yathinai.ico "Yathin AI" "Chat with Yathin AI, made by a 10-year-old developer." no x64 "$((${{ github.run_number }} + 100))" "--no-install --no-shortcuts --no-update" no
+      - name: Screenshots of the app window
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class W { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }
+          "@
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "screen $($s.Width)x$($s.Height)"
+          $dd = "$env:RUNNER_TEMP\yai-data"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "$PWD\dist\YathinAI.exe", "--no-install --no-shortcuts --no-update --data-dir `"$dd`" --exit-after 90 --screenshot `"$PWD\shots\yathinai-page.png`""
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          for ($i = 0; $i -lt 60; $i++) { $p.Refresh(); if ($p.MainWindowHandle -ne 0 -and (Select-String -Path "$dd\app.log" -Pattern 'page probe:' -Quiet -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
+          [W]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Start-Sleep 15
+          function Grab($f) { $bmp = New-Object System.Drawing.Bitmap $s.Width, $s.Height; [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save($f) }
+          Grab "$PWD\shots\yathinai-1.png"
+          Start-Sleep 8
+          Grab "$PWD\shots\yathinai-2.png"
+          Get-Content "$dd\app.log"
+          $p.Kill()
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YathinAI-msix-x64
+          path: dist/*.msix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yathinai-store-shots
+          path: shots/
+
+  facevoice:
+    if: contains(inputs.apps || 'yathinai,facevoice', 'facevoice')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            facevoice-windows
+            store
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Screen 1920x1080
+        continue-on-error: true
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3
+      - name: Install packages
+        run: python -m pip install -U pyinstaller opencv-python mediapipe vosk sounddevice numpy pynput pillow
+      - name: Download models
+        shell: bash
+        run: |
+          set -e
+          mkdir -p models
+          curl -fsSL -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+          curl -fsSL -o vosk.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          python -m zipfile -e vosk.zip models
+      - name: Build exe
+        run: python -m PyInstaller --onefile --noconsole --noupx --name FaceVoiceCursor --icon facevoice-windows/FaceVoiceCursor.ico --add-data "facevoice-windows/FaceVoiceCursor.ico;." --add-data "models;models" --add-data "facevoice-windows/testdata;testdata" --collect-all mediapipe --collect-all vosk --collect-all sounddevice --collect-binaries _sounddevice_data --collect-data _sounddevice_data --hidden-import pynput.keyboard._win32 --hidden-import pynput.mouse._win32 facevoice-windows/facevoice_cursor.pyw
+      - name: Self test
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "selftest.txt"
+          $p = Start-Process -FilePath "dist\FaceVoiceCursor.exe" -ArgumentList "--selftest", "`"$out`"" -Wait -PassThru
+          Get-Content $out
+          if ((Get-Content $out -TotalCount 1).Trim() -ne "OK" -or $p.ExitCode -ne 0) { exit 1 }
+      - name: Pack MSIX
+        shell: bash
+        run: python store/make_msix.py facevoice FaceVoiceCursor facevoice-windows/FaceVoiceCursor.ico "FaceVoice Cursor" "Move the mouse with your face and control your PC with your voice." yes x64 "$((${{ github.run_number }} + 100))" "" yes
+      - name: Screenshots (the real app; the runner has no camera, so a photo from testdata stands in for the webcam)
+        shell: python
+        run: |
+          import os, sys, json, time, threading, importlib.machinery, importlib.util
+          import cv2, numpy as np
+          from PIL import ImageGrab
+          os.makedirs("shots", exist_ok=True)
+          src = "facevoice-windows/facevoice_cursor.pyw"
+          # models next to the script, where resource_path() looks when not frozen
+          import shutil; shutil.copytree("models", "facevoice-windows/models", dirs_exist_ok=True)
+          d = os.path.join(os.environ["LOCALAPPDATA"], "FaceVoiceCursor"); os.makedirs(d, exist_ok=True)
+          json.dump({"show_mesh": True}, open(os.path.join(d, "settings.json"), "w"))
+          loader = importlib.machinery.SourceFileLoader("fvc", src)
+          spec = importlib.util.spec_from_loader("fvc", loader); M = importlib.util.module_from_spec(spec); loader.exec_module(M)
+          img = cv2.imread("facevoice-windows/testdata/m1_open.jpg")
+          h, w = img.shape[:2]; sc = 480 / h
+          img = cv2.resize(img, (int(w * sc), 480))
+          if img.shape[1] < 640: img = cv2.copyMakeBorder(img, 0, 0, (640 - img.shape[1]) // 2, 640 - img.shape[1] - (640 - img.shape[1]) // 2, cv2.BORDER_REPLICATE)
+          else: x = (img.shape[1] - 640) // 2; img = img[:, x:x + 640]
+          class FakeCam:
+              def isOpened(self): return True
+              def read(self): time.sleep(1 / 30); return True, img.copy()
+              def set(self, *a): return True
+              def get(self, k): return 0
+              def release(self): pass
+          M.open_camera = lambda cv2_, idx: FakeCam()
+          app = M.App()
+          r = app.root
+          def shot(n): ImageGrab.grab(all_screens=False).save(f"shots/facevoice-{n}.png"); print("shot", n)
+          r.after(3000, lambda: shot(1))
+          r.after(4000, app.toggle_run)
+          r.after(16000, lambda: shot(2))
+          r.after(22000, lambda: shot(3))
+          r.after(24000, lambda: os._exit(0))
+          app.run()
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FaceVoiceCursor-msix-x64
+          path: dist/*.msix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: facevoice-store-shots
+          path: shots/

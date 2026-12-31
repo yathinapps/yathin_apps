@@ -144,6 +144,7 @@ async function smoke(win) {
     await new Promise(r => wc.isLoading() ? wc.once("did-finish-load", r) : r());
     for (let i = 0; i < 40 && !(await js("!!(window.Blockly && document.querySelector('.blocklySvg'))")); i++) await sleep(500);
     await sleep(2500);
+    await js("(document.getElementById('rClose') || {click(){}}).click()", true); await sleep(600);   // first-visit "Which robot?" dialog: keep the Simulator
     R.page = await js(`({ url: location.href, title: document.title, blockly: !!window.Blockly, blocks: document.querySelectorAll('.blocklyDraggable').length,
       serial: !!navigator.serial, bluetooth: !!navigator.bluetooth, usb: !!navigator.usb, hid: !!navigator.hid, app: !!window.yaiApp,
       getApp: (document.getElementById('getAppBtn')||{style:{}}).style.display, bundled: performance.getEntriesByType('resource').filter(e => e.name.includes('/robot/studio/')).length })`);
@@ -152,9 +153,12 @@ async function smoke(win) {
     await js("document.getElementById('run').click()", true); await sleep(3500); await shot("2-running"); await js("document.getElementById('stop').click()", true);
     // USB robot picker (Web Serial -> select-serial-port -> in-app picker)
     smokeHold = true;
+    await js("(function(){ const m = document.getElementById('mode'); m.value = 'serial'; m.dispatchEvent(new Event('change', { bubbles: true })) })()", true); await sleep(500);
     const serialP = js("navigator.serial.requestPort().then(p => 'picked', e => 'rejected: ' + e.name + ': ' + e.message)", true);
     await sleep(2000); R.steps.serialPickerShown = !!(pick && pick.kind === "serial"); R.steps.serialPorts = pick ? pick.items.map(view) : null;
+    R.steps.pickerOnTop = await js("(() => { const h = document.querySelector('rs-robot-picker'); const d = h && h.shadowRoot.querySelector('dialog'); return !!(d && d.open && d.matches(':modal')) })()");
     await shot("3-usb-picker"); closePick(null); R.steps.serial = await serialP;
+    await js("(function(){ const m = document.getElementById('mode'); m.value = 'sim'; m.dispatchEvent(new Event('change', { bubbles: true })) })()", true); await sleep(500);
     smokeHold = 1500;
     // Bluetooth (the runner has no radio: Chromium answers "adapter not available"; with a radio the picker opens)
     R.steps.bluetooth = await Promise.race([js("navigator.bluetooth.requestDevice({ acceptAllDevices: true }).then(d => 'picked', e => 'rejected: ' + e.name + ': ' + e.message)", true), sleep(20000).then(() => "no answer in 20 s")]);
@@ -165,9 +169,14 @@ async function smoke(win) {
     await js("document.querySelector('[data-p=pyP]').click()", true); await sleep(1200); await shot("4-code");
     await js("document.querySelector('[data-p=stageP]').click()", true); await sleep(2000); await shot("5-stage");
     await js("document.querySelector('[data-p=simP]').click()", true);
-    await js("document.getElementById('aiBtn').click()", true); await sleep(1500); await shot("6-ai-helper");
+    await js("document.getElementById('aiBtn').click()", true); await sleep(1500);
+    // the AI helper still asks Yathin AI online (guest): explain the program
+    await js("[...document.querySelectorAll('.aih-chip')].find(b => /Explain/.test(b.textContent)).click()", true);
+    for (let i = 0; i < 40; i++) { await sleep(1000); R.steps.ai = await js("(document.querySelector('.aih-log') || {}).innerText || ''"); if (R.steps.ai.length > 60 && !/is thinking/i.test(R.steps.ai)) break }
+    R.steps.ai = R.steps.ai.slice(0, 600);
+    await shot("6-ai-helper");
     R.pickers = smokeLog.pickers;
-    R.ok = !!(R.page.blockly && R.page.serial && R.page.bluetooth && R.steps.serialPickerShown && /^rejected: NotFoundError/.test(R.steps.serial));
+    R.ok = !!(R.page.blockly && R.page.serial && R.page.bluetooth && R.steps.serialPickerShown && R.steps.pickerOnTop && /^rejected: NotFoundError/.test(R.steps.serial));
     finish(R.ok ? 0 : 1);
   } catch (e) { R.error = String(e && e.stack || e); finish(2) }
 }

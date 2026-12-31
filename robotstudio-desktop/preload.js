@@ -12,8 +12,9 @@ const TEXT = {
 };
 const CSS = `
 :host{all:initial}
-.bg{position:fixed;inset:0;background:rgba(29,27,32,.45);display:flex;align-items:center;justify-content:center;z-index:2147483647;font:400 15px/22px "Roboto","Segoe UI",system-ui,sans-serif;color:#1d1b20}
-.card{background:#fef7ff;border-radius:28px;width:min(480px,92vw);max-height:80vh;display:flex;flex-direction:column;padding:24px;box-shadow:0 8px 32px rgba(0,0,0,.28)}
+.bg{border:0;padding:0;background:transparent;max-width:none;max-height:none;overflow:visible;font:400 15px/22px "Roboto","Segoe UI",system-ui,sans-serif;color:#1d1b20}
+.bg::backdrop{background:rgba(29,27,32,.45)}
+.card{background:#fef7ff;border-radius:28px;width:min(480px,92vw);max-height:80vh;display:flex;flex-direction:column;padding:24px;box-shadow:0 8px 32px rgba(0,0,0,.28);box-sizing:border-box}
 h2{margin:0 0 6px;font:500 22px/28px inherit;font-family:inherit}
 .hint{margin:0 0 14px;color:#49454f;font-size:14px}
 ul{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:72px;border-radius:16px;background:#f3edf7}
@@ -54,14 +55,16 @@ function show(m) {
   cur = { id: m.id, kind: m.kind, items: m.items || [], sel: (m.items && m.items.length === 1) ? m.items[0].id : null };
   host = document.createElement("rs-robot-picker");
   const root = host.attachShadow({ mode: "open" }), st = el("style"); st.textContent = CSS;
-  const bg = el("div", "bg"), card = el("div", "card");
+  const bg = el("dialog", "bg"), card = el("div", "card");   // a modal <dialog> sits above the page's own open dialogs
   card.setAttribute("role", "dialog"); card.setAttribute("aria-label", TEXT[m.kind].title);
   card.append(el("h2", "", TEXT[m.kind].title), el("p", "hint", "Choose it below, then press Connect. Robot Studio remembers it for next time."), el("ul"));
   const row = el("div", "row"), no = el("button", "", "Cancel"), yes = el("button", "pri", "Connect");
   no.onclick = () => choose(true); yes.onclick = () => choose();
   row.append(no, yes); card.append(row); bg.append(card); root.append(st, bg);
   bg.addEventListener("click", e => { if (e.target === bg) choose(true) });
+  bg.addEventListener("cancel", e => { e.preventDefault(); choose(true) });
   (document.body || document.documentElement).append(host);
+  try { bg.showModal() } catch (e) { bg.setAttribute("open", "") }
   addEventListener("keydown", key, true);
   draw();
 }

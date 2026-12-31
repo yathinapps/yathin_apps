@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+<script>/*yl-move*/if(location.hostname==="yathinlooops.pages.dev"&&window.top===window.self&&!/^\/(focusshield(\/|$)|yathinai\/(prism|app)-signin)/.test(location.pathname))location.replace("https://yathinlooops.com"+location.pathname+location.search+location.hash);</script>
+<script>/^#yl-migrate=/.test(location.hash)&&document.write('<script src="/migrate.js?v=1"><\/script>')</script>
+<script>/* Face Decorator: Yathin AI (no key) is the default brain for someone who hasn't picked one yet; the AI switch on the page changes it */try{if(!localStorage.getItem("ya-engine")){localStorage.setItem("ya-engine","yathin");localStorage.setItem("ya-engine-asked","1")}}catch(e){}window.YAI_APP="facedecorator";</script>
+<script src="../yai-brain.js?v=16"></script><script src="../ya-safe.js?v=2"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Face Decorator – Free AI face filters, live on your camera</title>
+    <meta name="description" content="Face Decorator is free: type what you want on your face, like cat ears, a crown or rainbow face paint, and see it follow your face live on camera. Take photos and download them. Made by Yathin Pedamallu." />
+    <link rel="canonical" href="https://yathinlooops.com/facedecorator/" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400&display=swap" />
+    <link rel="stylesheet" href="../hark.css" />
+    <link rel="stylesheet" href="../hark-hero.css" />
+    <meta property="og:title" content="Face Decorator – What do you want on your face?" />
+    <meta property="og:description" content="Type cat ears, a crown or rainbow face paint and see it on your face live. Snap photos and download them. Free, made by Yathin Pedamallu." />
+    <meta property="og:url" content="https://yathinlooops.com/facedecorator/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Yathin Looops" />
+    <meta property="og:image" content="https://yathinlooops.com/facedecorator/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#a855f7"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Face Decorator">
+    <style>
+      :root { --x-grad: linear-gradient(90deg, #a855f7, #ec4899, #f97316); --x-on-grad: #fff; --sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; --mono: "Geist Mono", ui-monospace, monospace; --x-card: light-dark(#fff, #1c1c1e); }
+      .nav.glass { background: rgba(29, 29, 31, 0.9); border-color: rgba(255, 255, 255, 0.08); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); border-radius: var(--r-pill); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+      .nav .seg { background: transparent; }
+      .nav .seg a { color: #d1d1d6; }
+      .nav .seg a:hover { color: #fff; }
+      .nav .seg a[aria-current="true"] { background-color: #ec4899; background-image: var(--x-grad); color: var(--x-on-grad); }
+      .nav .theme-btn { background: rgba(255, 255, 255, 0.12); color: #f5f5f7; }
+      .nav :focus-visible { outline-color: #f5f5f7; }
+      .x-navicon { width: 28px; height: 28px; border-radius: 8px; flex: none; margin-left: 4px; }
+      .hero { border-radius: 36px; background-image: radial-gradient(circle at 82% 18%, #f97316 0%, transparent 45%), linear-gradient(135deg, #3b0764 0%, #7e22ce 40%, #be185d 75%, #9a3412 100%) !important; background-size: cover; padding-top: 112px; }
+      .hero::after { background: linear-gradient(to top right, rgb(24 8 30 / 0.7) 0%, rgb(24 8 30 / 0.3) 45%, transparent 75%); }
+      .x-icon { position: absolute; top: clamp(16px, 2.4vw, 24px); left: clamp(16px, 2.4vw, 24px); width: 88px; height: 88px; border-radius: var(--r-l); background: var(--hero-glass); border: 1px solid var(--hero-glass-stroke); display: grid; place-items: center; z-index: 2; }
+      .x-icon img { width: 68px; height: 68px; object-fit: contain; border-radius: 16px; }
+      .hero h1.x-h1 { display: grid; gap: 2px; font-weight: var(--weight-bold); font-size: clamp(44px, 7.5vw, 84px); line-height: 1.02; letter-spacing: -0.02em; }
+      .x-h1__sub { color: #fff; font-size: 0.62em; font-weight: var(--weight-medium); }
+      .x-title { color: #f9a8d4; background: linear-gradient(90deg, #d8b4fe, #f9a8d4, #fdba74); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-bottom: 0.06em; }
+      .hero > .callout { background: rgba(255, 255, 255, 0.96); box-shadow: 0 4px 16px #1d1d1f1f; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 28px; color: #1d1d1f; color-scheme: light; padding: 18px 20px 20px; gap: 12px; }
+      .hero > .callout .callout__head, .hero > .callout .fineprint { color: #636366; }
+      @media (max-width: 760px) { .hero__copy { padding-top: 140px; } }
+      html { scroll-behavior: auto; }
+      .callout, .hero__eyebrow { -webkit-backdrop-filter: none; backdrop-filter: none; }
+      .hero__eyebrow { background: rgb(24 8 30 / 0.62); }
+      .x-go, .x-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 8px 18px; border-radius: var(--r-pill); font: var(--type-label); font-weight: var(--weight-medium); cursor: pointer; text-decoration: none; border: 1px solid var(--stroke-primary); background: var(--x-card); color: var(--text-primary); }
+      .x-go { background-color: #ec4899; background-image: var(--x-grad); color: var(--x-on-grad); border-color: transparent; }
+      .x-go:hover, .x-ghost:hover { box-shadow: inset 0 0 0 100px var(--hover-wash); }
+      .x-go:disabled, .x-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+      .x-go:focus-visible, .x-ghost:focus-visible, .chip:focus-visible { outline: 2px solid #ec4899; outline-offset: 2px; }
+      .x-panel { display: grid; gap: 18px; padding: clamp(16px, 3vw, 26px); background: var(--x-card); border: 1px solid var(--stroke-secondary); border-radius: 24px; }
+      .x-label { font: var(--type-label); font-weight: var(--weight-medium); }
+      .x-input { min-height: var(--tap); padding: 8px 14px; border-radius: var(--r-s); border: 1px solid var(--stroke-primary); background: var(--fill-primary-on); color: var(--text-primary); font: var(--type-body); width: 100%; }
+      .x-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .x-row .x-input { flex: 1 1 240px; }
+      .x-seg { justify-self: start; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--fill-tertiary); }
+      .x-seg button { all: unset; cursor: pointer; padding: 8px 14px; border-radius: var(--r-pill); font: var(--type-label); font-weight: var(--weight-medium); }
+      .x-seg button[aria-pressed="true"] { background-color: #ec4899; background-image: var(--x-grad); color: #fff; }
+      .x-seg button:focus-visible { outline: 2px solid #ec4899; }
+      [hidden] { display: none !important; }
+      .x-error { margin: 0; padding: 12px 16px; border-radius: var(--r-m); border: 1px solid var(--fill-system-red); color: var(--text-primary); font: var(--type-label); }
+      .x-note { margin: 0; font: var(--type-small); color: var(--text-secondary); min-height: 1.4em; }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      button.chip { cursor: pointer; border: 1px solid var(--stroke-secondary); font: inherit; }
+      /* camera stage */
+      .stage { position: relative; border-radius: 22px; overflow: hidden; background: #0b0b0f; min-height: 260px; display: grid; place-items: center; }
+      .stage canvas { display: block; width: 100%; height: auto; max-height: 72vh; object-fit: contain; }
+      .stage video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+      .start { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 40px 20px; color: #f5f5f7; }
+      .start .big { font-size: 56px; line-height: 1; }
+      .start p { margin: 0; max-width: 420px; color: #d1d1d6; }
+      .badge-on { position: absolute; left: 12px; top: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 13px; font-weight: 500; pointer-events: none; }
+      .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(90px, 22vw, 180px); font-weight: 700; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.5); pointer-events: none; }
+      .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+      .flash.on { opacity: 0.85; transition: none; }
+      .shutter { width: 68px; height: 68px; border-radius: 50%; border: 4px solid var(--stroke-primary); background: var(--x-grad); cursor: pointer; font-size: 26px; color: #fff; display: grid; place-items: center; }
+      .shutter:disabled { opacity: 0.45; cursor: not-allowed; }
+      .shutter:focus-visible { outline: 3px solid #ec4899; outline-offset: 3px; }
+      .toggle { display: inline-flex; align-items: center; gap: 8px; font: var(--type-label); cursor: pointer; }
+      .toggle input { width: 20px; height: 20px; accent-color: #ec4899; }
+      /* gallery */
+      .gal { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+      .shot { flex: none; width: 180px; display: grid; gap: 8px; padding: 8px; border-radius: 18px; background: var(--x-card); border: 1px solid var(--stroke-secondary); scroll-snap-align: start; }
+      .shot img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: #000; }
+      .shot .x-row { gap: 6px; }
+      .shot .x-go, .shot .x-ghost { min-height: 36px; padding: 4px 12px; flex: 1; }
+      .empty { padding: 22px; border-radius: 20px; border: 1px dashed var(--stroke-primary); color: var(--text-secondary); text-align: center; }
+    </style>
+<script>/* Gemini thinking-level fallback: if the model rejects a thinking level, retry with low, then with none */(function(){var f=window.fetch;if(!f||f.__ya)return;function nf(u,o){var url=String(u&&u.url||u);if(url.indexOf("generativelanguage.googleapis.com")<0||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return f.apply(this,arguments);var self=this;return f.call(self,u,o).then(function(r){if(r.status!==400)return r;return r.clone().text().then(function(t){if(!/thinking/i.test(t))return r;var b=JSON.parse(o.body),g=b.generationConfig||{};var lv=g.thinkingConfig&&g.thinkingConfig.thinkingLevel;if(lv&&lv!=="low"){g.thinkingConfig={thinkingLevel:"low"};}else{delete g.thinkingConfig;}var o2=Object.assign({},o,{body:JSON.stringify(b)});return nf.call(self,u,o2);});});}nf.__ya=1;window.fetch=nf;})();</script>
+<script src="/looops-feedback.js" data-app="Face Decorator" async></script>
+  </head>
+  <body>
+    <div class="page" id="top">
+      <header class="nav glass" data-auto></header>
+      <main class="main">
+        <section class="hero">
+          <div class="x-icon"><img src="icon-192.png" alt="Face Decorator app icon" /></div>
+          <div class="hero__copy">
+            <p class="hero__eyebrow">Free · Yathin AI or Gemini · Created by Yathin Pedamallu</p>
+            <h1 class="x-h1"><span class="x-title">Face Decorator</span><span class="x-h1__sub">silly faces, live</span></h1>
+            <p class="hero__sub">Type what you want on your face. Cat ears, a crown, rainbow face paint. It sticks to your face as you move. Then snap a photo.</p>
+          </div>
+          <aside class="callout" aria-label="Get started">
+            <p class="callout__head">Get started</p>
+            <p class="callout__lead"><strong>Your camera, your ideas.</strong> Turn on the camera, ask for a look, and take photos you can download.</p>
+            <div class="links"><a class="x-go" href="#decorate">Decorate my face</a></div>
+            <p class="fineprint">Your camera picture stays on your device. Only the words you type go to the AI.</p>
+          </aside>
+        </section>
+
+        <section class="section" id="decorate" data-nav="Decorate">
+          <div class="head">
+            <h2>What do you want on your face?</h2>
+            <p class="head__sub">Turn on the camera, then type an idea or tap one below.</p>
+          </div>
+          <div class="x-panel">
+            <div class="stage" id="stage">
+              <video id="video" playsinline muted autoplay></video>
+              <canvas id="canvas" hidden aria-label="Your camera with decorations"></canvas>
+              <div class="start" id="startBox">
+                <div class="big" aria-hidden="true">🤳</div>
+                <button class="x-go" type="button" id="start">Start camera</button>
+                <p>Your browser will ask to use the camera. The picture never leaves your device.</p>
+              </div>
+              <span class="badge-on" id="faceBadge" hidden></span>
+              <div class="count" id="count" hidden aria-live="assertive"></div>
+              <div class="flash" id="flash"></div>
+            </div>
+            <p class="x-error" id="camError" role="alert" hidden></p>
+
+            <form id="form" class="x-row" autocomplete="off">
+              <label class="x-label" for="ask" style="flex-basis:100%">What do you want on your face?</label>
+              <input class="x-input" id="ask" maxlength="140" placeholder="e.g. pirate eye patch and a crown" enterkeyhint="go" />
+              <button class="x-go" type="submit" id="go">✨ Decorate</button>
+            </form>
+            <div>
+              <p class="x-label" style="margin:0 0 8px">Quick ideas (instant, no AI needed)</p>
+              <div class="chips" id="presets"></div>
+            </div>
+            <p class="x-note" id="note" role="status"></p>
+
+            <div class="x-row" style="justify-content:center;gap:14px">
+              <button class="x-ghost" type="button" id="clear">Clear decorations</button>
+              <button class="shutter" type="button" id="snap" aria-label="Take photo" disabled>📸</button>
+              <label class="toggle"><input type="checkbox" id="timer" /> 3-second timer</label>
+            </div>
+
+            <div style="display:grid;gap:8px">
+              <span class="x-label" id="aiLabel">AI for typed ideas</span>
+              <div class="x-seg" role="group" aria-labelledby="aiLabel">
+                <button type="button" id="useYai" aria-pressed="true">Yathin AI (no key)</button>
+                <button type="button" id="useGem" aria-pressed="false">Gemini (my key)</button>
+              </div>
+              <div id="keyBox" hidden style="display:grid;gap:8px">
+                <label class="x-label" for="key">Gemini API key</label>
+                <div class="x-row">
+                  <input class="x-input" id="key" type="password" autocomplete="off" placeholder="Paste your key" style="max-width:420px" />
+                  <button class="x-ghost" type="button" id="forget">Forget key</button>
+                </div>
+                <p class="fineprint">Get a free key at <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. It's saved on this device only.</p>
+              </div>
+              <p class="fineprint">If the AI is busy, Face Decorator uses its built-in decorations instead.</p>
+            </div>
+            <div class="x-row"><button class="x-ghost" type="button" id="stop" hidden>Turn camera off</button></div>
+          </div>
+        </section>
+
+        <section class="section" id="photos" data-nav="Photos">
+          <div class="head">
+            <h2>Your photos</h2>
+            <p class="head__sub">Photos stay on this page until you close it. Download the ones you want to keep.</p>
+          </div>
+          <div class="x-row" style="margin-bottom:12px"><button class="x-go" type="button" id="dlAll" hidden>Download all</button><button class="x-ghost" type="button" id="delAll" hidden>Delete all</button></div>
+          <div id="gallery"><div class="empty">No photos yet. Press 📸 to take one.</div></div>
+        </section>
+
+        <section class="section" id="how" data-nav="How it works">
+          <div class="head"><h2>Three steps to a silly face.</h2></div>
+          <div class="steps">
+            <article class="step"><div class="step__intro"><p class="step__num">01</p><p class="step__eyebrow">Camera</p></div><div><h3>Turn on your camera</h3><p>Allow the camera when your browser asks. Face Decorator finds your face right in the browser.</p></div></article>
+            <article class="step"><div class="step__intro"><p class="step__num">02</p><p class="step__eyebrow">Ask</p></div><div><h3>Say what you want</h3><p>Type an idea and AI plans the decorations: where they go, how big, what color. Or tap a quick idea.</p></div></article>
+            <article class="step"><div class="step__intro"><p class="step__num">03</p><p class="step__eyebrow">Snap</p></div><div><h3>Take photos</h3><p>The decorations follow your face as you move. Snap with or without the 3-second timer and download your photos.</p></div></article>
+          </div>
+          <div class="aside">
+            <h3>Privacy</h3>
+            <p class="fineprint">Your camera picture is never uploaded. Face tracking runs on your device, and photos are made on your device. Only the words you type are sent to the AI you pick (Yathin AI, or Google Gemini with your own key). Quick ideas don't use the AI at all. Kids, ask a grown-up before sharing photos online.</p>
+          </div>
+        </section>
+      </main>
+      <div data-ylshare></div>
+      <footer class="foot">
+        <p>Face Decorator · Part of <a href="/">Yathin Looops</a> · made by Yathin Pedamallu, a 10-year-old developer · <a href="/privacy/">Privacy</a></p>
+        <nav aria-label="Back to sections" data-auto></nav>
+        <a class="badge" href="https://hark.com/" target="_blank" rel="noopener"><span class="hark-mark"></span><span>built by hark</span></a>
+      </footer>
+    </div>
+    <img class="x-navicon" id="navIcon" src="icon-192.png" alt="Face Decorator" hidden />
+
+    <script src="../hark.js"></script>
+    <script src="../ya-key.js?v=2"></script>
+    <script src="decor.js?v=1"></script>
+    <script>
+      (function () {
+        "use strict";
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+        const PH = "yathin-ai-brain-no-key-needed";
+        const L = { get(k) { try { return localStorage.getItem(k); } catch { return null; } } };
+        const realKey = () => { const k = (window.yaKey && yaKey.get()) || ""; return k === PH ? "" : k; };
+        const engine = () => (window.yaiBrain ? yaiBrain.engine() : L.get("ya-engine") === "gemini" ? "gemini" : "yathin");
+
+        // ---------- AI picker (same as the other Yathin Looops AI apps) ----------
+        function drawAI() {
+          const g = engine() === "gemini";
+          $("useYai").setAttribute("aria-pressed", String(!g)); $("useGem").setAttribute("aria-pressed", String(g));
+          $("keyBox").hidden = !g;
+          if (g && !$("key").value) $("key").value = realKey();
+          $("forget").hidden = !$("key").value.trim();
+        }
+        $("useYai").onclick = () => { window.yaiBrain && yaiBrain.set("yathin", true); drawAI(); };
+        $("useGem").onclick = () => { window.yaiBrain && yaiBrain.set("gemini", true); drawAI(); setTimeout(() => $("key").focus(), 30); };
+        addEventListener("storage", (e) => { if (e.key === "ya-engine") drawAI(); });
+        document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".yab, #yac")) setTimeout(drawAI, 50); });
+        $("key").addEventListener("input", () => { $("forget").hidden = !$("key").value.trim(); });
+        $("key").addEventListener("change", () => { const k = $("key").value.replace(/\s+/g, ""); if (window.yaKey) yaKey.set(k); });
+        $("forget").onclick = () => { $("key").value = ""; window.yaKey && yaKey.set(""); $("forget").hidden = true; note("Key removed from this device."); $("key").focus(); };
+        drawAI();
+
+        // ---------- state ----------
+        const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+        const S = { stream: null, landmarker: null, trackerState: "idle", plan: { items: [], title: "" }, poses: [], lastSeen: 0, lastVT: -1, raf: 0, shots: [], busy: false, reqId: 0 };
+        function note(msg) { $("note").textContent = msg || ""; }
+
+        // ---------- face tracking (runs in the browser; the camera picture never leaves the device) ----------
+        const VER = "0.10.14", CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + VER;
+        const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+        async function loadTracker() {
+          if (S.trackerState !== "idle") return;
+          S.trackerState = "loading"; badge("Getting face tracking ready…");
+          try {
+            const vision = await import(CDN + "/vision_bundle.mjs");
+            const files = await vision.FilesetResolver.forVisionTasks(CDN + "/wasm");
+            const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numFaces: 3, outputFaceBlendshapes: false, outputFacialTransformationMatrixes: false });
+            try { S.landmarker = await vision.FaceLandmarker.createFromOptions(files, opts("GPU")); }
+            catch { S.landmarker = await vision.FaceLandmarker.createFromOptions(files, opts("CPU")); }
+            S.trackerState = "ready"; badge("");
+          } catch (e) {
+            S.trackerState = "failed";
+            badge("Face tracking couldn't load, so decorations sit in the middle. Line your face up with them!");
+          }
+        }
+        function badge(t) { $("faceBadge").textContent = t; $("faceBadge").hidden = !t; }
+
+        // ---------- camera ----------
+        function camMsg(e) {
+          const n = e && e.name;
+          if (!window.isSecureContext) return "The camera only works on a secure (https) page.";
+          if (n === "NotAllowedError" || n === "SecurityError") return "Camera permission was blocked. To fix it, allow the camera for this site in your browser settings (often the camera or lock icon next to the address), then press Start camera again.";
+          if (n === "NotFoundError" || n === "OverconstrainedError" || n === "DevicesNotFoundError") return "No camera was found on this device. Try a phone, tablet or laptop with a camera.";
+          if (n === "NotReadableError" || n === "TrackStartError") return "The camera is busy. Close other apps or tabs using it, then press Start camera again.";
+          return "Couldn't start the camera. " + (e && e.message ? e.message : "Please try again.");
+        }
+        async function startCam() {
+          $("camError").hidden = true;
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("camError").textContent = window.isSecureContext ? "This browser can't use a camera. Try a recent Chrome, Edge, Safari or Firefox." : "The camera only works on a secure (https) page."; $("camError").hidden = false; return; }
+          $("start").disabled = true; $("start").textContent = "Waiting for camera…";
+          try {
+            let stream;
+            try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+            catch (e) { if (e && (e.name === "OverconstrainedError")) stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); else throw e; }
+            S.stream = stream; video.srcObject = stream;
+            await video.play().catch(() => {});
+            $("startBox").hidden = true; canvas.hidden = false; $("snap").disabled = false; $("stop").hidden = false;
+            loadTracker();
+            cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(loop);
+            if (!S.plan.items.length) note("Camera on! Type an idea or tap a quick idea.");
+          } catch (e) {
+            $("camError").textContent = camMsg(e); $("camError").hidden = false;
+          } finally { $("start").disabled = false; $("start").textContent = "Start camera"; }
+        }
+        function stopCam() {
+          cancelAnimationFrame(S.raf);
+          if (S.stream) S.stream.getTracks().forEach((t) => t.stop());
+          S.stream = null; video.srcObject = null; S.poses = [];
+          canvas.hidden = true; $("startBox").hidden = false; $("snap").disabled = true; $("stop").hidden = true; badge("");
+        }
+        $("start").onclick = startCam;
+        $("stop").onclick = stopCam;
+        document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.stream && S.stream.getVideoTracks().every((t) => t.readyState === "ended")) { stopCam(); $("camError").textContent = "The camera turned off. Press Start camera to turn it back on."; $("camError").hidden = false; } });
+
+        // ---------- draw loop ----------
+        function loop() {
+          S.raf = requestAnimationFrame(loop);
+          if (video.readyState < 2 || !video.videoWidth) return;
+          const W = video.videoWidth, H = video.videoHeight;
+          if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+          ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, W, H); ctx.restore();
+          if (S.landmarker && video.currentTime !== S.lastVT) {
+            S.lastVT = video.currentTime;
+            let res = null;
+            try { res = S.landmarker.detectForVideo(video, performance.now()); } catch { res = null; }
+            const faces = (res && res.faceLandmarks) || [];
+            if (faces.length) {
+              const next = faces.map((lm) => FD.poseFromLandmarks(lm, W, H, true)).filter(Boolean);
+              // keep each face matched to its closest pose from the last frame, so smoothing doesn't swap faces
+              S.poses = next.map((p) => { let best = null, bd = Infinity; for (const q of S.poses) { const d = Math.hypot(q.pts.face.x - p.pts.face.x, q.pts.face.y - p.pts.face.y); if (d < bd) { bd = d; best = q; } } return best && bd < p.fw ? FD.blendPose(best, p, 0.55) : p; });
+              S.lastSeen = performance.now();
+            } else if (performance.now() - S.lastSeen > 600) S.poses = [];
+            if (S.trackerState === "ready") badge(S.plan.items.length && !S.poses.length ? "Looking for your face… face the camera in good light" : "");
+          }
+          const poses = S.trackerState === "failed" ? [FD.centerPose(W, H)] : S.poses;
+          if (S.plan.items.length) for (const p of poses) FD.drawPlan(ctx, S.plan, p);
+        }
+
+        // ---------- decorating ----------
+        const PRESETS = [["👑 Crown", "crown"], ["🐱 Cat", "cat ears and whiskers"], ["🐶 Puppy", "puppy"], ["🐰 Bunny", "bunny"], ["🦜 Pirate", "pirate eye patch"], ["😎 Sunglasses", "sunglasses"],
+          ["🤡 Clown nose", "clown"], ["🌈 Face paint", "rainbow face paint"], ["🌸 Flower crown", "flower crown"], ["😇 Halo", "halo"], ["😈 Horns", "horns"], ["🥸 Mustache", "mustache and glasses"],
+          ["🦸 Mask", "superhero mask"], ["💖 Hearts", "hearts"], ["⭐ Stars", "stars"], ["🦄 Unicorn", "unicorn"], ["🐯 Tiger", "tiger"], ["🎉 Party", "party hat"]];
+        $("presets").innerHTML = PRESETS.map(([t, q], i) => `<button type="button" class="chip" data-i="${i}">${esc(t)}</button>`).join("");
+        $("presets").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-i]"); if (!b) return;
+          const [t, q] = PRESETS[+b.dataset.i];
+          $("ask").value = q;
+          S.reqId++; setBusy(false);
+          apply(FD.builtinPlan(q), t.replace(/^\S+\s/, "") + " (built-in)");
+        });
+        function apply(plan, label) {
+          S.plan = plan;
+          note(plan.items.length ? "Now wearing: " + label + (S.stream ? "" : ". Press Start camera to see it!") : "");
+        }
+        function setBusy(on) { S.busy = on; $("go").disabled = on; $("go").textContent = on ? "Thinking…" : "✨ Decorate"; }
+        $("clear").onclick = () => { S.reqId++; setBusy(false); S.plan = { items: [], title: "" }; note("Decorations cleared."); };
+
+        async function askAI(text) {
+          const g = engine() === "gemini";
+          const key = g ? ($("key").value.replace(/\s+/g, "") || realKey()) : (realKey() || PH);
+          if (g && !key) { const e = new Error("Add your Gemini API key first (free at aistudio.google.com/apikey), or switch to Yathin AI."); e.key = true; throw e; }
+          if (g && window.yaKey) yaKey.set(key);
+          const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+          try {
+            const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", {
+              method: "POST", signal: ctl.signal,
+              headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+              body: JSON.stringify({ contents: [{ parts: [{ text: FD.aiPrompt(text) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.7, thinkingConfig: { thinkingLevel: "minimal" } } }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              const msg = (data.error && (data.error.message || data.error)) || "";
+              if (g && ((res.status === 400 && /key/i.test(msg)) || res.status === 401 || res.status === 403)) { const e = new Error("That Gemini key didn't work. Check it at aistudio.google.com/apikey."); e.key = true; throw e; }
+              throw new Error(res.status === 429 ? "busy" : "error " + res.status);
+            }
+            const txt = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+            const plan = FD.parseAIText(txt);
+            if (!plan) throw new Error("unexpected reply");
+            return plan;
+          } finally { clearTimeout(t); }
+        }
+
+        $("form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const text = $("ask").value.trim().slice(0, 140);
+          if (!text) { note("Type what you want on your face first, like “cat ears and whiskers”."); $("ask").focus(); return; }
+          if (window.yaSafe && yaSafe.check(text)) { note(""); return; }
+          if (FD.unsafe(text)) { note("Let's keep it friendly! Try a crown, animal ears, face paint or a superhero mask."); return; }
+          const id = ++S.reqId, who = engine() === "gemini" ? "Gemini" : "Yathin AI";
+          setBusy(true); note(who + " is planning your look…");
+          let plan = null, why = "";
+          try { plan = await askAI(text); }
+          catch (err) { if (err.key) { if (id === S.reqId) { setBusy(false); note(err.message); $("keyBox").hidden = false; } return; } why = err.name === "AbortError" ? "took too long" : err instanceof TypeError ? "couldn't be reached" : "was busy"; }
+          if (id !== S.reqId) return;
+          setBusy(false);
+          if (plan && plan.items.length) return apply(plan, (plan.title || text) + " (by " + who + ")");
+          const fb = FD.builtinPlan(text);
+          if (fb.items.length) return apply(fb, text + (plan ? " (built-in)" : " (built-in, because " + who + " " + why + ")"));
+          if (plan && plan.message) return note(plan.message);
+          note(plan ? who + " didn't have an idea for that. Try something like “cat ears”, “a crown” or “rainbow face paint”." : who + " " + why + ". Tap a quick idea, or try words like crown, cat, glasses or hearts.");
+        });
+
+        // ---------- photos ----------
+        function stamp(d) { const p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); }
+        function flash() { const f = $("flash"); f.classList.add("on"); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("on"))); }
+        function capture() {
+          if (!S.stream || !canvas.width) return;
+          flash();
+          canvas.toBlob((blob) => {
+            if (!blob) { note("Couldn't make the photo. Try again."); return; }
+            const d = new Date();
+            let name = "face-decorator-" + stamp(d) + ".png";
+            if (S.shots.some((s) => s.name === name)) name = name.replace(".png", "-" + (S.shots.length + 1) + ".png");
+            S.shots.unshift({ id: Math.random().toString(36).slice(2), url: URL.createObjectURL(blob), name });
+            drawGallery(); note("Photo taken! It's in Your photos below.");
+          }, "image/png");
+        }
+        let counting = false;
+        $("snap").onclick = () => {
+          if (counting) return;
+          if (!$("timer").checked) return capture();
+          counting = true; $("snap").disabled = true;
+          let n = 3; const c = $("count"); c.hidden = false; c.textContent = n;
+          const iv = setInterval(() => { n--; if (n > 0) { c.textContent = n; return; } clearInterval(iv); c.hidden = true; counting = false; $("snap").disabled = !S.stream; capture(); }, 1000);
+        };
+        function drawGallery() {
+          const has = S.shots.length;
+          $("dlAll").hidden = has < 2; $("delAll").hidden = !has;
+          $("gallery").innerHTML = has
+            ? `<div class="gal">${S.shots.map((s, i) => `<div class="shot"><img src="${s.url}" alt="Photo ${S.shots.length - i}"><div class="x-row"><a class="x-go" href="${s.url}" download="${esc(s.name)}">Download</a><button class="x-ghost" type="button" data-del="${s.id}" aria-label="Delete photo">🗑️</button></div></div>`).join("")}</div>`
+            : `<div class="empty">No photos yet. Press 📸 to take one.</div>`;
+        }
+        $("gallery").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-del]"); if (!b) return;
+          const i = S.shots.findIndex((s) => s.id === b.dataset.del); if (i < 0) return;
+          URL.revokeObjectURL(S.shots[i].url); S.shots.splice(i, 1); drawGallery();
+        });
+        function dl(s) { const a = document.createElement("a"); a.href = s.url; a.download = s.name; document.body.appendChild(a); a.click(); a.remove(); }
+        $("dlAll").onclick = async () => { const list = S.shots.slice(); for (const s of list) { dl(s); await new Promise((r) => setTimeout(r, 450)); } note(list.length + " photos sent to your downloads. If only one arrived, allow multiple downloads for this site."); };
+        $("delAll").onclick = () => { if (!confirm("Delete all photos from this page?")) return; S.shots.forEach((s) => URL.revokeObjectURL(s.url)); S.shots = []; drawGallery(); };
+
+        document.addEventListener("DOMContentLoaded", () => {
+          document.querySelector(".nav .seg")?.insertAdjacentHTML("afterbegin", '<a href="/">← Yathin Looops</a>');
+          const ic = $("navIcon"); ic.hidden = false; document.querySelector(".nav")?.prepend(ic);
+        });
+      })();
+    </script>
+    <script src="/share.js" defer></script>
+    <script>(function(){try{var b="https://abacus.jasoncameron.dev/hit/praveenp-facedecorator/";fetch(b+"visits",{mode:"cors"}).catch(function(){});if(!localStorage.getItem("fd_seen")){localStorage.setItem("fd_seen","1");fetch(b+"visitors",{mode:"cors"}).catch(function(){});}}catch(e){}})();</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+<script src="/click-pop.js" defer></script>
+  </body>
+</html>

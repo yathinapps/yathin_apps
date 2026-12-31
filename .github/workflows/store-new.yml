@@ -66,6 +66,16 @@ jobs:
           Grab "$PWD\shots\yathinai-1.png"
           Start-Sleep 8
           Grab "$PWD\shots\yathinai-2.png"
+          $p.Kill(); Start-Sleep 3
+          # guest chat: click "Continue as guest", ask one question, capture the answer
+          $js = "document.getElementById('lGuest').click();setTimeout(function(){var q=document.getElementById('q');q.focus();q.value='Why is the sky blue? Explain it simply.';q.dispatchEvent(new Event('input',{bubbles:true}));q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));},3000);'ok'"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "$PWD\dist\YathinAI.exe", "--no-install --no-shortcuts --no-update --data-dir `"$dd`" --exit-after 90 --eval `"$js`""
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          for ($i = 0; $i -lt 60; $i++) { $p.Refresh(); if ($p.MainWindowHandle -ne 0) { break }; Start-Sleep 1 }
+          Start-Sleep 2; [W]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Start-Sleep 12; Grab "$PWD\shots\yathinai-3.png"
+          Start-Sleep 15; Grab "$PWD\shots\yathinai-4.png"
           Get-Content "$dd\app.log"
           $p.Kill()
       - uses: actions/upload-artifact@v4

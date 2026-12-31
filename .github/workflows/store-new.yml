@@ -1,6 +1,6 @@
-name: Store packages + screenshots (Yathin AI, FaceVoice Cursor)
+name: Store packages + screenshots (Yathin AI; FaceVoice Cursor MSIX only)
 # Builds the Microsoft Store MSIX for Yathin AI and FaceVoice Cursor (identities in store/identities.json)
-# and takes real screenshots of each app running on a Windows runner. Artifacts only: <Exe>-msix-x64 and
+# and takes real screenshots of Yathin AI on a Windows runner (FaceVoice Cursor is kept off the Store; MSIX only). Artifacts only: <Exe>-msix-x64 and
 # <app>-store-shots. Nothing is published to a release. Created by Yathin Pedamallu.
 on:
   workflow_dispatch:
@@ -128,49 +128,8 @@ jobs:
       - name: Pack MSIX
         shell: bash
         run: python store/make_msix.py facevoice FaceVoiceCursor facevoice-windows/FaceVoiceCursor.ico "FaceVoice Cursor" "Move the mouse with your face and control your PC with your voice." yes x64 "$((${{ github.run_number }} + 100))" "" yes
-      - name: Screenshots (the real app; the runner has no camera, so a made-up stand-in photo plays the webcam)
-        shell: python
-        run: |
-          import os, sys, json, time, threading, importlib.machinery, importlib.util
-          import cv2, numpy as np
-          from PIL import ImageGrab
-          os.makedirs("shots", exist_ok=True)
-          src = "facevoice-windows/facevoice_cursor.pyw"
-          # models next to the script, where resource_path() looks when not frozen
-          import shutil; shutil.copytree("models", "facevoice-windows/models", dirs_exist_ok=True)
-          d = os.path.join(os.environ["LOCALAPPDATA"], "FaceVoiceCursor"); os.makedirs(d, exist_ok=True)
-          json.dump({"show_mesh": True, "voice_enabled": False}, open(os.path.join(d, "settings.json"), "w"))
-          loader = importlib.machinery.SourceFileLoader("fvc", src)
-          spec = importlib.util.spec_from_loader("fvc", loader); M = importlib.util.module_from_spec(spec); loader.exec_module(M)
-          img = cv2.imread("store/fv_standin_face.jpg")  # AI-made picture of a made-up person (no real person)
-          h, w = img.shape[:2]; sc = 480 / h
-          img = cv2.resize(img, (int(w * sc), 480))
-          if img.shape[1] < 640: img = cv2.copyMakeBorder(img, 0, 0, (640 - img.shape[1]) // 2, 640 - img.shape[1] - (640 - img.shape[1]) // 2, cv2.BORDER_REPLICATE)
-          else: x = (img.shape[1] - 640) // 2; img = img[:, x:x + 640]
-          class FakeCam:
-              def isOpened(self): return True
-              def read(self): time.sleep(1 / 30); return True, img.copy()
-              def set(self, *a): return True
-              def get(self, k): return 0
-              def release(self): pass
-          M.open_camera = lambda cv2_, idx: FakeCam()
-          app = M.App()
-          r = app.root
-          r.after(500, lambda: r.state("zoomed"))
-          def shot(n): ImageGrab.grab(all_screens=False).save(f"shots/facevoice-{n}.png"); print("shot", n)
-          r.after(3000, lambda: shot(1))
-          r.after(4000, app.toggle_run)
-          r.after(16000, lambda: shot(2))
-          r.after(22000, lambda: shot(3))
-          r.after(24000, lambda: os._exit(0))
-          app.run()
       - uses: actions/upload-artifact@v4
         with:
           name: FaceVoiceCursor-msix-x64
           path: dist/*.msix
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: facevoice-store-shots
-          path: shots/

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>/*yl-move*/if(location.hostname==="yathinlooops.pages.dev"&&window.top===window.self&&!/^\/(focusshield(\/|$)|yathinai\/(prism|app)-signin)/.test(location.pathname))location.replace("https://yathinlooops.com"+location.pathname+location.search+location.hash);</script>
 <script>/^#yl-migrate=/.test(location.hash)&&document.write('<script src="/migrate.js?v=1"><\/script>')</script>
 <script src="../yai-brain.js?v=16"></script><script src="../ya-safe.js?v=2"></script>
 <script>/* Gemini thinking-level fallback */(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"";if(!/generativelanguage\.googleapis\.com/.test(url)||!o||typeof o.body!=="string"||o.body.indexOf("thinkingConfig")<0)return F(u,o);let r=await F(u,o);if(r.status!==400)return r;let t="";try{t=await r.clone().text()}catch(e){}if(!/thinking/i.test(t))return r;let b;try{b=JSON.parse(o.body)}catch(e){return r}const g=b.generationConfig||{};for(const lv of["low",null]){if(lv)g.thinkingConfig={thinkingLevel:lv};else delete g.thinkingConfig;const r2=await F(u,Object.assign({},o,{body:JSON.stringify(b)}));if(r2.status!==400)return r2;let t2="";try{t2=await r2.clone().text()}catch(e){}if(!/thinking/i.test(t2))return r2;r=r2}return r}})();</script>

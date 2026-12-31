@@ -1,0 +1,119 @@
+name: Robot Studio desktop app (Store MSIX)
+# Builds the real Robot Studio Windows app (robotstudio-desktop/, Electron): the Robot Studio web files are bundled
+# inside it and its own engine gives USB (Web Serial / WebUSB / WebHID) and Bluetooth (Web Bluetooth) with an in-app
+# device picker. Smoke-tests it on Windows (launch, studio renders, device APIs + USB picker, screenshots), then packs
+# Microsoft Store MSIX packages (identity Yathin-Apps.RobotStudio in store/identities.json) for x64 and arm64.
+# Artifacts only (RobotStudio-msix-<arch>, robotstudio-desktop-shots-<arch>); nothing is published to a release.
+# The website's RobotStudio.exe (robotstudio-windows.yml) is separate and unchanged. Created by Yathin Pedamallu.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            robotstudio-desktop
+            yathinai/robot
+            yathinai/yai-signin.js
+            looops-feedback.js
+            migrate.js
+            store
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Screen 1920x1080
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3
+      - name: Build the app (x64 + arm64)
+        working-directory: robotstudio-desktop
+        run: |
+          $v = "1.$($env:GITHUB_RUN_NUMBER).0"
+          "VER=$v" >> $env:GITHUB_ENV
+          npm ci --no-audit --no-fund
+          npm version $v --no-git-tag-version --allow-same-version | Out-Null
+          node bundle.js
+          foreach ($a in "x64", "arm64") {
+            npx electron-packager . RobotStudio --platform=win32 --arch=$a --out=out --overwrite --asar --icon=robotstudio.ico --app-version=$v --build-version=$v `
+              --ignore="^/out" --ignore="^/dist" --ignore="^/\.gitignore" `
+              --win32metadata.CompanyName="Yathin Looops" --win32metadata.ProductName="Robot Studio" --win32metadata.FileDescription="Robot Studio" --win32metadata.OriginalFilename="RobotStudio.exe"
+            if ($LASTEXITCODE) { throw "packager failed ($a)" }
+          }
+          Get-ChildItem out | Format-Table Name
+          "{0:N1} MB" -f ((Get-ChildItem out/RobotStudio-win32-x64 -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+      - name: "Smoke test (x64): launches, studio renders, device APIs, USB picker, Store screenshots"
+        run: |
+          $out = Join-Path $PWD "shots"
+          $p = Start-Process -FilePath "robotstudio-desktop\out\RobotStudio-win32-x64\RobotStudio.exe" -ArgumentList "--smoke", "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "app did not finish in 180 s" }
+          Get-Content "$out\results.json"
+          Get-ChildItem $out | Format-Table Name, Length
+          if ($p.ExitCode -ne 0) { throw "smoke test failed (exit $($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robotstudio-desktop-shots-x64
+          path: shots/
+      - name: Pack MSIX (x64, arm64)
+        shell: bash
+        run: |
+          set -e
+          python -m pip install -q -U pillow
+          run=$(echo "$VER" | cut -d. -f2)
+          for a in x64 arm64; do
+            rm -rf msix
+            MSIX_SRC_DIR="robotstudio-desktop/out/RobotStudio-win32-$a" MSIX_DEVICE_CAPS="bluetooth" \
+              python store/make_msix.py robotstudio RobotStudio robotstudio-desktop/robotstudio.ico "Robot Studio" "Block coding for real robots and a robot simulator. Made by Yathin Pedamallu, a 10-year-old developer." no $a "$run" "" yes
+            mkdir -p "pkg-$a"; mv dist/RobotStudio-$run-$a.msix "pkg-$a/"
+          done
+          cat msix/AppxManifest.xml
+          ls -la pkg-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RobotStudio-msix-x64
+          path: pkg-x64/*.msix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RobotStudio-msix-arm64
+          path: pkg-arm64/*.msix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: robotstudio-desktop-arm64-folder
+          path: robotstudio-desktop/out/RobotStudio-win32-arm64/
+          retention-days: 3
+  arm64-smoke:
+    needs: build
+    runs-on: windows-11-arm
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: robotstudio-desktop-arm64-folder
+          path: app
+      - name: "Smoke test (arm64)"
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "shots"
+          $p = Start-Process -FilePath "app\RobotStudio.exe" -ArgumentList "--smoke", "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "app did not finish in 180 s" }
+          Get-Content "$out\results.json"
+          if ($p.ExitCode -ne 0) { throw "smoke test failed (exit $($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robotstudio-desktop-shots-arm64
+          path: shots/

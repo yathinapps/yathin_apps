@@ -4,5 +4,6 @@
   "classview": {"name": "Yathin-Apps.ClassView", "display": "ClassView", "store_id": "9P1TJMMJPS9V", "publisher": "CN=39746F25-C0BF-4F4F-A811-1A0A0722FE7A", "publisher_display": "Yathin-Apps"},
   "magiccursor": {"name": "Yathin-Apps.MagicCursorbyYathin", "display": "Magic Cursor by Yathin", "store_id": "9N6PTQT52Q88", "publisher": "CN=39746F25-C0BF-4F4F-A811-1A0A0722FE7A", "publisher_display": "Yathin-Apps"},
   "yathinai": {"name": "Yathin-Apps.YathinAI", "display": "Yathin AI", "store_id": "9PF3SQ4K4BXC", "publisher": "CN=39746F25-C0BF-4F4F-A811-1A0A0722FE7A", "publisher_display": "Yathin-Apps"},
-  "facevoice": {"name": "Yathin-Apps.FaceVoiceCursor", "display": "FaceVoice Cursor", "store_id": "9P73H58GRJHC", "publisher": "CN=39746F25-C0BF-4F4F-A811-1A0A0722FE7A", "publisher_display": "Yathin-Apps"}
+  "facevoice": {"name": "Yathin-Apps.FaceVoiceCursor", "display": "FaceVoice Cursor", "store_id": "9P73H58GRJHC", "publisher": "CN=39746F25-C0BF-4F4F-A811-1A0A0722FE7A", "publisher_display": "Yathin-Apps"},
+  "robotstudio": {"name": "Yathin-Apps.RobotStudio", "display": "Robot Studio", "store_id": "9P1F4CFGT2HS", "publisher": "CN=39746F25-C0BF-4F4F-A811-1A0A0722FE7A", "publisher_display": "Yathin-Apps"}
 }

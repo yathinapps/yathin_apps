@@ -39,7 +39,7 @@ jobs:
           if ($LASTEXITCODE) { throw "build failed" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item out/YathinAI.exe dist/
-      - name: Pack MSIX (Store build: no self-install, no shortcuts, no self-update)
+      - name: Pack MSIX (Store build without self-install, shortcuts or self-update)
         shell: bash
         run: |
           python -m pip install -U pillow

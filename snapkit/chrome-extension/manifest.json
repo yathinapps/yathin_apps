@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Snap Kit",
   "short_name": "Snap Kit",
-  "version": "1.0.1",
-  "description": "8 free tools: coin counter, room planner, doodle stories, game referee, dash lights, stickers, gift ideas, water reminders.",
+  "version": "1.0.2",
+  "description": "Small family helper tools that open in one tab, including photo helpers, a drawing story maker and a water reminder.",
   "action": {
     "default_title": "Open Snap Kit",
     "default_icon": {

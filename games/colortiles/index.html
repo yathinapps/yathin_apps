@@ -21,6 +21,7 @@ body{background:linear-gradient(160deg,#fdf3ff 0%,#eaf4ff 50%,#effff5 100%);colo
 #ttxt{position:fixed;top:49px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:900;z-index:31;color:#2b2f4a;text-shadow:0 0 3px #fff}
 #wrap{position:fixed;left:0;right:0;bottom:0;top:70px;display:flex;align-items:center;justify-content:center}
 canvas{display:block}
+@media (pointer:coarse){#keys{display:none}}
 .ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(240,236,255,.7);backdrop-filter:blur(4px)}
 .ov.hide{display:none}
 .panel{background:#fff;border-radius:26px;padding:24px 26px;text-align:center;max-width:92vw;width:390px;box-shadow:0 8px 0 #d9d0ff,0 20px 50px rgba(90,70,200,.25)}
@@ -50,12 +51,13 @@ canvas{display:block}
 <a id="back" href="../">← Game Center</a>
 <div id="top"><span class="pill" id="combo">Combo x2</span><span class="pill">Score <b id="sc">0</b></span><span class="pill">Best <b id="bs">0</b></span><button class="btn" id="hint">💡 Hint</button></div>
 <div id="tbarw"><div id="tbar"></div></div><div id="ttxt">120</div>
-<div id="wrap"><canvas id="c"></canvas></div>
+<div id="wrap"><canvas id="c" tabindex="0" aria-label="Color Tiles board. Move with arrows or WASD and tap with Space or Enter."></canvas></div>
 <div class="ov" id="start"><div class="panel">
  <div class="demo"><i style="background:#ff9ec4"></i><i style="background:#ffd27a"></i><i style="background:#8fe3b0"></i><i style="background:#8cc9ff"></i><i style="background:#c4a8ff"></i></div>
  <h1>Color Tiles</h1>
  <p>Tap an <b>empty</b> square. The first tile you hit looking up, down, left and right is checked — any that share a color pop!</p>
  <p style="font-size:13px;opacity:.75">Wrong tap = −10 s. Quick clears build combos. 120 seconds on the clock.</p>
+ <p id="keys">Keyboard: arrows or WASD to move · Space or Enter to tap</p>
  <p id="sbest" style="font-weight:800;color:#7a5cff"></p>
  <button class="btn" id="play">Play</button>
 </div></div>
@@ -72,6 +74,7 @@ const LS=(()=>{let s=null;try{s=window.localStorage}catch(e){}return {getItem:k=
 (()=>{
 const COLORS=['#ff8fbd','#ffb36b','#ffe066','#86e3a6','#6fd6e8','#7fb4ff','#b49bff','#f59bf0','#c9b48a','#9fa8c9'];
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let cx=0,cy=0,keyboard=false;
 let COLS=17,ROWS=11,cell=30,dpr=1,grid=[],score=0,best=(v=>{v=Math.floor(+v);return isFinite(v)&&v>0?v:0})(LS.getItem('gc_colortiles_best')),timeLeft=120,running=false,combo=0,lastOk=-9,cleared=0,total=0,fx=[],parts=[],rays=[],shakeT=0,hintCell=null,now=0;
 document.getElementById('bs').textContent=best;document.getElementById('sbest').textContent='Best: '+best;
 let AC=null;function tone(f,d=.08,type='sine',v=.07){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03);}catch(e){}}
@@ -129,6 +132,11 @@ function draw(){
   else if(f.kind==='bad'){const k=f.t/f.T;ctx.strokeStyle=`rgba(255,80,90,${k})`;ctx.lineWidth=cell*.12;const cx=f.x*cell+cell/2,cy=f.y*cell+cell/2,s=cell*.28;ctx.beginPath();ctx.moveTo(cx-s,cy-s);ctx.lineTo(cx+s,cy+s);ctx.moveTo(cx+s,cy-s);ctx.lineTo(cx-s,cy+s);ctx.stroke();ctx.beginPath();ctx.arc(cx,cy,cell*(.5+(1-k)*.4),0,7);ctx.lineWidth=3;ctx.stroke();}
   else if(f.kind==='txt'){const k=f.t/f.T;ctx.globalAlpha=Math.min(1,k*2);ctx.font=`900 ${cell*f.size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.fillStyle=f.col;const yy=f.y*cell+cell/2-(1-k)*cell*1.2;ctx.strokeText(f.txt,f.x*cell+cell/2,yy);ctx.fillText(f.txt,f.x*cell+cell/2,yy);ctx.globalAlpha=1;}}
  for(const p of parts){ctx.globalAlpha=Math.min(1,p.t*2);ctx.fillStyle=p.col;star(p.x,p.y,p.r,p.rot);ctx.fill();}ctx.globalAlpha=1;
+ if(running&&keyboard){
+  rr(cx*cell+3,cy*cell+3,cell-6,cell-6,cell*.15);
+  ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle='#24134f';ctx.lineWidth=3;ctx.stroke();
+ }
 }
 function sparkle(x,y,col){const cx=x*cell+cell/2,cy=y*cell+cell/2;for(let i=0;i<9;i++){const a=Math.random()*Math.PI*2,s=cell*(2+Math.random()*4);parts.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s-cell*2,r:cell*(.1+Math.random()*.12),rot:Math.random()*6,vr:(Math.random()-.5)*10,t:.6+Math.random()*.4,col:i%3?shade(COLORS[col],.2):'#fff6a8'});}}
 function tap(x,y){
@@ -162,12 +170,23 @@ function endGame(why){
  const g=gen;setTimeout(()=>{if(g===gen)document.getElementById('end').classList.remove('hide')},400);updHud();
 }
 let gen=0;
-function start(){gen++;document.getElementById('start').classList.add('hide');document.getElementById('end').classList.add('hide');resize();generate();score=0;timeLeft=120;combo=0;lastOk=-9;fx=[];parts=[];rays=[];hintCell=null;running=true;updHud();tone(660,.1);setTimeout(()=>tone(880,.12),100);}
+function start(){cx=cy=0;keyboard=false;gen++;document.getElementById('start').classList.add('hide');document.getElementById('end').classList.add('hide');resize();generate();score=0;timeLeft=120;combo=0;lastOk=-9;fx=[];parts=[];rays=[];hintCell=null;running=true;updHud();tone(660,.1);setTimeout(()=>tone(880,.12),100);}
 document.getElementById('play').onclick=start;document.getElementById('again').onclick=start;
 document.getElementById('hint').onclick=()=>{if(!running)return;const m=findMove();if(m){hintCell=m;timeLeft=Math.max(1,timeLeft-5);fx.push({kind:'txt',x:m[0],y:m[1],t:.9,T:.9,txt:'−5s',col:'#ffa94d',size:.5});tone(990,.08);updHud();}};
-cv.addEventListener('pointerdown',e=>{e.preventDefault();const r=cv.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/cell),y=Math.floor((e.clientY-r.top-cell*.2)/cell);tap(x,y);});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();keyboard=false;const r=cv.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/cell),y=Math.floor((e.clientY-r.top-cell*.2)/cell);tap(x,y);});
 window.addEventListener('resize',()=>{const oc=COLS,or=ROWS;pickDims();if(running&&(oc!==COLS||or!==ROWS)){COLS=oc;ROWS=or;}else if(oc!==COLS||or!==ROWS)generate(); /* idle board must match the new size */const wr=document.getElementById('wrap');const aw=wr.clientWidth-16,ah=wr.clientHeight-16;cell=Math.max(16,Math.floor(Math.min(aw/COLS,ah/(ROWS+.25))));dpr=Math.min(2,window.devicePixelRatio||1);cv.width=COLS*cell*dpr;cv.height=(ROWS*cell+cell*.25)*dpr;cv.style.width=COLS*cell+'px';cv.style.height=(ROWS*cell+cell*.25)+'px';});
-document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('a,button'))return;if((e.key==='Enter'||e.key===' ')&&!running){e.preventDefault();start();}});
+const moves={arrowup:0,w:0,arrowdown:1,s:1,arrowleft:2,a:2,arrowright:3,d:3};
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('a,button,input,textarea,select,[contenteditable]'))return;
+ const action=e.key==='Enter'||e.key===' ',dir=DIRS[moves[e.key.toLowerCase()]];
+ if(!action&&(!running||!dir))return;
+ e.preventDefault();
+ if(action&&e.repeat)return;
+ if(!running){start();keyboard=true;return;}
+ keyboard=true;
+ if(action)tap(cx,cy);
+ else if(inb(cx+dir[0],cy+dir[1])){cx+=dir[0];cy+=dir[1];}
+});
 let last=performance.now();
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;now+=dt;
  if(running){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;endGame(cleared>=total?'clear':'time');}if(Math.floor(timeLeft*5)!==Math.floor((timeLeft+dt)*5))updHud();}
